@@ -78,6 +78,12 @@ class GarthSyncTest {
         assertEquals(listOf("Ada", "Ben"), ben.cloisterFriends().map { it.displayName }.sorted())
         assertTrue(ben.cloisterFriends().single { it.you }.displayName == "Ben")
 
+        // Ada's Cat shows by its name to her cloister.
+        assertEquals(CommandOutcome.Accepted, ada.setCatName("Pumpkin"))
+        val seen = ben.cloister().cloister!!.friends
+        assertEquals("Pumpkin", seen.single { it.displayName == "Ada" }.catName)
+        assertNull(seen.single { it.displayName == "Ben" }.catName)
+
         // Off by default: Ben can't open Ada's Garth.
         assertEquals(GarthSharing(), ada.garthSharing())
         assertNull(ben.friendGarth(adaId))

@@ -101,6 +101,31 @@ class CloisterScreenTest {
     }
 
     @Test
+    fun aFriendsCatShowsByItsName() = runBlocking {
+        val screen = CloisterScreen(utc)
+        screen.refresh(Fake(inside(friend("Ada", you = true), friend("Ben").copy(catName = "Pumpkin"))))
+        val (ada, ben) = (screen.page() as CloisterPage.Inside).friends
+        assertEquals("Pumpkin", ben.cat.name)
+        assertEquals("Ben's Cat, Pumpkin: ears up, someone rang the Bell", ben.cat.caption)
+        assertNull("unnamed", ada.cat.name)
+        assertEquals("Ada's Cat: ears up, someone rang the Bell", ada.cat.caption)
+    }
+
+    @Test
+    fun aFriendsNameOpensTheirGarthOnlyWhileTheyShareIt() = runBlocking {
+        val screen = CloisterScreen(utc)
+        screen.refresh(Fake(inside(friend("Ada", you = true), friend("Ben"), friend("Cy"))))
+        // Ada shares too, but her own name never opens a Friend's Garth.
+        screen.setSharing(setOf("id-Ada", "id-Ben"))
+        val (ada, ben, cy) = (screen.page() as CloisterPage.Inside).friends
+        assertEquals(false, ada.opensGarth)
+        assertEquals(true, ben.opensGarth)
+        assertEquals(false, cy.opensGarth)
+        screen.setSharing(emptySet())
+        assertEquals(false, (screen.page() as CloisterPage.Inside).friends[1].opensGarth)
+    }
+
+    @Test
     fun aReceiptShowsDeepMinutesAgainstThePlanTheRitualAndTheShutdownDelay() {
         val row = receiptRow(fellOff)
         assertEquals("Fell Off", row.verdict.label)

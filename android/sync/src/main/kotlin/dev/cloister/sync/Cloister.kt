@@ -148,6 +148,8 @@ data class Friend(
     val joinedAt: Instant,
     /** Set once they chose to leave: when it takes effect. */
     val leavingAt: Instant? = null,
+    /** Their Cat's name, or null while it has none. Only their cloister sees it. */
+    val catName: String? = null,
     /** Consecutive Locked In Workdays up to their latest Receipt (theirs alone). */
     val streak: Int = 0,
     /** Their Receipts of the last 14 days that you may see, newest first. */
@@ -167,6 +169,7 @@ data class Friend(
                 you = o.bool("you"),
                 joinedAt = o.instant("joined_at")!!,
                 leavingAt = o.instant("leaving_at"),
+                catName = o.string("cat_name"),
                 streak = o.int("streak") ?: 0,
                 receipts = o.list("receipts").map(Receipt::fromJson),
                 week = o.nonNull("week")?.let(WeekFigures::fromJson),

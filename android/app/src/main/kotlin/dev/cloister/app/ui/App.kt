@@ -125,7 +125,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                 ritualDue && !ritualDone -> "ritual"
                 now.block != null -> "active"
                 unrated != null && tab == Tab.Today -> "rating"
-                friendGarth != null && tab == Tab.Settings -> "friend-garth"
+                friendGarth != null && (tab == Tab.Settings || tab == Tab.Cloister) -> "friend-garth"
                 else -> tab.name
             }
             val rewards = dev.cloister.app.CloisterApp.instance.rewards
@@ -169,7 +169,9 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                                 tomorrow = tomorrow, onToggleDay = { tomorrow = !tomorrow },
                             )
                             Tab.Week -> ScoreboardScreen(state, serverNow)
-                            Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold)
+                            Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold) { f ->
+                                friendGarth = dev.cloister.sync.CloisterFriend(f.account, f.name, you = false)
+                            }
                             Tab.Garth -> GarthScreen(rewards, version)
                             Tab.Settings -> SettingsScreen(device, now, version, actions, rewards, cloister) { friendGarth = it }
                         }

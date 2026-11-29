@@ -371,9 +371,7 @@ private fun CloisterPage(device: Device, cloister: CloisterParts, openFriendGart
     // The cloister's Friends, managed as on the Cloister tab. A name opens a Garth only while its
     // Friend shares it: one at a time, never side by side.
     CloisterBody(device, cloister.feed, cloister.hold, friendsOnly = true) { f ->
-        if ("You" !in f.tags && f.account in sharing.friends) {
-            TextAction("Open their Garth") { openFriendGarth(CloisterFriend(f.account, f.name, you = false)) }
-        }
+        openFriendGarth(CloisterFriend(f.account, f.name, you = false))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Your Garth", style = Type.heading, color = c.ink)
