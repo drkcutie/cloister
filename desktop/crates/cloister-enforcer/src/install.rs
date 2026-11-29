@@ -43,6 +43,28 @@ pub enum Step {
     },
 }
 
+/// The backend the service fetches its account from (ADR 0004). The anon key is public by
+/// design: it only identifies the project, and row-level security does the rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendConfig {
+    pub url: String,
+    pub anon_key: String,
+}
+
+impl BackendConfig {
+    pub fn new(url: impl Into<String>, anon_key: impl Into<String>) -> Self {
+        BackendConfig {
+            url: url.into(),
+            anon_key: anon_key.into(),
+        }
+    }
+
+    /// `backend.json`, as `cloisterd` reads it next to its state file.
+    pub fn to_json(&self) -> String {
+        serde_json::json!({ "url": self.url, "anon_key": self.anon_key }).to_string()
+    }
+}
+
 /// Where the service and the app live after installing, per OS.
 pub struct Paths;
 
@@ -51,6 +73,24 @@ impl Paths {
         match os {
             Os::MacOs | Os::Linux => "/usr/local/libexec/cloisterd",
             Os::Windows => r"C:\Program Files\Cloister\cloisterd.exe",
+        }
+    }
+
+    /// The service's state file; its clock, account and backend live beside it.
+    pub fn state(os: Os) -> &'static str {
+        match os {
+            Os::MacOs => "/Library/Application Support/Cloister/state.json",
+            Os::Linux => "/var/lib/cloister/state.json",
+            Os::Windows => crate::windows::STATE_PATH,
+        }
+    }
+
+    /// The backend the service fetches its account from, next to its state.
+    pub fn backend_config(os: Os) -> &'static str {
+        match os {
+            Os::MacOs => "/Library/Application Support/Cloister/backend.json",
+            Os::Linux => "/var/lib/cloister/backend.json",
+            Os::Windows => r"C:\ProgramData\Cloister\backend.json",
         }
     }
 }
@@ -72,14 +112,22 @@ fn write(path: &str, contents: String) -> Step {
 }
 
 /// The steps that install the service from the binary at `daemon` (copied into place), with
-/// the ritual window shown by the app at `app`.
-pub fn plan(os: Os, daemon: &str, app: &str) -> Vec<Step> {
+/// the ritual window shown by the app at `app`. With a `backend`, the service is told where to
+/// fetch its account before it starts; without one, a `backend.json` already there is kept.
+pub fn plan(os: Os, daemon: &str, app: &str, backend: Option<&BackendConfig>) -> Vec<Step> {
     let installed = Paths::daemon(os);
     let mut steps = vec![Step::Copy {
         from: daemon.into(),
         to: installed.into(),
         mode: 0o755,
     }];
+    if let Some(backend) = backend {
+        steps.push(Step::Write {
+            path: Paths::backend_config(os).into(),
+            contents: backend.to_json(),
+            mode: 0o600,
+        });
+    }
     match os {
         Os::MacOs => {
             use crate::macos::{launchd_plist, ritual_agent_plist, LABEL, PLIST_PATH};
@@ -169,11 +217,32 @@ pub fn plan(os: Os, daemon: &str, app: &str) -> Vec<Step> {
 }
 
 /// The one command the app runs to install the service: it shows the OS's own administrator
-/// prompt once and then runs `cloisterd install --app APP` with full rights.
-pub fn elevated_install(os: Os, daemon: &str, app: &str) -> (String, Vec<String>) {
+/// prompt once and then runs `cloisterd install --app APP [--backend URL --anon-key KEY]` with
+/// full rights. The backend goes as arguments because the elevated process doesn't inherit
+/// the app's environment.
+pub fn elevated_install(
+    os: Os,
+    daemon: &str,
+    app: &str,
+    backend: Option<&BackendConfig>,
+) -> (String, Vec<String>) {
+    // (argument, is a value from outside): flags stay bare, values are quoted for each shell.
+    let mut install: Vec<(&str, bool)> = vec![("install", false), ("--app", false), (app, true)];
+    if let Some(b) = backend {
+        install.extend([
+            ("--backend", false),
+            (b.url.as_str(), true),
+            ("--anon-key", false),
+            (b.anon_key.as_str(), true),
+        ]);
+    }
     match os {
         Os::MacOs => {
-            let script = format!("{} install --app {}", sh_quote(daemon), sh_quote(app));
+            let args = install
+                .iter()
+                .map(|&(a, value)| if value { sh_quote(a) } else { a.to_string() })
+                .collect::<Vec<_>>();
+            let script = format!("{} {}", sh_quote(daemon), args.join(" "));
             let applescript = format!(
                 "do shell script \"{}\" with administrator privileges",
                 script.replace('\\', "\\\\").replace('"', "\\\"")
@@ -182,19 +251,25 @@ pub fn elevated_install(os: Os, daemon: &str, app: &str) -> (String, Vec<String>
         }
         Os::Linux => (
             "pkexec".into(),
-            vec![daemon.into(), "install".into(), "--app".into(), app.into()],
+            std::iter::once(daemon.to_string())
+                .chain(install.iter().map(|&(a, _)| a.to_string()))
+                .collect(),
         ),
         Os::Windows => {
             let ps = |s: &str| format!("'{}'", s.replace('\'', "''"));
+            let list = install
+                .iter()
+                .map(|&(a, _)| ps(a))
+                .collect::<Vec<_>>()
+                .join(",");
             (
                 "powershell.exe".into(),
                 vec![
                     "-NoProfile".into(),
                     "-Command".into(),
                     format!(
-                        "Start-Process -Verb RunAs -Wait -FilePath {} -ArgumentList 'install','--app',{}",
-                        ps(daemon),
-                        ps(app)
+                        "Start-Process -Verb RunAs -Wait -FilePath {} -ArgumentList {list}",
+                        ps(daemon)
                     ),
                 ],
             )
@@ -300,6 +375,7 @@ mod tests {
             Os::MacOs,
             "/tmp/build/cloisterd",
             "/Applications/Cloister.app/Contents/MacOS/cloister-app",
+            None,
         );
         assert_eq!(
             plan[0],
@@ -330,7 +406,12 @@ mod tests {
 
     #[test]
     fn linux_installs_a_systemd_service_and_a_ritual_unit_for_every_user() {
-        let plan = plan(Os::Linux, "/home/me/cloisterd", "/usr/bin/cloister-app");
+        let plan = plan(
+            Os::Linux,
+            "/home/me/cloisterd",
+            "/usr/bin/cloister-app",
+            None,
+        );
         let unit = written(&plan, "/etc/systemd/system/cloisterd.service");
         assert!(unit.contains("ExecStart=/usr/local/libexec/cloisterd run\n"));
         assert!(unit.contains("Restart=always\n"));
@@ -362,6 +443,7 @@ mod tests {
             Os::Windows,
             r"C:\Users\me\Downloads\cloisterd.exe",
             r"C:\Program Files\Cloister\cloister-app.exe",
+            None,
         );
         assert_eq!(
             plan[0],
@@ -394,6 +476,7 @@ mod tests {
             Os::MacOs,
             "/Applications/Cloister.app/Contents/MacOS/cloisterd",
             "/Applications/Cloister.app/Contents/MacOS/cloister-app",
+            None,
         );
         assert_eq!(program, "/usr/bin/osascript");
         assert_eq!(
@@ -411,6 +494,7 @@ mod tests {
             Os::MacOs,
             "/Users/o'neil/bin/cloisterd",
             "/Apps/a\"b/cloister-app",
+            None,
         );
         // ' is closed, escaped and reopened for sh; " and \ are escaped for AppleScript.
         assert_eq!(
@@ -425,6 +509,7 @@ mod tests {
             Os::Linux,
             "/opt/cloister/cloisterd",
             "/opt/cloister/cloister-app",
+            None,
         );
         assert_eq!(program, "pkexec");
         assert_eq!(
@@ -440,6 +525,7 @@ mod tests {
             Os::Windows,
             r"C:\Cloister\cloisterd.exe",
             r"C:\Cloister\cloister-app.exe",
+            None,
         );
         assert_eq!(program, "powershell.exe");
         assert_eq!(
@@ -449,6 +535,77 @@ mod tests {
                 "-Command",
                 r"Start-Process -Verb RunAs -Wait -FilePath 'C:\Cloister\cloisterd.exe' -ArgumentList 'install','--app','C:\Cloister\cloister-app.exe'",
             ]
+        );
+    }
+
+    fn backend() -> BackendConfig {
+        BackendConfig::new("https://abc.supabase.co", "eyJ.anon")
+    }
+
+    #[test]
+    fn the_backend_is_written_beside_the_state_before_the_service_starts() {
+        for os in [Os::MacOs, Os::Linux, Os::Windows] {
+            let plan = plan(os, "/tmp/cloisterd", "/tmp/cloister-app", Some(&backend()));
+            let Step::Write {
+                path,
+                contents,
+                mode,
+            } = &plan[1]
+            else {
+                panic!("{os:?}: {:?}", plan[1]);
+            };
+            assert_eq!(path, Paths::backend_config(os));
+            assert_eq!(*mode, 0o600);
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(contents).unwrap(),
+                serde_json::json!({ "url": "https://abc.supabase.co", "anon_key": "eyJ.anon" })
+            );
+            let state = Paths::state(os);
+            let dir = &state[..state.len() - "state.json".len()];
+            assert_eq!(Paths::backend_config(os), format!("{dir}backend.json"));
+        }
+    }
+
+    #[test]
+    fn without_a_backend_a_reinstall_keeps_the_one_already_there() {
+        for os in [Os::MacOs, Os::Linux, Os::Windows] {
+            let plan = plan(os, "/tmp/cloisterd", "/tmp/cloister-app", None);
+            assert!(!plan.iter().any(
+                |s| matches!(s, Step::Write { path, .. } if path == Paths::backend_config(os))
+            ));
+        }
+    }
+
+    #[test]
+    fn the_admin_prompt_passes_the_apps_backend_to_the_service() {
+        let (_, args) = elevated_install(
+            Os::MacOs,
+            "/Apps/cloisterd",
+            "/Apps/cloister-app",
+            Some(&backend()),
+        );
+        assert_eq!(
+            args[1],
+            r#"do shell script "'/Apps/cloisterd' install --app '/Apps/cloister-app' --backend 'https://abc.supabase.co' --anon-key 'eyJ.anon'" with administrator privileges"#
+        );
+        let (_, args) = elevated_install(Os::Linux, "/o/cloisterd", "/o/app", Some(&backend()));
+        assert_eq!(
+            args,
+            [
+                "/o/cloisterd",
+                "install",
+                "--app",
+                "/o/app",
+                "--backend",
+                "https://abc.supabase.co",
+                "--anon-key",
+                "eyJ.anon"
+            ]
+        );
+        let (_, args) = elevated_install(Os::Windows, r"C:\c.exe", r"C:\a.exe", Some(&backend()));
+        assert_eq!(
+            args[2],
+            r"Start-Process -Verb RunAs -Wait -FilePath 'C:\c.exe' -ArgumentList 'install','--app','C:\a.exe','--backend','https://abc.supabase.co','--anon-key','eyJ.anon'"
         );
     }
 }

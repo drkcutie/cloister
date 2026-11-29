@@ -5,8 +5,10 @@
 //! cloisterd run [--state PATH] [--socket PATH] [--dns ADDR] [--upstream ADDR] [--tick SECS]
 //!               [--ritual-flag PATH] [--app PATH] [--backend URL --anon-key KEY] [--dry-run]
 //! cloisterd service [run options]    # Windows: the same, under the Service Control Manager
-//! cloisterd install --app PATH       # as root/Administrator: copy itself into place, register
-//!                                    # the service and the ritual window, start it
+//! cloisterd install --app PATH [--backend URL --anon-key KEY]
+//!                                    # as root/Administrator: copy itself into place, write
+//!                                    # backend.json, register the service and the ritual
+//!                                    # window, start it
 //! cloisterd plist --binary PATH      # print the launchd daemon definition
 //! cloisterd ritual-plist --app PATH [--flag PATH]   # print the ritual window's launch agent
 //! ```
@@ -21,6 +23,8 @@
 //! (whatever lifts enforcement, and server time, only come that way): `--backend`/`--anon-key`,
 //! else `CLOISTER_API_URL`/`CLOISTER_ANON_KEY`, else `backend.json` (`{"url": .., "anon_key": ..}`)
 //! next to the state file, else the values built in (the same variables at build time).
+//! `cloisterd install` writes `backend.json` from its own flags, else those same sources, since
+//! launchd, systemd and the Service Control Manager start the service without an environment.
 //!
 //! `--dry-run` logs each Enforcement instead of touching the system, so the service, its
 //! DNS filter (on a high `--dns` port) and IPC can be run without root. Without `--dry-run`
@@ -42,14 +46,10 @@ use cloister_enforcer::service::shared_domains;
 use cloister_enforcer::store::StateStore;
 use cloister_enforcer::{ipc, Platform, Service};
 
-#[cfg(target_os = "macos")]
-const DEFAULT_STATE: &str = "/Library/Application Support/Cloister/state.json";
-#[cfg(target_os = "linux")]
-const DEFAULT_STATE: &str = "/var/lib/cloister/state.json";
-#[cfg(windows)]
-const DEFAULT_STATE: &str = cloister_enforcer::windows::STATE_PATH;
-#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-const DEFAULT_STATE: &str = "/var/lib/cloister/state.json";
+fn default_state() -> PathBuf {
+    use cloister_enforcer::install::{Os, Paths};
+    Paths::state(Os::current()).into()
+}
 
 struct Options {
     state: PathBuf,
@@ -73,7 +73,7 @@ fn main() -> ExitCode {
         Some("install") => install(&args[1..]),
         Some("plist") => plist(&args[1..]),
         Some("ritual-plist") => ritual_plist(&args[1..]),
-        _ => Err("usage: cloisterd run [options] | cloisterd install --app PATH | cloisterd plist --binary PATH | cloisterd ritual-plist --app PATH".into()),
+        _ => Err("usage: cloisterd run [options] | cloisterd install --app PATH [--backend URL --anon-key KEY] | cloisterd plist --binary PATH | cloisterd ritual-plist --app PATH".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -86,7 +86,7 @@ fn main() -> ExitCode {
 
 fn parse_run(args: &[String]) -> Result<Options, String> {
     let mut o = Options {
-        state: DEFAULT_STATE.into(),
+        state: default_state(),
         socket: cloister_enforcer::ipc::DEFAULT_SOCKET.into(),
         dns: "127.0.0.1:53".parse().unwrap(),
         upstreams: vec![],
@@ -215,19 +215,45 @@ fn backend_config(state: &std::path::Path) -> Option<(String, String)> {
     }
 }
 
-/// `cloisterd install --app PATH`: as root / Administrator, install this binary as the service.
+/// `cloisterd install --app PATH [--backend URL --anon-key KEY]`: as root / Administrator,
+/// install this binary as the service.
 fn install(args: &[String]) -> Result<(), String> {
-    use cloister_enforcer::install::{execute, plan, Os};
-    let app = match args {
-        [flag, app] if flag == "--app" => app.clone(),
-        _ => return Err("usage: cloisterd install --app PATH".into()),
-    };
+    use cloister_enforcer::install::{execute, plan, BackendConfig, Os};
+    const USAGE: &str = "usage: cloisterd install --app PATH [--backend URL --anon-key KEY]";
+    let (mut app, mut url, mut key) = (None, None, None);
+    let mut it = args.iter();
+    while let Some(flag) = it.next() {
+        let value = it.next().cloned().ok_or(USAGE)?;
+        match flag.as_str() {
+            "--app" => app = Some(value),
+            "--backend" => url = Some(value),
+            "--anon-key" => key = Some(value),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let app = app.ok_or(USAGE)?;
+    let backend = match (url, key) {
+        (Some(u), Some(k)) => Some((u, k)),
+        (None, None) => backend_config(&default_state()),
+        _ => return Err("--backend and --anon-key go together".into()),
+    }
+    .map(|(u, k)| BackendConfig::new(u, k));
     if !cloister_enforcer::privileges::is_privileged() {
         return Err("installing needs root (Administrator on Windows)".into());
     }
     let me = std::env::current_exe().map_err(|e| format!("finding cloisterd: {e}"))?;
-    execute(&plan(Os::current(), &me.to_string_lossy(), &app))?;
-    eprintln!("cloisterd: installed and started");
+    execute(&plan(
+        Os::current(),
+        &me.to_string_lossy(),
+        &app,
+        backend.as_ref(),
+    ))?;
+    match &backend {
+        Some(b) => eprintln!("cloisterd: installed and started, fetching from {}", b.url),
+        None => eprintln!(
+            "cloisterd: installed and started, with no backend: pass --backend and --anon-key"
+        ),
+    }
     Ok(())
 }
 

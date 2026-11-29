@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use cloister_core::Catalog;
 use cloister_core::Command;
-use cloister_enforcer::install::{elevated_install, Os};
+use cloister_enforcer::install::{elevated_install, BackendConfig, Os};
 
 use crate::blocklists::title;
 use crate::notice::Notice;
@@ -275,7 +275,8 @@ impl SignInForm {
 }
 
 /// The command that installs the enforcement service with one administrator prompt:
-/// `cloisterd` next to this app (in the app bundle, install dir or build dir).
+/// `cloisterd` next to this app (in the app bundle, install dir or build dir), told the app's
+/// backend.
 pub fn install_service_command() -> io::Result<(String, Vec<String>)> {
     let app = std::env::current_exe()?;
     let dir = app
@@ -292,10 +293,14 @@ pub fn install_service_command() -> io::Result<(String, Vec<String>)> {
             daemon.display()
         )));
     }
+    // The service fetches its account from the same backend the app signs in to.
+    let backend =
+        cloister_sync::Backend::from_env().map(|b| BackendConfig::new(b.url(), b.anon_key()));
     Ok(elevated_install(
         Os::current(),
         &daemon.to_string_lossy(),
         &app.to_string_lossy(),
+        backend.as_ref(),
     ))
 }
 

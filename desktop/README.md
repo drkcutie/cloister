@@ -51,7 +51,8 @@ adobe-fonts, static instances).
    itself from the backend, with the access token the signed-in Device hands over in `sync`; the
    first account seen is pinned in `account.json` next to the state. The backend comes from
    `--backend/--anon-key`, `CLOISTER_API_URL`/`CLOISTER_ANON_KEY`, `backend.json` next to the state,
-   or the same variables at build time.
+   or the same variables at build time. Installing writes `backend.json` (root-only, `0600`), since
+   launchd, systemd and the Service Control Manager start the service with no environment.
 4. Every 5 seconds asks the rules engine for the Enforcement and re-applies it: every network
    service's DNS -> `127.0.0.1`, the `pf` anchor `com.apple/cloister` (DNS/DoT only to the
    filter, resolved IPs of blocked domains dropped), and a marked section in `/etc/hosts`.
@@ -78,7 +79,7 @@ dig @127.0.0.1 -p 5353 m.youtube.com    # NXDOMAIN
 ### Install and the root smoke test (Seam B)
 
 ```sh
-sudo scripts/macos/install.sh
+sudo CLOISTER_API_URL=... CLOISTER_ANON_KEY=... scripts/macos/install.sh
 sudo scripts/macos/smoke-test.sh 3   # starts a real 3-minute Block that can't be cancelled
 ```
 
@@ -106,11 +107,14 @@ Apps on Linux and Windows have no bundle ids: a Blocklist app entry matches an e
 the entry or its last dot segment (`com.hnc.Discord` matches `Discord.exe`).
 
 Install on any OS (as root / Administrator; the app's onboarding does this with one admin prompt:
-`osascript ... with administrator privileges`, `pkexec`, or UAC):
+`osascript ... with administrator privileges`, `pkexec`, or UAC, passing the app's own backend):
 
 ```sh
-cloisterd install --app /path/to/cloister-app
+cloisterd install --app /path/to/cloister-app --backend https://<project>.supabase.co --anon-key <key>
 ```
+
+Without `--backend`/`--anon-key` it writes the backend from `CLOISTER_API_URL`/`CLOISTER_ANON_KEY`
+or the build, and otherwise keeps any `backend.json` already there.
 
 Seam B smoke tests: `scripts/linux/docker-smoke-test.sh` (builds and runs everything in a privileged
 Alpine container; nothing on the host changes), `scripts/linux/smoke-test.sh` on a real machine, and
