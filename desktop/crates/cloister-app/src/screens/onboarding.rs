@@ -22,10 +22,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cloister_app_model::{
-    cat_view, day_name, install_service_command, open_account, AccountRules, CatNameForm, CatScene,
-    Enforcer, Notice, NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep,
-    OpenerForm, Progress, SettingsForm, SignInForm, SocketEnforcer, Stage, StageState,
-    WorkdaysForm, LEARN,
+    cat_view, day_name, install_service_command, open_account, posed_cat_view, AccountRules,
+    CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, CatScene, Enforcer, Glance, Notice,
+    NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
+    Progress, SettingsForm, SignInForm, SocketEnforcer, Stage, StageState, WorkdaysForm, LEARN,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -106,6 +106,8 @@ pub struct OnboardingView {
     /// Your Cat's name (optional).
     cat: CatNameForm,
     cat_name: Entity<InputState>,
+    /// The Cat on the naming step: it perks up when you reach for Continue (#51).
+    companion: CatCompanion,
     day_plan: Option<Entity<DayPlanView>>,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
@@ -184,6 +186,7 @@ impl OnboardingView {
             shutdown,
             cat: CatNameForm::open(&cloister_sync::Cat::default()),
             cat_name,
+            companion: CatCompanion::new(CatArt::Waking),
             day_plan: None,
             _task: None,
             _link: None,
@@ -356,7 +359,14 @@ impl OnboardingView {
         if !typed.is_empty() {
             cat.name = Some(typed.to_string());
         }
-        let view = cat_view(CatScene::Ended, &cat);
+        let moment = CatMoment {
+            deep_session: false,
+            reduce_motion: crate::cat::reduce_motion(),
+        };
+        self.companion
+            .set_resting(cat_view(CatScene::Ended, &cat).art);
+        let frame = self.companion.frame(moment, std::time::Instant::now());
+        let view = posed_cat_view(&cat, frame.art);
         heading(
             p,
             "Your Cat",
@@ -364,7 +374,7 @@ impl OnboardingView {
             "Your Cat lives in your Garden, which grows with every Deep Hour. It keeps you \
              company, and it never minds a bad day. You can skip this and name it later.",
         )
-        .child(crate::cat::figure(p, &view, 96., "onboarding"))
+        .child(crate::cat::companion(p, &view, frame, 96., "onboarding"))
         .child(field(p, "Its name", &self.cat_name, 360.))
     }
 
@@ -742,18 +752,38 @@ impl OnboardingView {
                     move |_, _, cx| view.update(cx, |this, cx| this.back(cx))
                 }))
             })
-            .child(primary_button(
-                p,
-                "continue",
-                match step {
-                    // Until #53: the service can still wait.
-                    OnboardingStep::Service if !self.service_running => "Not now",
-                    OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
-                    _ => "Continue",
-                },
-                can_continue,
-                cx.listener(|this, _, window, cx| this.next(window, cx)),
-            ))
+            .child(
+                primary_button(
+                    p,
+                    "continue",
+                    match step {
+                        // Until #53: the service can still wait.
+                        OnboardingStep::Service if !self.service_running => "Not now",
+                        OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
+                        _ => "Continue",
+                    },
+                    can_continue,
+                    cx.listener(|this, _, window, cx| this.next(window, cx)),
+                )
+                // The Cat is above and to the left: it looks right, toward Continue.
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    let event = if *hovered {
+                        CatEvent::HoverMainButton(Glance::Right)
+                    } else {
+                        CatEvent::Idle
+                    };
+                    let moment = CatMoment {
+                        deep_session: false,
+                        reduce_motion: crate::cat::reduce_motion(),
+                    };
+                    if this
+                        .companion
+                        .react(event, moment, std::time::Instant::now())
+                    {
+                        cx.notify();
+                    }
+                })),
+            )
     }
 
     /// "What pulls you away?": tick the Distraction Lists that do.

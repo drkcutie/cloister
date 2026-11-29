@@ -35,9 +35,10 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use cloister_app_model::{
-    cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
-    CloisterSettings, FriendGarden, GardenScreen, Hold, InviteHold, Length, Moment, Navigation,
-    Notice, Screen, SettingsForm, SettingsSection, Sounds,
+    cat_view, posed_cat_view, BeginForm, CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm,
+    CatScene, Celebration, CelebrationKind, Celebrations, CloisterScreen, CloisterSettings,
+    FriendGarden, GardenScreen, Hold, InviteHold, Length, Moment, Navigation, Notice, Screen,
+    SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -91,6 +92,9 @@ pub struct MainView {
     cat_name: Entity<InputState>,
     cat_form: Option<CatNameForm>,
     cat_notice: Option<Notice>,
+    /// Your Cat as it keeps you company: the sidebar's, the running Deep Session's and the
+    /// celebration's (Begin settles it, a Deep Session's end wakes it). The model decides.
+    cat: CatCompanion,
     /// The Garden sharing switch, and whose names on the Cloister screen open a Garden.
     cloister_settings: CloisterSettings,
     /// A Friend's shared Garden opened from their name; shown over the Cloister screen.
@@ -207,6 +211,7 @@ impl MainView {
             cat_name,
             cat_form: None,
             cat_notice: None,
+            cat: CatCompanion::new(CatArt::Idle),
             cloister_settings: CloisterSettings::default(),
             friend_garden: None,
             form: BeginForm::default(),
@@ -249,6 +254,8 @@ impl MainView {
     /// Go to `nav`, loading what that screen or tab shows.
     fn navigate(&mut self, nav: Navigation, window: &mut Window, cx: &mut Context<Self>) {
         self.nav = nav;
+        // A main button it was looking at may be gone.
+        self.cat_event(CatEvent::Idle, cx);
         let screen = nav.screen();
         let tab = nav.settings_tab();
         self.schedule = None;
@@ -334,6 +341,49 @@ impl MainView {
         view
     }
 
+    /// What is going on around the Cat now.
+    fn cat_moment(&self, cx: &App) -> CatMoment {
+        let deep_session = self.cloister.read(cx).view().active.is_some_and(|a| a.deep);
+        CatMoment {
+            deep_session,
+            reduce_motion: crate::cat::reduce_motion(),
+        }
+    }
+
+    /// Tell the Cat what happened; it reacts as the model says.
+    pub(crate) fn cat_event(&mut self, event: CatEvent, cx: &mut Context<Self>) {
+        let moment = self.cat_moment(cx);
+        if self.cat.react(event, moment, Instant::now()) {
+            cx.notify();
+        }
+    }
+
+    /// For a main button's `on_hover`: the Cat perks up and looks toward it while the pointer
+    /// is over it. Main buttons are to the right of the sidebar's Cat.
+    pub(crate) fn cat_watches(
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let view = cx.weak_entity();
+        move |hovered: &bool, _: &mut Window, cx: &mut App| {
+            let event = if *hovered {
+                CatEvent::HoverMainButton(cloister_app_model::Glance::Right)
+            } else {
+                CatEvent::Idle
+            };
+            let _ = view.update(cx, |this, cx| this.cat_event(event, cx));
+        }
+    }
+
+    /// Your Cat at `size` px, as it is now (its resting pose is the Garden's).
+    pub(crate) fn cat_figure(&mut self, size: f32, id: &str, cx: &mut Context<Self>) -> AnyElement {
+        let garden_cat = self.garden_screen.garden().cat.clone();
+        self.cat
+            .set_resting(cat_view(CatScene::Garden, &garden_cat).art);
+        let frame = self.cat.frame(self.cat_moment(cx), Instant::now());
+        let view = posed_cat_view(&garden_cat, frame.art);
+        crate::cat::companion(&cx.palette(), &view, frame, size, id)
+    }
+
     fn save_cat_name(&mut self, cx: &mut Context<Self>) {
         let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
@@ -357,6 +407,11 @@ impl MainView {
             self.seen = seen;
             if ended {
                 self.check_celebrations(window, cx);
+                if self.celebrating.is_none() && self.seen.0.is_none() {
+                    // Not left asleep: with no celebration (a plain Block, or offline) it still
+                    // wakes when the Block ends.
+                    self.cat_event_now(CatEvent::DeepSessionEnded, crate::cat::reduce_motion());
+                }
             }
         }
     }
@@ -397,6 +452,16 @@ impl MainView {
             reduce_motion: crate::cat::reduce_motion(),
         };
         self.celebrating = self.celebrations.owed(&moment, self.garden_screen.garden());
+        // It wakes and stretches while the piece arrives; at Shutdown complete it curls up.
+        match self.celebrating.as_ref().map(|c| c.kind) {
+            Some(CelebrationKind::DeepSessionEnded) => {
+                self.cat_event_now(CatEvent::DeepSessionEnded, moment.reduce_motion)
+            }
+            Some(CelebrationKind::ShutdownComplete) => {
+                self.cat_event_now(CatEvent::ShutdownComplete, moment.reduce_motion)
+            }
+            _ => {}
+        }
         if let Some(celebration) = &self.celebrating {
             self.sounds
                 .play(celebration, &moment, &crate::sound::Speakers);
@@ -512,10 +577,22 @@ impl MainView {
         cx.notify();
     }
 
+    /// The Cat reacts to `event`, outside a Deep Session (one has just ended, or is about to
+    /// begin).
+    fn cat_event_now(&mut self, event: CatEvent, reduce_motion: bool) {
+        let moment = CatMoment {
+            deep_session: false,
+            reduce_motion,
+        };
+        self.cat.react(event, moment, Instant::now());
+    }
+
     fn commit(&mut self, cx: &mut Context<Self>) {
         let form = self.form.clone();
         let started = self.cloister.update(cx, |c, cx| c.begin(&form, cx));
         if started {
+            // Begin: it settles down to sleep, before the Deep Session's no-reaction rule.
+            self.cat_event_now(CatEvent::BeginPressed, crate::cat::reduce_motion());
             self.form.long_confirmed = false;
             self.form.extra_domains.clear();
             self.form.extra_apps.clear();
@@ -619,12 +696,8 @@ impl Render for MainView {
         // Nothing celebrates while a Block runs (the model says so too).
         let celebrating = self.celebrating.clone().filter(|_| view.active.is_none());
         screen.relative().children(celebrating.map(|c| {
-            let scene = match c.kind {
-                cloister_app_model::CelebrationKind::DeepSessionEnded => CatScene::Ended,
-                _ => CatScene::Garden,
-            };
-            let cat = cat_view(scene, &self.garden_screen.garden().cat);
-            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, &cat)
+            let cat = self.cat_figure(96., "celebration", cx);
+            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, cat)
                 .track_focus(&self.celebration_focus)
                 .on_click(cx.listener(|this, _, window, cx| this.dismiss_celebration(window, cx)))
                 .on_key_down(

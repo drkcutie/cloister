@@ -232,6 +232,16 @@ pub mod motion {
     pub const MILESTONE: Duration = Duration::from_millis(2400);
     /// The Cat's slow breathing loop while it sleeps (one breath).
     pub const BREATH: Duration = Duration::from_millis(4200);
+    /// The Cat's idle loop: three breaths, two blinks and a tail flick (#51).
+    pub const CAT_IDLE: Duration = Duration::from_millis(12_600);
+    /// The Cat perking up toward a hovered main button, ease-out.
+    pub const CAT_PERK: Duration = Duration::from_millis(180);
+    /// The Cat settling down to sleep (and back to its resting pose), ease-in-out.
+    pub const CAT_SETTLE: Duration = Duration::from_millis(900);
+    /// The Cat waking and stretching, through a long stretch onto its feet.
+    pub const CAT_WAKE: Duration = Duration::from_millis(1400);
+    /// The Cat curling up for the night, ease-out.
+    pub const CAT_CURL: Duration = Duration::from_millis(1100);
     /// State and screen changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
     /// Hold to commit, linear. Mirrors `cloister_app_model::Hold::DURATION`, which drives it.

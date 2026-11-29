@@ -141,6 +141,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .bg(depth(4))
                 .text_color(p.on_deep)
                 .cursor_pointer()
+                .on_hover(MainView::cat_watches(cx))
                 .on_click(cx.listener(|this, _, _, cx| this.save_settings(cx)))
                 .child("Save"),
         )
