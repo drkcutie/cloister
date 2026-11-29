@@ -66,6 +66,29 @@ impl<'a> Accounts<'a> {
         assert_eq!(answer["outcome"], "accepted", "settings: {answer}");
     }
 
+    /// Record that `account` completed the ritual of local `date` at `completed_at`, as a given
+    /// (completing it by command needs a whole day of Loose Ends and Day Plans).
+    pub fn ritual_completed(&mut self, account: &str, date: &str, completed_at: &str) {
+        let role = self.current.clone();
+        self.as_owner();
+        self.tx
+            .batch_execute("set local session_replication_role = replica")
+            .unwrap();
+        self.tx
+            .execute(
+                "insert into public.rituals (user_id, date, completed_at)
+                 values ($1::text::uuid, $2::text::date, $3::text::timestamptz)",
+                &[&account, &date, &completed_at],
+            )
+            .unwrap();
+        self.tx
+            .batch_execute("set local session_replication_role = origin")
+            .unwrap();
+        if let Some(id) = role {
+            self.act_as(&id);
+        }
+    }
+
     /// Pin server time (RFC 3339) for everything that follows.
     pub fn at(&mut self, time: &str) {
         let role = self.current.clone();
@@ -212,6 +235,20 @@ impl<'a> Accounts<'a> {
                     .code()
                     .to_string(),
             ),
+        }
+    }
+
+    /// Run `sql` (one row, one bigint) in a savepoint as the signed-in account: its value, or
+    /// the SQLSTATE if it was refused.
+    pub fn count(&mut self, sql: &str) -> Result<i64, String> {
+        let mut sp = self.tx.transaction().unwrap();
+        match sp.query_one(sql, &[]) {
+            Ok(row) => {
+                let n = row.get(0);
+                sp.commit().unwrap();
+                Ok(n)
+            }
+            Err(e) => Err(e.as_db_error().expect("a database error").code().code().to_string()),
         }
     }
 
