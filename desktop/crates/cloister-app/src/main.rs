@@ -25,6 +25,13 @@ fn main() {
     // `--ritual`: the Shutdown Ritual window, started by the ritual launch agent while
     // cloisterd says the ritual is due. No tray, no main window.
     if std::env::args().any(|a| a == "--ritual") {
+        // One kiosk at a time: a second launch (the launch agent again, another click on
+        // "Begin the Shutdown Ritual") leaves the one already up alone. Held until exit.
+        let path = cloister_app_model::SingleInstance::ritual_path();
+        let Some(_one) = cloister_app_model::SingleInstance::acquire(&path) else {
+            eprintln!("cloister-app: the Shutdown Ritual is already open");
+            return;
+        };
         gpui_kit::application().run(|cx| {
             gpui_kit::init(cx);
             theme::load_fonts(cx);

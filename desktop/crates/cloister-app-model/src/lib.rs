@@ -28,6 +28,7 @@ mod ritual;
 mod schedule;
 mod scoreboard;
 mod settings;
+mod single_instance;
 mod sound;
 mod today;
 mod try_it;
@@ -80,6 +81,7 @@ pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, 
 pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
 };
+pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,

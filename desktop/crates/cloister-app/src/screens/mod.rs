@@ -578,7 +578,8 @@ impl MainView {
     }
 
     /// The way into the Shutdown Ritual from Today: its window, as the ritual launch agent
-    /// opens it. It stays only while the ritual is due.
+    /// opens it. It stays only while the ritual is due. Clicking again while it is open
+    /// stacks nothing: the new process finds the ritual's single-instance lock held and exits.
     pub(crate) fn open_ritual(&mut self, cx: &mut Context<Self>) {
         let opened = std::env::current_exe()
             .and_then(|exe| std::process::Command::new(exe).arg("--ritual").spawn());
