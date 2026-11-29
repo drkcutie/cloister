@@ -1,9 +1,7 @@
 //! The running Deep Session: the Intent as hero, a fixed-width countdown, when it ends, and
 //! that it can't be cancelled. There is no stop control anywhere.
 
-use cloister_app_model::{
-    cat_view, format, ActiveSession, CatScene, Screen, SettingsSection, View,
-};
+use cloister_app_model::{cat_view, format, ActiveSession, CatScene, SettingsSection, View};
 use gpui_kit::*;
 
 use super::{rating, MainView};
@@ -54,8 +52,8 @@ pub fn render(
                         .items_center()
                         .gap(space::S6)
                         .child(ui::wordmark(&p, 24.))
-                        .child(nav_link(&p, "Day Plan", cx, |this, window, cx| {
-                            this.show(Screen::DayPlan, window, cx)
+                        .child(nav_link(&p, "Today's plan", cx, |this, window, cx| {
+                            this.edit_plan(super::day_plan::Day::Today, window, cx)
                         }))
                         .child(nav_link(&p, "Blocking", cx, |this, window, cx| {
                             this.show_tab(SettingsSection::Blocking, window, cx)

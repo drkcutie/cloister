@@ -72,6 +72,21 @@ percentages, no gauges.
 - The page fades in with the existing 240 ms `motion::FADE`. Nothing else moves: the now tick
   steps with the one-second tick, without animation.
 
+- **Before Workday Start** (Evening Lockdown in the morning): today's plan, read-only until
+  the workday begins.
+
+## Components (CONTRIBUTING ▸ gpui-kit components first)
+
+- "Begin a Deep Session" is gpui-kit's `Button` (primary); "Plan today" is `Button` (outline);
+  "Edit plan", "Back to Today" and "Begin the Shutdown Ritual" are `Button` (link). They take
+  Cloister's look from `theme.rs`, which now sets gpui-kit's primary (accent, `depth(5)` on
+  hover, `on_deep` text) and link colours (`ink_2`, `ink` on hover).
+- Hand-drawn, because no component covers them: **the day line** (a proportional band of Slots
+  with a now tick; gpui-kit's progress bar has a single fill), the Slot rows (plain text on a
+  line, too light for a table or list component), the Deep tag (the same as the editor's), and
+  the Cat. The warnings reuse `ui::notice`, and the Depth Rating card is the existing one.
+- Later passes could move the Slot rows to gpui-kit's description list and the tag to its `Tag`.
+
 ## Sidebar
 
 - The Day Plan entry and its `calendar-check` icon go. Today · Weekly Review · Garden ·

@@ -10,9 +10,7 @@ use cloister_app_model::{
     AccountStatus, Enforcer, PlanBackend, RitualLink, SlotProgress, Today, TodayPage, WarningKind,
     Zone,
 };
-use cloister_core::{
-    decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State,
-};
+use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};
 
 fn t(s: &str) -> DateTime<Utc> {
@@ -213,7 +211,10 @@ fn during_the_workday_today_shows_todays_plan_to_edit() {
     assert!(page.plan.editable);
     assert_eq!(page.plan.empty, None);
     assert!(!page.plan_today());
-    assert_eq!((page.plan.starts.as_str(), page.plan.ends.as_str()), ("09:00", "17:00"));
+    assert_eq!(
+        (page.plan.starts.as_str(), page.plan.ends.as_str()),
+        ("09:00", "17:00")
+    );
     assert_eq!(page.plan.now_at, Some(1.0 / 8.0));
 
     let rows = &page.plan.slots;
@@ -234,7 +235,10 @@ fn deep_slots_say_they_start_their_deep_session_on_their_own() {
     let day = Day::at("2026-01-05T08:30:00Z").plan(
         "2026-01-04T20:00:00Z",
         "2026-01-05",
-        &[("09:00", "11:00", "Deep work", true), ("11:00", "12:00", "Email", false)],
+        &[
+            ("09:00", "11:00", "Deep work", true),
+            ("11:00", "12:00", "Email", false),
+        ],
     );
     // Before Workday Start: still today's plan, read-only until the workday begins.
     let page = day.page();
@@ -259,7 +263,8 @@ fn deep_slots_say_they_start_their_deep_session_on_their_own() {
 
 #[test]
 fn a_schedule_draft_is_todays_plan_and_with_neither_today_says_plan_today() {
-    let scheduled = Day::at("2026-01-05T10:00:00Z").sent("2026-01-02T12:00:00Z", weekday_schedule());
+    let scheduled =
+        Day::at("2026-01-05T10:00:00Z").sent("2026-01-02T12:00:00Z", weekday_schedule());
     let page = scheduled.page();
     assert_eq!(page.plan.slots.len(), 1);
     assert_eq!(page.plan.slots[0].label, "Deep work");
@@ -268,7 +273,10 @@ fn a_schedule_draft_is_todays_plan_and_with_neither_today_says_plan_today() {
     let empty = Day::at("2026-01-05T10:00:00Z").page();
     assert!(empty.plan.editable);
     assert!(empty.plan.slots.is_empty());
-    assert_eq!(empty.plan.empty.as_deref(), Some("Nothing is planned today."));
+    assert_eq!(
+        empty.plan.empty.as_deref(),
+        Some("Nothing is planned today.")
+    );
     assert!(empty.plan_today());
 }
 
@@ -295,7 +303,10 @@ fn after_shutdown_time_today_shows_tomorrows_plan_read_only_and_the_ritual() {
     assert!(!page.plan_today());
     assert_eq!(page.plan.slots[0].label, "Write the results");
     assert_eq!(page.plan.now_at, None);
-    assert_eq!(page.ended.as_ref().unwrap().headline, "The workday has ended.");
+    assert_eq!(
+        page.ended.as_ref().unwrap().headline,
+        "The workday has ended."
+    );
     assert_eq!(page.shutdown, None);
     assert_eq!(page.ritual, Some(RitualLink::Due));
     assert_eq!(RitualLink::Due.text(), "Begin the Shutdown Ritual");
@@ -310,12 +321,12 @@ fn after_shutdown_time_today_shows_tomorrows_plan_read_only_and_the_ritual() {
             },
         )
         .sent(
-        "2026-01-05T17:20:00Z",
-        Command::CompleteRitual {
-            typed: cloister_core::SHUTDOWN_COMPLETE.into(),
-            weekly_target: None,
-        },
-    );
+            "2026-01-05T17:20:00Z",
+            Command::CompleteRitual {
+                typed: cloister_core::SHUTDOWN_COMPLETE.into(),
+                weekly_target: None,
+            },
+        );
     assert_eq!(done.page().ritual, Some(RitualLink::Completed));
     assert_eq!(RitualLink::Completed.text(), "Shutdown complete.");
 }
@@ -346,10 +357,8 @@ fn time_until_shutdown_time_counts_down_and_follows_a_shutdown_delay() {
         Some("Shutdown Time in 2h 15m, at 17:00.")
     );
 
-    let delayed = Day::at("2026-01-05T16:50:00Z").sent(
-        "2026-01-05T16:45:00Z",
-        Command::UseShutdownDelay {},
-    );
+    let delayed =
+        Day::at("2026-01-05T16:50:00Z").sent("2026-01-05T16:45:00Z", Command::UseShutdownDelay {});
     assert_eq!(
         delayed.page().shutdown.as_deref(),
         Some("Shutdown Ritual in 40m, at 17:30, after today's Shutdown Delay.")
@@ -367,7 +376,10 @@ fn deep_hours_today_and_this_week_are_set_against_planned_deep_minutes() {
         .plan(
             "2026-01-05T20:00:00Z",
             "2026-01-06",
-            &[("09:00", "11:00", "Deep work", true), ("13:00", "14:00", "Read", true)],
+            &[
+                ("09:00", "11:00", "Deep work", true),
+                ("13:00", "14:00", "Read", true),
+            ],
         )
         .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z", true)
         .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:30:00Z", true);
@@ -452,10 +464,15 @@ fn editing_todays_plan_on_today_follows_the_day_plan_rules() {
     let day = Day::at("2026-01-05T10:00:00Z").plan(
         "2026-01-04T20:00:00Z",
         "2026-01-05",
-        &[("09:00", "11:00", "Deep work", true), ("14:00", "15:00", "Read", true)],
+        &[
+            ("09:00", "11:00", "Deep work", true),
+            ("14:00", "15:00", "Read", true),
+        ],
     );
     let page = day.page();
-    let mut editor = page.editor(&day.account, Zone::Utc).expect("today is editable");
+    let mut editor = page
+        .editor(&day.account, Zone::Utc)
+        .expect("today is editable");
     assert_eq!(editor.date(), monday());
 
     // The started deep Slot can't change.
@@ -494,7 +511,12 @@ fn editing_todays_plan_on_today_follows_the_day_plan_rules() {
 fn deep_hours_today_count_from_the_start_of_the_local_day() {
     let day = Day::at("2026-01-06T10:00:00Z")
         .deep_block("late", "2026-01-05T23:00:00Z", "2026-01-05T23:30:00Z", true)
-        .deep_block("early", "2026-01-06T06:00:00Z", "2026-01-06T06:30:00Z", true);
+        .deep_block(
+            "early",
+            "2026-01-06T06:00:00Z",
+            "2026-01-06T06:30:00Z",
+            true,
+        );
     let view = day.today().view(day.account.now);
     assert_eq!(view.deep_hours_today, Duration::minutes(30));
     assert_eq!(view.deep_hours_this_week, Duration::minutes(60));

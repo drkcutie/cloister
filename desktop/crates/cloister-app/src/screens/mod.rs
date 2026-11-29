@@ -1,6 +1,7 @@
 //! The main window. One view, [`MainView`], draws where the app model's [`Navigation`] is:
-//! Today (Begin, with the Depth Rating prompt when one is owed, or the running Deep Session),
-//! the Day Plan, the Weekly Review, the Garden, the cloister (or a Friend's shared Garden opened
+//! Today (the day and its plan, or after Shutdown Time the next Workday's; the running Deep
+//! Session takes it over; its plan opens in the Day Plan editor and Begin in the Begin form),
+//! the Weekly Review, the Garden, the cloister (or a Friend's shared Garden opened
 //! from it), or Settings on one of its tabs (Workday, Blocking, Cloister, Cat & Garden,
 //! Devices & Account). A celebration, when one is owed, plays over whichever is showing.
 //!
@@ -17,7 +18,6 @@ mod cloister;
 mod cloister_settings;
 pub(crate) mod day_plan;
 mod devices;
-mod ended;
 mod friend_garden;
 pub(crate) mod garden;
 mod onboarding;
@@ -25,6 +25,7 @@ mod rating;
 mod session;
 mod settings;
 mod sidebar;
+mod today;
 pub(crate) mod weekly_review;
 
 pub(crate) use begin::quiet_button;
@@ -42,8 +43,9 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 
 use crate::state::{Cloister, CloisterHandle};
-use crate::theme::{PaletteExt, SANS};
+use crate::theme::{space, PaletteExt, SANS};
 use crate::ui;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 
 pub struct MainView {
     cloister: Entity<Cloister>,
@@ -61,7 +63,12 @@ pub struct MainView {
     extra: Entity<InputState>,
     /// The Quit-Social Block's "can't be undone" confirmation is showing.
     confirm_quit_social: bool,
+    /// The Day Plan editor, opened from Today (kept while the window lives).
     day_plan: Option<Entity<day_plan::DayPlanView>>,
+    /// Today shows the Day Plan editor instead of the day (until "Back to Today").
+    editing_plan: bool,
+    /// Today shows the Begin form (#49 makes it a dialog over Today).
+    beginning: bool,
     /// The Settings form while that screen is open (reopened each time it is shown).
     settings: Option<SettingsForm>,
     settings_time_zone: Entity<InputState>,
@@ -186,6 +193,8 @@ impl MainView {
             extra,
             confirm_quit_social: false,
             day_plan: None,
+            editing_plan: false,
+            beginning: false,
             settings: None,
             settings_time_zone,
             settings_notice: None,
@@ -246,9 +255,8 @@ impl MainView {
         self.nav = nav;
         let screen = nav.screen();
         let tab = nav.settings_tab();
-        if screen == Screen::DayPlan && self.day_plan.is_none() {
-            self.day_plan = Some(cx.new(|cx| day_plan::DayPlanView::new(window, cx)));
-        }
+        self.editing_plan = false;
+        self.beginning = false;
         if tab == Some(SettingsSection::Workday) {
             self.settings = None;
             self.settings_notice = None;
@@ -396,25 +404,47 @@ impl MainView {
         cx.notify();
     }
 
-    /// The Day Plan screen on the next Workday: today before Workday Start, else tomorrow.
-    fn show_next_day_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show(Screen::DayPlan, window, cx);
-        let next = self
-            .cloister
-            .read(cx)
-            .view()
-            .ended
-            .and_then(|e| e.next_workday_start);
-        let today = chrono::Local::now().date_naive();
-        let day = match next {
-            Some(t) if t.with_timezone(&chrono::Local).date_naive() == today => {
-                day_plan::Day::Today
-            }
-            _ => day_plan::Day::Tomorrow,
-        };
-        if let Some(plan) = &self.day_plan {
-            plan.update(cx, |plan, cx| plan.show(day, cx));
+    /// Open the Day Plan editor on Today (it keeps its Today/Tomorrow switch, and the Day Plan
+    /// rules).
+    pub(crate) fn edit_plan(
+        &mut self,
+        day: day_plan::Day,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show(Screen::Today, window, cx);
+        self.editing_plan = true;
+        let plan = self
+            .day_plan
+            .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
+            .clone();
+        plan.update(cx, |plan, cx| plan.show(day, cx));
+        cx.notify();
+    }
+
+    /// Back from the editor or the Begin form to Today.
+    pub(crate) fn back_to_today(&mut self, cx: &mut Context<Self>) {
+        self.editing_plan = false;
+        self.beginning = false;
+        cx.notify();
+    }
+
+    /// "Begin a Deep Session" on Today: the Begin form, with the Intent focused.
+    pub(crate) fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.beginning = true;
+        self.intent.update(cx, |s, cx| s.focus(window, cx));
+        cx.notify();
+    }
+
+    /// The way into the Shutdown Ritual from Today: its window, as the ritual launch agent
+    /// opens it. It stays only while the ritual is due.
+    pub(crate) fn open_ritual(&mut self, cx: &mut Context<Self>) {
+        let opened = std::env::current_exe()
+            .and_then(|exe| std::process::Command::new(exe).arg("--ritual").spawn());
+        if let Err(e) = opened {
+            eprintln!("cloister-app: opening the Shutdown Ritual failed: {e}");
         }
+        cx.notify();
     }
 
     /// Add what is typed or pasted on the Blocking page to the default Blocklist.
@@ -487,6 +517,7 @@ impl MainView {
         let form = self.form.clone();
         let started = self.cloister.update(cx, |c, cx| c.begin(&form, cx));
         if started {
+            self.beginning = false;
             self.form.long_confirmed = false;
             self.form.extra_domains.clear();
             self.form.extra_apps.clear();
@@ -504,18 +535,50 @@ impl Render for MainView {
             .text_color(p.ink)
             .font_family(SANS);
         let screen = match (self.nav.screen(), view.active.clone()) {
-            // The workday has ended: Night, and nothing to begin. A Block still running (a plain
-            // one, or a Deep Session that began before Shutdown Time) stays the hero until it ends.
-            (Screen::Today, None) if view.ended.is_some() && view.rating.is_none() => {
-                let ended = view.ended.clone().expect("checked");
-                root.child(ui::fade_in("ended", ended::render(self, &view, &ended, cx)))
+            // Today's plan in the editor; also reached from a running Deep Session.
+            (Screen::Today, _) if self.editing_plan => {
+                let plan = self
+                    .day_plan
+                    .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
+                    .clone();
+                let side = sidebar::render(self, &view, cx);
+                let back = div().px(space::S12).pt(space::S6).flex().child(
+                    Button::new("back-to-today")
+                        .link()
+                        .label("Back to Today")
+                        .on_click(cx.listener(|this, _, _, cx| this.back_to_today(cx))),
+                );
+                root.child(ui::fade_in(
+                    "day-plan",
+                    div().size_full().flex().child(side).child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .flex_col()
+                            .child(back)
+                            .child(div().flex_1().min_h_0().child(plan)),
+                    ),
+                ))
             }
+            // A Block running (a plain one, or a Deep Session that began before Shutdown Time)
+            // is the hero until it ends.
             (Screen::Today, Some(active)) => root.child(ui::fade_in(
                 SharedString::from(format!("session-{}", active.block_id)),
                 session::render(self, &active, &view, window, cx),
             )),
-            (Screen::Today, None) => {
+            (Screen::Today, None) if self.beginning && view.ended.is_none() => {
                 root.child(ui::fade_in("begin", begin::render(self, &view, window, cx)))
+            }
+            (Screen::Today, None) => {
+                let page = self.cloister.read(cx).today_page();
+                let key = if page.ended.is_some() {
+                    "ended"
+                } else {
+                    "today"
+                };
+                root.child(ui::fade_in(key, today::render(self, &view, &page, cx)))
             }
             (Screen::Settings, _) => {
                 let tab = self.nav.tab();
@@ -559,21 +622,6 @@ impl Render for MainView {
                 root.child(ui::fade_in(
                     "cloister",
                     sidebar::with_sidebar(self, &view, content, cx),
-                ))
-            }
-            (Screen::DayPlan, _) => {
-                let plan = self
-                    .day_plan
-                    .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
-                    .clone();
-                let side = sidebar::render(self, &view, cx);
-                root.child(ui::fade_in(
-                    "day-plan",
-                    div()
-                        .size_full()
-                        .flex()
-                        .child(side)
-                        .child(div().flex_1().min_w_0().h_full().child(plan)),
                 ))
             }
         };
@@ -629,7 +677,7 @@ pub fn open_main_window(cx: &mut App) {
     if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| {
             let mut view = MainView::new(window, cx);
-            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garden|settings|...` opens
+            // Development aid: `CLOISTER_OPEN=weekly-review|garden|settings|...` opens
             // on that screen, loading it as a click would (names as in `Navigation::opening`).
             if let Ok(name) = std::env::var("CLOISTER_OPEN") {
                 view.navigate(Navigation::opening(&name), window, cx);

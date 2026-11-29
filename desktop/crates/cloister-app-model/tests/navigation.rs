@@ -12,14 +12,7 @@ fn the_sidebar_lists_the_screens_with_settings_as_one_entry() {
     let nav = Navigation::default();
     assert_eq!(
         labels(&nav),
-        [
-            "Today",
-            "Day Plan",
-            "Weekly Review",
-            "Garden",
-            "Cloister",
-            "Settings"
-        ]
+        ["Today", "Weekly Review", "Garden", "Cloister", "Settings"]
     );
     let screens: Vec<Screen> = nav.sidebar().iter().map(|e| e.screen).collect();
     assert_eq!(screens, Screen::ALL);
@@ -36,7 +29,6 @@ fn each_entry_has_its_own_icon() {
         icons,
         [
             Icon::Sun,
-            Icon::CalendarCheck,
             Icon::ChartBar,
             Icon::Plant,
             Icon::UsersThree,
@@ -149,7 +141,8 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
         (nav.screen(), nav.settings_tab())
     };
     assert_eq!(opened("today"), (Screen::Today, None));
-    assert_eq!(opened("day-plan"), (Screen::DayPlan, None));
+    // The Day Plan is on Today now.
+    assert_eq!(opened("day-plan"), (Screen::Today, None));
     assert_eq!(opened("weekly-review"), (Screen::WeeklyReview, None));
     assert_eq!(opened("garden"), (Screen::Garden, None));
     assert_eq!(opened("cloister"), (Screen::Cloister, None));
