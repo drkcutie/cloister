@@ -41,6 +41,9 @@ Mailpit at http://127.0.0.1:56424.
 - Row-level security limits every row in `accounts`, `devices` and `blocks` to its owner.
 - `public.state()` and `public.enforcement()` give the signed-in user's state and Enforcement in
   the rules engine's JSON form. The fixture runner checks both against `fixtures/rules`.
+- `public.week_summary()` gives the signed-in user's scoreboard and Weekly Review figures for this
+  week, counted as the engines count them (`cloister.week_summary`, `cloister.deep_minutes_on`,
+  `cloister.is_missed_ritual`). The fixture runner checks it against `fixtures/review`.
 
 ## Sign-in setup
 
