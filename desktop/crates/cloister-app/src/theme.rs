@@ -327,6 +327,14 @@ pub fn use_palette(cx: &mut App, palette: Palette) {
     kit.ring = depth(3);
     kit.caret = palette.ink;
     kit.selection = depth(1);
+    // gpui-kit's components: primary is the commit colour, links are plain ink, underlined.
+    kit.primary = depth(4);
+    kit.primary_hover = depth(5);
+    kit.primary_active = depth(5);
+    kit.primary_foreground = palette.on_deep;
+    kit.link = palette.ink;
+    kit.link_hover = palette.ink_2;
+    kit.link_active = palette.ink_2;
     cx.refresh_windows();
 }
 

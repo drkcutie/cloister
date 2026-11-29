@@ -64,6 +64,22 @@ The screen edits the template, not a day: no dates in the grid, no "now" line.
   then the primary button "Save Schedule" (`depth(4)`, like Save Day Plan). With nothing
   changed the right side says "Nothing changed." and the button is disabled.
 
+## Components (CONTRIBUTING ▸ Coding standards)
+
+Built from gpui-kit components, themed from `theme.rs`:
+
+- Buttons are `component::button::Button`: "Save Schedule" is `primary` (gpui-kit's primary is
+  themed to `depth(4)` with `on_deep` text, `depth(5)` on hover), the card's Earlier / Later /
+  Shorter / Longer are `outline`, "Add a Slot" under each column is `ghost` `small`, and "Copy
+  Tuesday to every Workday", "Take off the Schedule" and "Settings ▸ Workday" are `link`
+  (themed to plain `ink`).
+- Deep is a `component::checkbox::Checkbox` (checked in the themed primary).
+- The label is the existing `component::input::Input`; the Slot's frame is `ui::card`, notices
+  `ui::notice`, as on the other screens.
+- **Hand-drawn: the week grid** (the day columns, hour lines and Slot bars). No gpui-kit
+  component lays out positioned blocks on a time axis; it's the same kind of drawing as the
+  Day Plan's timeline.
+
 ## States
 
 - No Slot selected: the card says how to edit ("Select a Slot, or add one. Up and Down move

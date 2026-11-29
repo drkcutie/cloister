@@ -6,7 +6,10 @@
 
 use cloister_app_model::{Notice, PlanBackend, ScheduleDay, ScheduleForm, WeekSlot, STEP_MINUTES};
 use cloister_sync::Device;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -224,14 +227,24 @@ impl Render for ScheduleView {
             .children(signed_out.map(|n| ui::notice(&p, &n)))
             .child(grid(self, &p, &week, cx))
             .child(
-                Type::Label
-                    .apply(div())
-                    .id("rest-days-link")
-                    .font_weight(FontWeight::NORMAL)
-                    .text_color(p.ink_2)
-                    .cursor_pointer()
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenWorkday)))
-                    .child("Workdays and Rest Days are set in Settings ▸ Workday."),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::S1)
+                    .child(
+                        Type::Label
+                            .apply(div())
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(p.ink_2)
+                            .child("Workdays and Rest Days are set in"),
+                    )
+                    .child(
+                        Button::new("rest-days-link")
+                            .link()
+                            .small()
+                            .label("Settings ▸ Workday")
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(OpenWorkday))),
+                    ),
             )
             .child(
                 div()
@@ -420,18 +433,11 @@ fn grid(
             div().relative().h(height).children(lines).children(slots)
         };
         let add = (!day.rest_day && this.device.is_some()).then(|| {
-            Type::Label
-                .apply(div())
-                .id(SharedString::from(format!("add-{d}")))
-                .h(px(32.))
-                .flex()
-                .items_center()
-                .underline()
-                .text_color(p.ink_2)
-                .cursor_pointer()
-                .hover(|s| s.text_color(p.ink))
+            Button::new(SharedString::from(format!("add-{d}")))
+                .ghost()
+                .small()
+                .label("Add a Slot")
                 .on_click(cx.listener(move |this, _, window, cx| this.add(d, window, cx)))
-                .child("Add")
         });
         div()
             .flex_1()
@@ -445,29 +451,6 @@ fn grid(
     });
 
     div().flex().gap(space::S2).child(gutter).children(columns)
-}
-
-/// Quiet (outlined) button.
-fn quiet(
-    p: &Palette,
-    id: &'static str,
-    text: &'static str,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    Type::Body
-        .apply(div())
-        .id(id)
-        .h(px(40.))
-        .px(space::S4)
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(radius::CONTROL)
-        .border_1()
-        .border_color(p.ink)
-        .cursor_pointer()
-        .on_click(on_click)
-        .child(text)
 }
 
 fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -> Div {
@@ -493,20 +476,24 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
     let entity = cx.entity();
     let step = |id: &'static str, text: &'static str, resize: bool, minutes: i64| {
         let entity = entity.clone();
-        quiet(p, id, text, move |_, _, cx| {
-            entity.update(cx, |this, cx| this.nudge(resize, minutes, cx));
-        })
+        Button::new(id)
+            .outline()
+            .label(text)
+            .on_click(move |_, _, cx| {
+                entity.update(cx, |this, cx| this.nudge(resize, minutes, cx));
+            })
     };
     let deep_toggle = div()
-        .id("week-slot-deep")
         .h(space::TARGET)
         .flex()
         .items_center()
         .gap(space::S3)
-        .cursor_pointer()
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_deep(cx)))
-        .child(ui::check_square(p, slot.deep))
-        .child(Type::Body.apply(div()).child("Deep"))
+        .child(
+            Checkbox::new("week-slot-deep")
+                .checked(slot.deep)
+                .label("Deep")
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_deep(cx))),
+        )
         .child(
             Type::Label
                 .apply(div())
@@ -518,14 +505,7 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
                     "A label only. Nothing is blocked."
                 }),
         );
-    let link = |id: &'static str, text: String| {
-        Type::Body
-            .apply(div())
-            .id(id)
-            .underline()
-            .cursor_pointer()
-            .child(text)
-    };
+    let link = |id: &'static str, text: String| Button::new(id).link().label(text);
     frame.child(
         ui::card(
             p,
@@ -615,23 +595,12 @@ fn applies(
         .children(this.notice.clone().map(|n| ui::notice(p, &n)))
         .child(
             div().flex().child(
-                Type::Body
-                    .apply(div())
-                    .id("save-schedule")
-                    .h(space::TARGET)
-                    .px(space::S6)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(radius::CONTROL)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .bg(if enabled { depth(4) } else { p.sunk })
-                    .text_color(if enabled { p.on_deep } else { p.ink_3 })
-                    .when(enabled, |d| {
-                        d.cursor_pointer()
-                            .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
-                    })
-                    .child("Save Schedule"),
+                Button::new("save-schedule")
+                    .primary()
+                    .large()
+                    .label("Save Schedule")
+                    .disabled(!enabled)
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
             ),
         )
 }
