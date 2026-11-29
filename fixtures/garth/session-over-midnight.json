@@ -1,0 +1,33 @@
+{
+  "name": "session-over-midnight",
+  "description": "A Deep Session over local midnight counts whole, split across the two local days as in the Weekly Review, and each of its pieces falls in the local week it was earned in.",
+  "accounts": [
+    {
+      "name": "ana",
+      "state": {
+        "time_zone": "America/New_York",
+        "blocks": [
+          { "id": "late", "starts_at": "2026-01-12T03:30:00Z", "ends_at": "2026-01-12T06:30:00Z", "blocklists": ["social"], "deep": true }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-12T05:00:00Z",
+      "expect": { "ana": { "deep_minutes": 90,
+        "pieces": [ { "id": "flagstone_1", "earned_at": "2026-01-12T04:30:00Z" } ],
+        "this_week": [] } }
+    },
+    {
+      "at": "2026-01-12T12:00:00Z",
+      "expect": { "ana": { "deep_minutes": 180,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-01-12T04:30:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-01-12T05:30:00Z" },
+          { "id": "bench_1", "earned_at": "2026-01-12T06:30:00Z" }
+        ],
+        "this_week": ["herb_bed_1", "bench_1"] } }
+    }
+  ]
+}

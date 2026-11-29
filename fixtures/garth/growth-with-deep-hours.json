@@ -1,0 +1,59 @@
+{
+  "name": "growth-with-deep-hours",
+  "description": "Each whole Deep Hour ever adds the next piece in the app-owned order, earned the moment the hour is reached, and this week's pieces are those earned in the local ISO week holding server time.",
+  "accounts": [
+    {
+      "name": "ana",
+      "state": {
+        "blocks": [
+          { "id": "b1", "starts_at": "2026-03-02T09:00:00Z", "ends_at": "2026-03-02T10:30:00Z", "blocklists": ["social"], "deep": true },
+          { "id": "b2", "starts_at": "2026-03-03T14:00:00Z", "ends_at": "2026-03-03T14:45:00Z", "blocklists": ["social"], "deep": true },
+          { "id": "b3", "starts_at": "2026-03-04T09:00:00Z", "ends_at": "2026-03-04T11:00:00Z", "blocklists": ["social"], "deep": true }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-03-02T09:30:00Z",
+      "expect": { "ana": { "deep_minutes": 30, "pieces": [], "milestones": [], "this_week": [] } }
+    },
+    {
+      "at": "2026-03-02T12:00:00Z",
+      "expect": { "ana": { "deep_minutes": 90,
+        "pieces": [ { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" } ],
+        "this_week": ["flagstone_1"] } }
+    },
+    {
+      "at": "2026-03-03T15:00:00Z",
+      "expect": { "ana": { "deep_minutes": 135,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-03-03T14:30:00Z" }
+        ] } }
+    },
+    {
+      "at": "2026-03-04T12:00:00Z",
+      "expect": { "ana": { "deep_minutes": 255,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-03-03T14:30:00Z" },
+          { "id": "bench_1", "earned_at": "2026-03-04T09:45:00Z" },
+          { "id": "lantern_1", "earned_at": "2026-03-04T10:45:00Z" }
+        ],
+        "milestones": [],
+        "this_week": ["flagstone_1", "herb_bed_1", "bench_1", "lantern_1"] } }
+    },
+    {
+      "at": "2026-03-09T12:00:00Z",
+      "expect": { "ana": { "deep_minutes": 255,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-03-03T14:30:00Z" },
+          { "id": "bench_1", "earned_at": "2026-03-04T09:45:00Z" },
+          { "id": "lantern_1", "earned_at": "2026-03-04T10:45:00Z" }
+        ],
+        "this_week": [] } }
+    }
+  ]
+}

@@ -166,6 +166,14 @@ impl<'a> Accounts<'a> {
             .get(0)
     }
 
+    /// The signed-in account's own Garth (`public.garth`).
+    pub fn garth(&mut self) -> Value {
+        self.tx
+            .query_one("select public.garth()", &[])
+            .unwrap()
+            .get(0)
+    }
+
     pub fn preview(&mut self, token: &str) -> Value {
         self.tx
             .query_one("select public.invite_preview($1)", &[&token])

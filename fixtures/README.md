@@ -460,6 +460,54 @@ The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, 
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
 `text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does.
 
+## Garth scenarios (`fixtures/garth`)
+
+`fixtures/garth/*.json` pin the signed-in account's own **Garth** (GLOSSARY "Reward", ADR 0006). Like a Receipt, the
+Garth is derived by the backend from what it has recorded (ADR 0004), so there is one implementation and one runner:
+
+| Implementation | Runner |
+| --- | --- |
+| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker), through `public.garth()` |
+
+```jsonc
+{
+  "name": "growth-with-deep-hours",          // unique, matches the file name
+  "description": "One sentence: the rule this scenario pins down.",
+  "accounts": [ { "name": "ana", "state": { ... } } ],   // State form above; each its own account
+  "steps": [
+    { "at": "2026-03-04T12:00:00Z",          // server time
+      "records": { "ana": { ... } },          // optional: records reaching the backend now (e.g. a late Deep Session)
+      "expect": {                             // by account; only the keys present are checked, exactly
+        "ana": { "deep_minutes": 255, "pieces": [ ... ], "milestones": [ ... ], "this_week": [ ... ] } } }
+  ]
+}
+```
+
+On every step the runner reads every account's Garth, signed in as that account, and fails if any piece an
+account held at an earlier step is gone: the Garth never shrinks.
+
+```json
+{ "deep_minutes": 540,
+  "pieces": [ { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+              { "id": "milestone_7", "earned_at": "2026-01-13T17:10:00Z" } ],
+  "milestones": [ { "streak": 7, "piece": "milestone_7", "date": "2026-01-13", "earned_at": "2026-01-13T17:10:00Z" } ],
+  "this_week": ["milestone_7"] }
+```
+
+- `deep_minutes`: every deep minute ever up to server time, counted as in `fixtures/review` (deep Blocks and deep
+  Slots of saved or Schedule-filled plans, never plain Blocks; a session over midnight split by local day; the
+  Depth Rating never counts), from the account's first Block, Day Plan, settings or creation.
+- **Growth pieces**: one for every whole 60 of those minutes, in a fixed app-owned order: the kit `flagstone`,
+  `herb_bed`, `bench`, `lantern`, `climbing_rose`, `birdbath`, `lemon_tree`, `sundial`, `archway`, `well`,
+  `olive_tree`, `fountain`, repeated, piece n being `<kind>_<lap>` (`flagstone_1` ... `fountain_1`, `flagstone_2`).
+  Taking the Deep Sessions in order of start, piece n is earned the moment the running total reaches n hours. A
+  late record (a Deep Session synced from an offline Device) is counted in its place in time.
+- **Milestones**: walking the account's Workday Receipts in date order (as `fixtures/receipts` derives them), the
+  first date the Streak reaches 7, 30 or 100 adds `milestone_7`, `milestone_30` or `milestone_100`, earned when that
+  day's ritual was completed. A later Streak reset never removes it.
+- `pieces`: growth and Milestone pieces together, by `earned_at` then id. `this_week`: the ids of those earned in
+  the account's local ISO week holding server time, in the same order.
+
 ## Adding a scenario
 
 1. Name the rule in one sentence; that is the `description`.

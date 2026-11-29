@@ -49,6 +49,10 @@ Mailpit at http://127.0.0.1:56424.
   every time it is read (`cloister.receipt`, `cloister.track_record`, `cloister.friend_days`), never
   sent up by a client, and only from the later of the viewer's and the Friend's join dates. The
   fixture runner checks it against `fixtures/receipts`.
+- `public.garth()` gives the signed-in user's own Garth: its pieces with the time each was earned,
+  the Milestones reached and this week's pieces. It is derived from the account's Deep Sessions and
+  Receipts every time it is read (`cloister.garth`), so it only grows and can't be sent up by a
+  client, and it is only ever the caller's own. The fixture runner checks it against `fixtures/garth`.
 
 ## Sign-in setup
 

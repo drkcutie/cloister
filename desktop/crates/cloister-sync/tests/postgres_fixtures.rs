@@ -1,7 +1,8 @@
 //! Seam A against the backend: runs every shared JSON scenario in `fixtures/rules` through the
 //! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
-//! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, and every
-//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`.
+//! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
+//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garth
+//! scenario in `fixtures/garth` through `public.garth()`.
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -797,6 +798,146 @@ fn every_receipt_scenario_passes_against_postgres() {
     assert!(
         failures.is_empty(),
         "{} receipt scenario(s) failed against Postgres:\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GarthScenario {
+    name: String,
+    #[allow(dead_code)]
+    description: String,
+    accounts: Vec<GarthAccount>,
+    steps: Vec<GarthStep>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GarthAccount {
+    name: String,
+    state: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GarthStep {
+    at: String,
+    #[serde(default)]
+    records: BTreeMap<String, Value>,
+    expect: BTreeMap<String, ExpectGarth>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExpectGarth {
+    deep_minutes: Option<Value>,
+    pieces: Option<Value>,
+    milestones: Option<Value>,
+    this_week: Option<Value>,
+}
+
+fn piece_ids(garth: &Value) -> Vec<String> {
+    garth["pieces"]
+        .as_array()
+        .map(|ps| {
+            ps.iter()
+                .filter_map(|p| p["id"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let scenario: GarthScenario =
+        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let name = &scenario.name;
+    let mut tx = client.transaction().map_err(|e| e.to_string())?;
+    let mut ids = BTreeMap::new();
+    for account in &scenario.accounts {
+        let state: State = serde_json::from_value(account.state.clone())
+            .map_err(|e| format!("{name}: {}: state: {e}", account.name))?;
+        let id = new_account(&mut tx, &format!("{name}-{}@fixtures.test", account.name));
+        write_records(&mut tx, &id, &state, true);
+        ids.insert(account.name.clone(), id);
+    }
+    // Every account's pieces so far: a later step must still hold every one (it never shrinks).
+    let mut held: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (i, step) in scenario.steps.iter().enumerate() {
+        let at = |msg: String| format!("{name} step {i}: {msg}");
+        for (account, records) in &step.records {
+            let id = ids
+                .get(account)
+                .ok_or_else(|| at(format!("records for unknown account {account}")))?;
+            let state: State =
+                serde_json::from_value(records.clone()).map_err(|e| at(format!("records: {e}")))?;
+            write_records(&mut tx, id, &state, false);
+        }
+        if let Some(unknown) = step.expect.keys().find(|a| !ids.contains_key(*a)) {
+            return Err(at(format!("expectation for unknown account {unknown}")));
+        }
+        for (account, id) in &ids {
+            act_as(&mut tx, id);
+            tx.execute(
+                "select set_config('cloister.server_time', $1, true)",
+                &[&step.at],
+            )
+            .unwrap();
+            let garth = tx
+                .query_one("select public.garth()", &[])
+                .map_err(|e| at(db_message(e)))?
+                .get::<_, Value>(0);
+            let now = piece_ids(&garth);
+            if let Some(lost) = held
+                .get(account)
+                .and_then(|before| before.iter().find(|p| !now.contains(p)))
+            {
+                return Err(at(format!("{account} lost the piece {lost}: {garth}")));
+            }
+            held.insert(account.clone(), now);
+            let Some(want) = step.expect.get(account) else {
+                continue;
+            };
+            for (key, want) in [
+                ("deep_minutes", &want.deep_minutes),
+                ("pieces", &want.pieces),
+                ("milestones", &want.milestones),
+                ("this_week", &want.this_week),
+            ] {
+                if let Some(want) = want {
+                    if &garth[key] != want {
+                        return Err(at(format!(
+                            "{account} {key}:\n want {want}\n  got {}",
+                            garth[key]
+                        )));
+                    }
+                }
+            }
+        }
+    }
+    tx.rollback().map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn every_garth_scenario_passes_against_postgres() {
+    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/garth"))
+        .expect("fixtures/garth exists")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no Garth fixtures found");
+    let mut client = connect();
+    let failures: Vec<String> = paths
+        .iter()
+        .filter_map(|p| run_garth(&mut client, p).err())
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} Garth scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );
