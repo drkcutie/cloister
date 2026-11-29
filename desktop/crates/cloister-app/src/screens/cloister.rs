@@ -3,7 +3,7 @@
 //! every Friend as their Cat (placeholder art keyed by pose) with their latest verdict, its
 //! line, their Streak, the weekly view, each Friend's Receipt history with the Bell on their
 //! Fell Off Receipts, the invite to copy, leaving (at your next Workday Start) and, for the
-//! Host, removal. A Friend who shares their Garth has a name that opens it. It updates live:
+//! Host, removal. A Friend who shares their Garden has a name that opens it. It updates live:
 //! the app re-reads the view when Realtime says the cloister changed, and every minute. The
 //! backend decides everything; the view logic is in cloister-app-model.
 
@@ -373,7 +373,7 @@ fn cat_art(p: &Palette, cat: &CatRow) -> Div {
         )
 }
 
-/// A Friend's name. While it opens their Garth (the model decides: they share it with you)
+/// A Friend's name. While it opens their Garden (the model decides: they share it with you)
 /// it opens it, alone on the screen and only to look at (ADR 0006); otherwise it is just
 /// their name.
 fn friend_name(p: &Palette, f: &FriendRow, cx: &mut Context<MainView>) -> Stateful<Div> {

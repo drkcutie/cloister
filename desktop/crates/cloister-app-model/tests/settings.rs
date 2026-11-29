@@ -138,7 +138,7 @@ fn settings_come_in_sections_each_with_a_heading_a_line_and_its_own_fields() {
             ),
             ("Blocking", vec![Blocklists, QuitSocialBlock]),
             ("Cloister", vec![Friends, GarthSharing]),
-            ("Cat & Garth", vec![CatName, Sound]),
+            ("Cat & Garden", vec![CatName, Sound]),
             ("Devices & Account", vec![Devices, SignIn]),
         ]
     );

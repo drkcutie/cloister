@@ -82,7 +82,7 @@ fun CelebrationLayer(celebration: Celebration, cat: CatView, onDismiss: () -> Un
                     }
                 }
             } else if (celebration.kind == CelebrationKind.ShutdownComplete) {
-                // The lamps in the Garth light, one after another.
+                // The lamps in the Garden light, one after another.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
                     for (i in 0 until 3) {
                         val t = ((settle.value * 4) - i).coerceIn(0f, 1f)

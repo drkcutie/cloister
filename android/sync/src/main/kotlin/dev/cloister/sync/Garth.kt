@@ -17,8 +17,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * The Garth, the Cat's name and Garth sharing (the twin of `cloister_sync::garth`). The backend
- * derives the Garth every time it is read (`public.garth`), so it is the same on every Device:
+ * The Garden, the Cat's name and Garden sharing (the twin of `cloister_sync::garth`). The backend
+ * derives the Garden every time it is read (`public.garth`), so it is the same on every Device:
  * nothing here works it out, works offline or is mirrored. Naming the Cat and sharing are
  * online only; the backend decides.
  */
@@ -29,10 +29,10 @@ object GarthCommands {
         put("name", name?.let(::JsonPrimitive) ?: JsonNull)
     }
 
-    /** Your cloister can open your Garth from your name. Applies at once. */
+    /** Your cloister can open your Garden from your name. Applies at once. */
     val shareGarth: JsonObject = buildJsonObject { put("type", "share_garth") }
 
-    /** Hide your Garth from your cloister again. Applies at once. */
+    /** Hide your Garden from your cloister again. Applies at once. */
     val stopSharingGarth: JsonObject = buildJsonObject { put("type", "stop_sharing_garth") }
 
     /** A `public.command` answer. */
@@ -42,11 +42,11 @@ object GarthCommands {
     }
 }
 
-/** Who shares a Garth, as far as you may know (row-level security shows nobody else's). */
+/** Who shares a Garden, as far as you may know (row-level security shows nobody else's). */
 data class GarthSharing(
-    /** Your cloister can open your Garth. */
+    /** Your cloister can open your Garden. */
     val you: Boolean = false,
-    /** The account ids of the Friends in your cloister whose Garth you can open. */
+    /** The account ids of the Friends in your cloister whose Garden you can open. */
     val friends: List<String> = emptyList(),
 ) {
     companion object {
@@ -79,11 +79,11 @@ data class CloisterFriend(val account: String, val displayName: String, val you:
 /** The signed-in account's id. */
 val Device.accountId: String? get() = supabase.auth.currentUserOrNull()?.id
 
-/** The account's Garth as the backend sees it now. */
+/** The account's Garden as the backend sees it now. */
 suspend fun Device.garth(): Garth =
     Garth.fromJson(supabase.postgrest.rpc("garth").decodeAs<JsonElement>())
 
-/** The Garth of Friend [account], or null unless they are in your cloister and share it. */
+/** The Garden of Friend [account], or null unless they are in your cloister and share it. */
 suspend fun Device.friendGarth(account: String): Garth? =
     Garth.fromJsonOrNull(supabase.postgrest.rpc("friend_garth", buildJsonObject { put("account", account) }).decodeAs<JsonElement>())
 
@@ -93,11 +93,11 @@ private suspend fun Device.command(cmd: JsonObject): CommandOutcome =
 /** Name the account's Cat (null clears it). Kept with the account, so the same on every Device. */
 suspend fun Device.setCatName(name: String?): CommandOutcome = command(GarthCommands.setCatName(name))
 
-/** Share your Garth with your cloister, or stop sharing it. Either way it applies at once. */
+/** Share your Garden with your cloister, or stop sharing it. Either way it applies at once. */
 suspend fun Device.setGarthSharing(on: Boolean): CommandOutcome =
     command(if (on) GarthCommands.shareGarth else GarthCommands.stopSharingGarth)
 
-/** Whether you share your Garth, and which Friends share theirs with you. */
+/** Whether you share your Garden, and which Friends share theirs with you. */
 suspend fun Device.garthSharing(): GarthSharing =
     GarthSharing.fromRows(supabase.from("garth_shares").select(Columns.list("user_id")).decodeAs<JsonElement>(), accountId)
 

@@ -6,7 +6,7 @@
 //! - [`Device`]: a signed-in Device. Sends commands to the backend, keeps the mirror in step
 //!   through Realtime, reports its status and lists the account's Devices.
 //! - [`CloisterCommand`], [`CloisterView`]: the signed-in account's cloister and its Friends.
-//! - [`Garth`]: the signed-in account's own Garth.
+//! - [`Garth`]: the signed-in account's own Garden.
 
 mod backend;
 mod cloister;

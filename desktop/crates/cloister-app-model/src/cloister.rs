@@ -99,7 +99,7 @@ pub struct FriendRow {
     pub cat: CatRow,
     /// Their Cat's name, once they named it.
     pub cat_name: Option<String>,
-    /// Their name opens their Garth: a Friend other than you who shares it with you.
+    /// Their name opens their Garden: a Friend other than you who shares it with you.
     pub opens_garth: bool,
     /// "Host", "You".
     pub tags: Vec<&'static str>,
@@ -134,7 +134,7 @@ pub struct CloisterScreen {
     pub notice: Option<Notice>,
 }
 
-/// A Friend's name opens their Garth when they aren't you and share it with you.
+/// A Friend's name opens their Garden when they aren't you and share it with you.
 fn opens_garth(f: &Friend, sharing: &CloisterSettings) -> bool {
     !f.you && sharing.can_open(&f.account)
 }
@@ -261,7 +261,7 @@ impl CloisterScreen {
         &self.view
     }
 
-    /// Open the Garth of Friend `friend` from their name, alone and only to look at (ADR 0006):
+    /// Open the Garden of Friend `friend` from their name, alone and only to look at (ADR 0006):
     /// None unless their name opens it.
     pub fn open_garth(
         &self,
@@ -279,7 +279,7 @@ impl CloisterScreen {
         Some(FriendGarth::open(account, &f.account, &f.display_name))
     }
 
-    /// The page, with whose names open a Garth as `sharing` last read it.
+    /// The page, with whose names open a Garden as `sharing` last read it.
     pub fn page(&self, zone: &Zone, sharing: &CloisterSettings) -> CloisterPage {
         if let Some(c) = &self.view.cloister {
             let you_are_host = c.friends.iter().any(|f| f.you && f.host);

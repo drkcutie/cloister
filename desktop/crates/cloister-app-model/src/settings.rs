@@ -284,7 +284,7 @@ impl SettingsSection {
             SettingsSection::Workday => "Workday",
             SettingsSection::Blocking => "Blocking",
             SettingsSection::Cloister => "Cloister",
-            SettingsSection::CatAndGarth => "Cat & Garth",
+            SettingsSection::CatAndGarth => "Cat & Garden",
             SettingsSection::DevicesAndAccount => "Devices & Account",
         }
     }
@@ -297,7 +297,7 @@ impl SettingsSection {
             SettingsSection::Blocking => {
                 "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
             }
-            SettingsSection::Cloister => "Your Friends, and whether they can open your Garth.",
+            SettingsSection::Cloister => "Your Friends, and whether they can open your Garden.",
             SettingsSection::CatAndGarth => {
                 "Your Cat's name, kept on every Device, and whether Cloister sounds on this one."
             }

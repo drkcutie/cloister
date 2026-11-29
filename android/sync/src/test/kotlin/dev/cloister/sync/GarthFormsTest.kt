@@ -5,7 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The Garth commands and answers in the backend's JSON form, as `cloister_sync::garth` sends and reads them. */
+/** The Garden commands and answers in the backend's JSON form, as `cloister_sync::garth` sends and reads them. */
 class GarthFormsTest {
     private fun json(s: String) = Json.parseToJsonElement(s)
 

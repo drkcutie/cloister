@@ -18,9 +18,9 @@
           { "id": "olive_tree_1", "earned_at": "2026-01-06T11:00:00Z" }
         ] },
       "owed": { "kind": "deep_session_ended", "pieces": ["herb_bed_1", "olive_tree_1"],
-        "headline": "2 new pieces settle into your Garth.",
+        "headline": "2 new pieces settle into your Garden.",
         "words": "Good, deep work.",
-        "announcement": "Deep Session ended. A herb bed and an olive tree were added to your Garth." }
+        "announcement": "Deep Session ended. A herb bed and an olive tree were added to your Garden." }
     },
     { "device": "laptop", "owed": null },
     { "device": "laptop", "reopen": true, "owed": null },

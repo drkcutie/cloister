@@ -1,6 +1,6 @@
 //! Sound for celebrations (ADR 0006): each of the four celebrations has its own sound, keyed by
 //! [`Sound::id`] so the designed set (#25) drops in by the same keys. Sound is on by default,
-//! one switch on the Cat & Garth page turns it off, and the setting is kept per Device. Nothing
+//! one switch on the Cat & Garden page turns it off, and the setting is kept per Device. Nothing
 //! sounds while a Block is running.
 //!
 //! The model decides whether and what to play; the audio itself sits behind [`SoundOutput`]
@@ -16,7 +16,7 @@ use crate::celebrations::{Celebration, CelebrationKind, Moment};
 /// A sound of Cloister's own set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Sound {
-    /// A Deep Session ended: its new piece, a stone settling into the Garth.
+    /// A Deep Session ended: its new piece, a stone settling into the Garden.
     StoneSettles,
     /// "Shutdown complete": a soft bell as the lamps light.
     ShutdownBell,
@@ -102,7 +102,7 @@ impl Sounds {
         self.on
     }
 
-    /// The switch on the Cat & Garth page: applies at once, on this Device only.
+    /// The switch on the Cat & Garden page: applies at once, on this Device only.
     pub fn set_on(&mut self, on: bool) {
         self.on = on;
         if let Some(dir) = self.path.parent() {

@@ -1,7 +1,7 @@
 //! The main window. One view, [`MainView`], picks the screen: Today (Begin, with the Depth
 //! Rating prompt when one is owed, or the running Deep Session), the Day Plan, the Weekly
-//! Review, the Garth, the cloister (or a Friend's shared Garth opened from it), or one of the
-//! Settings pages (Workday, Blocking, Cloister, Cat & Garth, Devices & Account), chosen in the
+//! Review, the Garden, the cloister (or a Friend's shared Garden opened from it), or one of the
+//! Settings pages (Workday, Blocking, Cloister, Cat & Garden, Devices & Account), chosen in the
 //! sidebar. A celebration, when one is owed, plays over whichever is showing.
 //!
 //! To add a screen: add a module here with a `render_*` function taking `&mut MainView`
@@ -79,24 +79,24 @@ pub struct MainView {
     cloister_seen: u64,
     cloister_name: Entity<InputState>,
     cloister_code: Entity<InputState>,
-    /// The Garth screen: the backend's last Garth (and your Cat).
+    /// The Garden screen: the backend's last Garden (and your Cat).
     garth_screen: GarthScreen,
     /// What this Device has celebrated, and the celebration playing now.
     celebrations: Celebrations,
     celebrating: Option<Celebration>,
     celebration_focus: FocusHandle,
-    /// Whether celebrations sound on this Device (the switch on the Cat & Garth page).
+    /// Whether celebrations sound on this Device (the switch on the Cat & Garden page).
     sounds: Sounds,
     /// The running Block and whether a Depth Rating was owed, as last seen: a change means a
     /// Block just ended or was rated, and a celebration may be owed.
     seen: (Option<String>, bool),
-    /// The Cat & Garth page: the name field and its form.
+    /// The Cat & Garden page: the name field and its form.
     cat_name: Entity<InputState>,
     cat_form: Option<CatNameForm>,
     cat_notice: Option<Notice>,
-    /// The Garth sharing switch, and whose names on the Cloister screen open a Garth.
+    /// The Garden sharing switch, and whose names on the Cloister screen open a Garden.
     cloister_settings: CloisterSettings,
-    /// A Friend's shared Garth opened from their name; shown over the Cloister screen.
+    /// A Friend's shared Garden opened from their name; shown over the Cloister screen.
     friend_garth: Option<FriendGarth>,
     form: BeginForm,
     intent: Entity<InputState>,
@@ -188,7 +188,7 @@ impl MainView {
             screen: match std::env::var("CLOISTER_SCREEN").as_deref() {
                 Ok("blocklists" | "blocking") => Screen::Settings(SettingsSection::Blocking),
                 Ok("devices") => Screen::Settings(SettingsSection::DevicesAndAccount),
-                Ok("cat-garth") => Screen::Settings(SettingsSection::CatAndGarth),
+                Ok("cat-garden" | "cat-garth") => Screen::Settings(SettingsSection::CatAndGarth),
                 Ok("cloister") => Screen::Cloister,
                 Ok("cloister-settings") => Screen::Settings(SettingsSection::Cloister),
                 Ok("day-plan") => Screen::DayPlan,
@@ -267,7 +267,7 @@ impl MainView {
             }
         }
         if matches!(screen, Screen::Garth | Screen::WeeklyReview) {
-            // Refreshes the Garth; the Weekly Review's look back may be owed.
+            // Refreshes the Garden; the Weekly Review's look back may be owed.
             self.check_celebrations(window, cx);
         }
         self.friend_garth = None;
@@ -314,7 +314,7 @@ impl MainView {
         cx.notify();
     }
 
-    /// A Block that just ended, or a Depth Rating just given, may have grown the Garth.
+    /// A Block that just ended, or a Depth Rating just given, may have grown the Garden.
     fn watch_for_celebrations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.cloister.read(cx).view();
         let seen = (
@@ -330,14 +330,14 @@ impl MainView {
         }
     }
 
-    /// Re-read the Garth and play the celebration owed now, if any (the model decides).
+    /// Re-read the Garden and play the celebration owed now, if any (the model decides).
     fn check_celebrations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
         };
         self.garth_screen.refresh(&device);
         if self.celebrating.is_some() || self.garth_screen.notice.is_some() {
-            // Offline: the Garth isn't current, so nothing is decided from it.
+            // Offline: the Garden isn't current, so nothing is decided from it.
             return;
         }
         let view = self.cloister.read(cx).view();
@@ -647,13 +647,15 @@ pub fn open_main_window(cx: &mut App) {
     if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| {
             let mut view = MainView::new(window, cx);
-            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garth|settings` opens on that screen.
+            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garden|settings` opens on that screen.
             let open = match std::env::var("CLOISTER_OPEN").as_deref() {
                 Ok("day-plan") => Some(Screen::DayPlan),
                 Ok("weekly-review") => Some(Screen::WeeklyReview),
-                Ok("garth") => Some(Screen::Garth),
+                Ok("garden" | "garth") => Some(Screen::Garth),
                 Ok("settings") => Some(Screen::Settings(SettingsSection::Workday)),
-                Ok("cat-garth") => Some(Screen::Settings(SettingsSection::CatAndGarth)),
+                Ok("cat-garden" | "cat-garth") => {
+                    Some(Screen::Settings(SettingsSection::CatAndGarth))
+                }
                 _ => None,
             };
             if let Some(screen) = open {

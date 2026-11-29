@@ -163,7 +163,7 @@ private fun pieceParts(kind: String, a: ArtColors): List<Part> {
     }
 }
 
-/** A Garth piece's placeholder art by its kind. Decorative: its label says what it is. */
+/** A Garden piece's placeholder art by its kind. Decorative: its label says what it is. */
 @Composable
 fun PieceArt(kind: String, size: Dp = 64.dp, modifier: Modifier = Modifier) {
     val c = LocalColors.current

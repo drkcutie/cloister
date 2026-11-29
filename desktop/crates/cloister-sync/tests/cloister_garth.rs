@@ -1,7 +1,7 @@
-//! Whose Garth an account can read, against a local Supabase (`backend/scripts/test.sh`), with
+//! Whose Garden an account can read, against a local Supabase (`backend/scripts/test.sh`), with
 //! several accounts at once (Seam 2): `public.garth()` only ever returns the signed-in account's
-//! own, a Friend's Garth isn't in the cloister view, and `public.friend_garth()` shows it only
-//! while that Friend shares it and is in your cloister. How a Garth grows is pinned by
+//! own, a Friend's Garden isn't in the cloister view, and `public.friend_garth()` shows it only
+//! while that Friend shares it and is in your cloister. How a Garden grows is pinned by
 //! `fixtures/garth`; these tests are about who sees it.
 
 mod common;
@@ -40,7 +40,7 @@ fn the_garth_read_is_always_your_own() {
     let ben_garth = db.garth();
     assert_eq!(ben_garth["deep_minutes"], 0, "Ada's Deep Hours are hers");
     assert_eq!(ben_garth["pieces"], json!([]));
-    // Being Friends shows nothing of Ada's Garth: sharing it is opt-in (ADR 0006).
+    // Being Friends shows nothing of Ada's Garden: sharing it is opt-in (ADR 0006).
     let view = db.view().to_string();
     for piece in ["flagstone_1", "herb_bed_1", "pieces", "garth"] {
         assert!(
@@ -160,7 +160,7 @@ fn no_client_reads_or_writes_the_record_of_earned_pieces() {
         db.refused("delete from public.garth_pieces").as_deref(),
         Some("42501")
     );
-    // Nor can a client ask for another account's Garth by its id.
+    // Nor can a client ask for another account's Garden by its id.
     let direct = format!("select cloister.garth('{ada}', now())");
     assert_eq!(db.refused(&direct).as_deref(), Some("42501"));
     assert_eq!(db.garth()["pieces"].as_array().map(Vec::len), Some(2));
@@ -198,11 +198,11 @@ fn sharing_and_stopping_take_effect_immediately() {
     db.act_as(&ada);
     db.expect(json!({"type": "share_garth"}), None);
     let mut own = db.garth();
-    // A shared Garth is the Garth alone: Ada's Cat comes with her own public.garth() only.
+    // A shared Garden is the Garden alone: Ada's Cat comes with her own public.garth() only.
     own.as_object_mut().unwrap().remove("cat");
     db.act_as(&ben);
     let shared = db.friend_garth(&ada).expect("shown at once");
-    assert_eq!(shared, own, "the same Garth Ada sees");
+    assert_eq!(shared, own, "the same Garden Ada sees");
     assert_eq!(shared["deep_minutes"], 120);
 
     // At the same instant: stopping is a tightening and needs no wait either.
@@ -232,7 +232,7 @@ fn row_level_security_hides_an_unshared_garth_from_friends_and_non_friends() {
     let mut db = Accounts::begin(&mut client);
     let (ada, ben, cy) = ada_ben_and_cy(&mut db);
 
-    // Unshared: Ben (a Friend) and Cy (not one) see neither the Garth nor that it exists.
+    // Unshared: Ben (a Friend) and Cy (not one) see neither the Garden nor that it exists.
     for viewer in [&ben, &cy] {
         db.act_as(viewer);
         assert_eq!(db.friend_garth(&ada), None);

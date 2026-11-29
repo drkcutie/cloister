@@ -8,7 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** The backend's Garth (`public.garth`, `fixtures/garth`) as the phone reads and shows it, as on the desktop. */
+/** The backend's Garden (`public.garth`, `fixtures/garth`) as the phone reads and shows it, as on the desktop. */
 class GarthTest {
     private fun parse(s: String) = Garth.fromJson(Json.parseToJsonElement(s))
 
@@ -84,18 +84,18 @@ class GarthTest {
     @Test
     fun anEmptyGarthSaysHowItGrowsAndNeverScolds() {
         val page = GarthPage.of(parse("""{"deep_minutes": 45, "pieces": [], "milestones": [], "this_week": []}"""), ZoneOffset.UTC)
-        assertEquals("Your Garth grows a piece with every Deep Hour, and never loses one.", page.summary)
+        assertEquals("Your Garden grows a piece with every Deep Hour, and never loses one.", page.summary)
         assertEquals("15m of deep work to the next piece.", page.nextPiece)
         assertNull(page.thisWeek)
-        assertEquals("Your Cat is wandering the Garth.", page.cat.description)
+        assertEquals("Your Cat is wandering the Garden.", page.cat.description)
     }
 
     @Test
     fun aFriendsSharedGarthIsShownTheSameWayUnderTheirName() {
         val page = GarthPage.ofFriend(parse("""{"deep_minutes": 0, "pieces": [], "milestones": [], "this_week": []}"""), "Ana", ZoneOffset.UTC)
-        assertEquals("Ana's Garth is just beginning.", page.summary)
-        assertEquals("Ana's Garth", GarthPage.friendTitle("Ana"))
-        assertEquals("Shared by Ana. Only to look at: Garths are never compared.", GarthPage.friendLine("Ana"))
+        assertEquals("Ana's Garden is just beginning.", page.summary)
+        assertEquals("Ana's Garden", GarthPage.friendTitle("Ana"))
+        assertEquals("Shared by Ana. Only to look at: Gardens are never compared.", GarthPage.friendLine("Ana"))
     }
 
     @Test
@@ -109,12 +109,12 @@ class GarthTest {
                 "this_week": ["olive_tree_1", "milestone_7"]}""",
         )
         val growth = WeekGrowth.of(garth)
-        assertEquals("Your Garth grew by 2 pieces this week.", growth.line)
+        assertEquals("Your Garden grew by 2 pieces this week.", growth.line)
         assertEquals(listOf("olive_tree" to "Olive tree", "milestone" to "A Streak of 7"), growth.pieces.map { it.kind to it.label })
         assertEquals(listOf(false, true), growth.pieces.map { it.milestone })
 
         val one = WeekGrowth.of(garth.copy(thisWeek = listOf("olive_tree_1")))
-        assertEquals("Your Garth grew by 1 piece this week.", one.line)
+        assertEquals("Your Garden grew by 1 piece this week.", one.line)
         val none = WeekGrowth.of(garth.copy(thisWeek = emptyList()))
         assertEquals("No new pieces this week. Every Deep Hour adds one, and none are ever taken out.", none.line)
         assertEquals(emptyList<WeekGrowth.Piece>(), none.pieces)

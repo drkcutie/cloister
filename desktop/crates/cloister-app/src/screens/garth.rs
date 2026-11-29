@@ -1,4 +1,4 @@
-//! Garth: your courtyard, every piece it has grown from your Deep Hours, in the order each was
+//! Garden: every piece it has grown from your Deep Hours, in the order each was
 //! earned, with its Milestones and what grew this week. The backend works it out, so it is the
 //! same on every Device; the page logic is in cloister-app-model ([`GarthScreen`]).
 //!
@@ -38,20 +38,20 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .flex()
                 .flex_col()
                 .gap(space::S2)
-                .child(ui::eyebrow(&p, "Garth"))
+                .child(ui::eyebrow(&p, "Garden"))
                 .child(
                     Type::Display
                         .apply(div())
                         .text_size(px(48.))
                         .line_height(px(52.))
-                        .child("Your Garth"),
+                        .child("Your Garden"),
                 ),
         );
     if !signed_in {
         return column.child(ui::notice(
             &p,
             &Notice::what_is_so(
-                "This Device isn't signed in. Your Garth lives with your account: sign in with cloister-device sign-in, then reopen Cloister.",
+                "This Device isn't signed in. Your Garden lives with your account: sign in with cloister-device sign-in, then reopen Cloister.",
             ),
         ));
     }
@@ -131,14 +131,14 @@ pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
         .child(ground)
 }
 
-/// The Weekly Review's look at the Garth (story 23): what it gained this week, laid in the
+/// The Weekly Review's look at the Garden (story 23): what it gained this week, laid in the
 /// courtyard, or a line saying nothing new grew.
 pub(crate) fn week_growth(p: &Palette, night: bool, growth: &WeekGrowth) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(space::S3)
-        .child(ui::eyebrow(p, "Your Garth this week"))
+        .child(ui::eyebrow(p, "Your Garden this week"))
         .child(
             Type::Body
                 .apply(div())
