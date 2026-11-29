@@ -84,12 +84,69 @@ pub(crate) fn label(id: &str, garth: &Garth) -> String {
         .unwrap_or_default()
 }
 
+/// "a herb bed", "an olive tree", "a Streak of 7".
+fn with_article(label: &str) -> String {
+    let mut chars = label.chars();
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
+    if label.starts_with("A Streak") {
+        return format!("a{}", &label[1..]);
+    }
+    let lower: String = first.to_lowercase().chain(chars).collect();
+    let article = if "aeiou".contains(first.to_ascii_lowercase()) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {lower}")
+}
+
+/// "a flagstone", "a flagstone and a herb bed", "a flagstone, a bench and a herb bed": the
+/// labels of `pieces` in a sentence.
+pub(crate) fn listed<'a>(pieces: impl IntoIterator<Item = &'a str>) -> String {
+    let names: Vec<String> = pieces.into_iter().map(with_article).collect();
+    match names.split_last() {
+        None => String::new(),
+        Some((last, [])) => last.clone(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 fn count(n: usize) -> String {
     if n == 1 {
         "1 piece".into()
     } else {
         format!("{n} pieces")
     }
+}
+
+/// What the Weekly Review shows of the Garth's growth this week (the Garth's `this_week`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WeekGrowth {
+    /// "This week your Garth gained 2 pieces: a herb bed and a bench."
+    pub line: String,
+    /// The pieces earned this week, in the order they were earned.
+    pub pieces: Vec<PieceTile>,
+}
+
+/// The Garth's growth this week, for the Weekly Review (story 23).
+pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
+    let pieces: Vec<PieceTile> = page_of(g, zone)
+        .pieces
+        .into_iter()
+        .filter(|p| p.new_this_week)
+        .collect();
+    let line = if pieces.is_empty() {
+        "No new pieces this week. Everything in your Garth stays.".to_string()
+    } else {
+        format!(
+            "This week your Garth gained {}: {}.",
+            count(pieces.len()),
+            listed(pieces.iter().map(|p| p.label.as_str()))
+        )
+    };
+    WeekGrowth { line, pieces }
 }
 
 impl GarthScreen {

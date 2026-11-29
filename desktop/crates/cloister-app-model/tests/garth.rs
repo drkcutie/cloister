@@ -4,7 +4,9 @@
 use std::cell::RefCell;
 
 use chrono::{DateTime, NaiveDate, Utc};
-use cloister_app_model::{piece_kind, CatArt, GarthAccount, GarthScreen, NoticeKind, Zone};
+use cloister_app_model::{
+    piece_kind, week_growth, CatArt, GarthAccount, GarthScreen, NoticeKind, Zone,
+};
 use cloister_sync::{Cat, Garth, GarthPiece, Milestone, Pose};
 
 fn t(s: &str) -> DateTime<Utc> {
@@ -136,4 +138,38 @@ fn offline_the_garth_last_read_stays_with_a_calm_notice() {
     *account.0.borrow_mut() = Ok(grown());
     screen.refresh(&account);
     assert_eq!(screen.notice, None);
+}
+
+#[test]
+fn the_weekly_review_shows_what_the_garth_grew_this_week() {
+    let growth = week_growth(&grown(), &Zone::Utc);
+    assert_eq!(
+        growth.line,
+        "This week your Garth gained 3 pieces: a climbing rose, a Streak of 7 and a flagstone."
+    );
+    let ids: Vec<_> = growth.pieces.iter().map(|p| p.id.as_str()).collect();
+    assert_eq!(ids, ["climbing_rose_1", "milestone_7", "flagstone_2"]);
+    assert!(growth.pieces.iter().all(|p| p.new_this_week));
+    assert!(growth.pieces[1].milestone);
+
+    let one = Garth {
+        this_week: vec!["herb_bed_1".into()],
+        ..grown()
+    };
+    assert_eq!(
+        week_growth(&one, &Zone::Utc).line,
+        "This week your Garth gained 1 piece: a herb bed."
+    );
+
+    // A week that grew nothing says what is so; nothing in the Garth goes.
+    let quiet = Garth {
+        this_week: vec![],
+        ..grown()
+    };
+    let growth = week_growth(&quiet, &Zone::Utc);
+    assert!(growth.pieces.is_empty());
+    assert_eq!(
+        growth.line,
+        "No new pieces this week. Everything in your Garth stays."
+    );
 }

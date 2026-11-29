@@ -10,7 +10,7 @@
 //! [`GarthScreen`]: cloister_app_model::GarthScreen
 //! [`piece_kind`]: cloister_app_model::piece_kind
 
-use cloister_app_model::{Notice, PieceTile};
+use cloister_app_model::{Notice, PieceTile, WeekGrowth};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -133,6 +133,25 @@ pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
         .overflow_hidden()
         .child(sky)
         .child(ground)
+}
+
+/// The Weekly Review's look at the Garth (story 23): what it gained this week, laid in the
+/// courtyard, or a line saying nothing new grew.
+pub(crate) fn week_growth(p: &Palette, night: bool, growth: &WeekGrowth) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(space::S3)
+        .child(ui::eyebrow(p, "Your Garth this week"))
+        .child(
+            Type::Body
+                .apply(div())
+                .text_color(p.ink_2)
+                .child(growth.line.clone()),
+        )
+        .when(!growth.pieces.is_empty(), |d| {
+            d.child(courtyard(p, night, &growth.pieces))
+        })
 }
 
 fn hex(c: u32) -> Hsla {

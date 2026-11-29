@@ -16,7 +16,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use cloister_sync::Garth;
 use serde::{Deserialize, Serialize};
 
-use crate::garth::{label, piece_kind};
+use crate::garth::{label, listed, piece_kind};
 
 /// The four celebrations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,32 +55,8 @@ pub struct Celebration {
     pub announcement: String,
 }
 
-/// "a herb bed", "an olive tree", "a Streak of 7".
-fn with_article(label: &str) -> String {
-    let mut chars = label.chars();
-    let Some(first) = chars.next() else {
-        return String::new();
-    };
-    if label.starts_with("A Streak") {
-        return format!("a{}", &label[1..]);
-    }
-    let lower: String = first.to_lowercase().chain(chars).collect();
-    let article = if "aeiou".contains(first.to_ascii_lowercase()) {
-        "an"
-    } else {
-        "a"
-    };
-    format!("{article} {lower}")
-}
-
-/// "a flagstone", "a flagstone and a herb bed", "a flagstone, a bench and a herb bed".
-fn listed(pieces: &[RevealedPiece]) -> String {
-    let names: Vec<String> = pieces.iter().map(|p| with_article(&p.label)).collect();
-    match names.split_last() {
-        None => String::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
-    }
+fn labels(pieces: &[RevealedPiece]) -> impl Iterator<Item = &str> {
+    pieces.iter().map(|p| p.label.as_str())
 }
 
 fn capitalised(s: &str) -> String {
@@ -102,23 +78,26 @@ fn words(
     match kind {
         CelebrationKind::DeepSessionEnded => (
             if count == 1 {
-                format!("{} settles into your Garth.", capitalised(&listed(pieces)))
+                format!(
+                    "{} settles into your Garth.",
+                    capitalised(&listed(labels(pieces)))
+                )
             } else {
                 format!("{count} new pieces settle into your Garth.")
             },
             "Good, deep work.".into(),
             format!(
                 "Deep Session ended. {} {} added to your Garth.",
-                capitalised(&listed(pieces)),
+                capitalised(&listed(labels(pieces))),
                 if count == 1 { "was" } else { "were" }
             ),
         ),
         CelebrationKind::MilestoneReached => (
-            format!("{}.", capitalised(&listed(pieces))),
+            format!("{}.", capitalised(&listed(labels(pieces)))),
             "A rare piece joins your Garth, and it stays for good.".into(),
             format!(
                 "Milestone reached: {}. A rare piece was added to your Garth.",
-                listed(pieces)
+                listed(labels(pieces))
             ),
         ),
         CelebrationKind::ShutdownComplete => (
@@ -141,7 +120,7 @@ fn words(
             "A week of deep work, and every piece of it stays.".into(),
             format!(
                 "Weekly Review. This week your Garth gained {}.",
-                listed(pieces)
+                listed(labels(pieces))
             ),
         ),
     }

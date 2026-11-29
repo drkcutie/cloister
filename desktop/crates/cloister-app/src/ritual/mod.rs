@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use cloister_app_model::format::hours;
 use cloister_app_model::{
-    cat_view, scoreboard, shutdown_delay, use_shutdown_delay, CatScene, Celebration,
+    cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatScene, Celebration,
     CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend,
     RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
 };
@@ -140,6 +140,8 @@ pub struct RitualView {
     /// Whether celebrations sound on this Device.
     sounds: Sounds,
     garth: Garth,
+    /// The Garth was read from the backend (offline, the Weekly Review shows no growth).
+    garth_read: bool,
     /// When the ritual was completed here: the window stays for its celebration.
     completed: Option<Instant>,
     _sync: Option<SyncHandle>,
@@ -209,6 +211,7 @@ impl RitualView {
             celebration_focus: cx.focus_handle(),
             sounds: Sounds::from_env(),
             garth: Garth::default(),
+            garth_read: false,
             completed: None,
             _sync: sync,
             _hold_task: None,
@@ -323,6 +326,7 @@ impl RitualView {
             return;
         };
         self.garth = garth;
+        self.garth_read = true;
         // A Block started before Shutdown Time may still run: nothing celebrates or sounds
         // then, nor before its Depth Rating (the main window plays it afterwards).
         let held = self
@@ -725,6 +729,9 @@ impl RitualView {
             .flex_col()
             .gap(space::S6)
             .child(crate::screens::weekly_review::scoreboard(p, &board))
+            .children(self.garth_read.then(|| {
+                crate::screens::garth::week_growth(p, true, &week_growth(&self.garth, &Zone::Local))
+            }))
             .child(ui::eyebrow(p, "Next week's target"))
             .child(
                 div()
