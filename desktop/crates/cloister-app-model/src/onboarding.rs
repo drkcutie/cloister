@@ -2,7 +2,9 @@
 //! - **Learn**: "What pulls you away?" (the opener, whose answers set which Distraction Lists
 //!   are on), then four illustrated steps ([`LEARN`]).
 //! - **Set up**: sign-in, installing the enforcement service (one administrator prompt),
-//!   Workdays and times, and naming your Cat (optional).
+//!   Workdays and times, and naming your Cat (optional). Only the Cat's name can be passed
+//!   without doing it ([`Onboarding::can_continue`]); sign-in and the Service move on by
+//!   themselves once done ([`Onboarding::advance_when_done`], [`ServiceWatch`]).
 //! - **Try it**: for now the first Day Plan, as before. #54 replaces it with a real 1-minute
 //!   Block, and the Day Plan moves to Today's "Plan today".
 //!
@@ -142,6 +144,27 @@ impl OnboardingStep {
         }
     }
 
+    /// "n of m" within its stage, for the stages that are a sequence: the four Learn steps and
+    /// the four Set up steps. `None` for the opener (a question) and Try it.
+    pub fn number(self) -> Option<(usize, usize)> {
+        let stage = self.stage();
+        if self == OnboardingStep::Opener || stage == Stage::TryIt {
+            return None;
+        }
+        let steps = Self::ORDER
+            .iter()
+            .filter(|s| s.stage() == stage && **s != OnboardingStep::Opener);
+        let of = steps.clone().count();
+        let n = steps.take_while(|s| **s != self).count() + 1;
+        Some((n, of))
+    }
+
+    /// Set-up steps that move on by themselves once done: signing in, and the Service
+    /// starting to run. Nothing to press, and no "check again".
+    pub fn ticks_itself(self) -> bool {
+        matches!(self, OnboardingStep::SignIn | OnboardingStep::Service)
+    }
+
     fn index(self) -> usize {
         Self::ORDER
             .iter()
@@ -158,6 +181,8 @@ pub struct Progress {
     pub service_running: bool,
     pub settings_set: bool,
     pub finished: BTreeSet<OnboardingStep>,
+    /// This build has no backend configured, so there is nothing to sign in to.
+    pub no_backend: bool,
 }
 
 impl Progress {
@@ -239,6 +264,26 @@ impl Onboarding {
         self.history.push(self.step);
         self.step = next;
         Some(next)
+    }
+
+    /// Whether Continue may take you past this step. The Set up steps can't be skipped: sign-in
+    /// needs signing in (unless the build has no backend) and the Service needs to be running.
+    /// Workdays checks its own form; the Cat's name is optional.
+    pub fn can_continue(&self, progress: &Progress) -> bool {
+        match self.step {
+            OnboardingStep::SignIn => progress.signed_in || progress.no_backend,
+            OnboardingStep::Service => progress.service_running,
+            _ => true,
+        }
+    }
+
+    /// Move on by itself if this step [ticks itself](OnboardingStep::ticks_itself) and is now
+    /// done (signed in, the Service running). `None` otherwise: the step stays.
+    pub fn advance_when_done(&mut self, progress: &Progress) -> Option<OnboardingStep> {
+        if !(self.step.ticks_itself() && progress.set_up(self.step)) {
+            return None;
+        }
+        self.next(progress)
     }
 
     /// Back to the step shown before this one.
@@ -542,6 +587,83 @@ impl SignInForm {
 
     pub fn can_verify(&self) -> bool {
         self.code.len() == 6 && self.code.bytes().all(|b| b.is_ascii_digit())
+    }
+}
+
+/// How the Service step shows the Service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ServiceStatus {
+    /// Not answering yet: watched every [`ServiceWatch::EVERY`].
+    Waiting,
+    /// The administrator prompt is open.
+    Installing,
+    /// Answering: the step shows its ✓ and moves on.
+    Running,
+}
+
+/// The Service step watches for the Service and ticks itself the moment it runs, however it
+/// was installed (the button, a terminal, an earlier install). There is no "check again".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceWatch {
+    running: bool,
+    installing: bool,
+}
+
+impl ServiceWatch {
+    /// How often the Service is asked whether it is running.
+    pub const EVERY: std::time::Duration = std::time::Duration::from_millis(750);
+
+    pub fn new(running: bool) -> Self {
+        ServiceWatch {
+            running,
+            installing: false,
+        }
+    }
+
+    pub fn status(&self) -> ServiceStatus {
+        if self.running {
+            ServiceStatus::Running
+        } else if self.installing {
+            ServiceStatus::Installing
+        } else {
+            ServiceStatus::Waiting
+        }
+    }
+
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
+
+    /// Whether "Install the Service" can be pressed.
+    pub fn can_install(&self) -> bool {
+        self.status() == ServiceStatus::Waiting
+    }
+
+    /// The administrator prompt has opened.
+    pub fn installing(&mut self) {
+        self.installing = true;
+    }
+
+    /// The install command ended (`ok`: it succeeded). Watching goes on either way, since the
+    /// Service takes a moment to answer; a refusal is a calm notice.
+    pub fn install_ended(&mut self, ok: bool) -> Option<Notice> {
+        self.installing = false;
+        (!ok && !self.running).then(|| {
+            Notice::what_is_so(
+                "The Service wasn't installed: the administrator prompt was closed or refused. \
+                 Install it to go on.",
+            )
+        })
+    }
+
+    /// What one look found. True the moment the Service starts answering (once): show the ✓.
+    pub fn seen(&mut self, running: bool) -> bool {
+        let ticked = running && !self.running;
+        self.running = running;
+        if running {
+            self.installing = false;
+        }
+        ticked
     }
 }
 

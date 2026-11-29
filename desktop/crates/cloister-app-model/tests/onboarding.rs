@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
     distraction_list, Notice, Onboarding, OnboardingJournal, OnboardingMarker,
-    OnboardingStep as Step, OpenerForm, Progress, Rules, Scene, SignInForm, Stage, StageState,
-    WorkdaysForm, LEARN,
+    OnboardingStep as Step, OpenerForm, Progress, Rules, Scene, ServiceStatus, ServiceWatch,
+    SignInForm, Stage, StageState, WorkdaysForm, LEARN,
 };
 use cloister_core::{decide, distraction_ids_in_force, Command, Outcome, State};
 
@@ -211,6 +211,7 @@ fn a_finished_optional_step_is_not_asked_again() {
         service_running: true,
         settings_set: true,
         finished,
+        ..nothing_done()
     };
     assert_eq!(Onboarding::resume(&p).step(), Step::DayPlan);
 }
@@ -508,4 +509,146 @@ fn onboarding_is_shown_once() {
     assert!(!marker.is_done());
     marker.mark_done().unwrap();
     assert!(marker.is_done());
+}
+
+// Set up (#53): Sign-in, the Service, Workdays, your Cat. The Service ticks itself.
+
+fn at(step: Step) -> Onboarding {
+    let mut o = Onboarding::new();
+    while o.step() != step {
+        o.next(&nothing_done()).expect("step is in the walk");
+    }
+    o
+}
+
+#[test]
+fn set_up_comes_in_order_sign_in_service_workdays_cat() {
+    let set_up: Vec<_> = walk(Onboarding::new(), &nothing_done())
+        .into_iter()
+        .filter(|s| s.stage() == Stage::SetUp)
+        .collect();
+    assert_eq!(
+        set_up,
+        [Step::SignIn, Step::Service, Step::Workdays, Step::CatName]
+    );
+    let numbers: Vec<_> = set_up.iter().map(|s| s.number()).collect();
+    assert_eq!(
+        numbers,
+        [Some((1, 4)), Some((2, 4)), Some((3, 4)), Some((4, 4))]
+    );
+    assert_eq!(Step::Learn(0).number(), Some((1, 4)));
+    assert_eq!(Step::Opener.number(), None, "the opener is a question");
+}
+
+#[test]
+fn the_service_step_cant_be_passed_until_the_service_runs() {
+    let o = at(Step::Service);
+    assert!(!o.can_continue(&nothing_done()), "no skip, no \"not now\"");
+    let running = Progress {
+        service_running: true,
+        ..nothing_done()
+    };
+    assert!(o.can_continue(&running));
+}
+
+#[test]
+fn sign_in_cant_be_passed_without_signing_in() {
+    let o = at(Step::SignIn);
+    assert!(!o.can_continue(&nothing_done()));
+    let signed_in = Progress {
+        signed_in: true,
+        ..nothing_done()
+    };
+    assert!(o.can_continue(&signed_in));
+    let no_backend = Progress {
+        no_backend: true,
+        ..nothing_done()
+    };
+    assert!(
+        o.can_continue(&no_backend),
+        "a build with nothing to sign in to goes on"
+    );
+}
+
+#[test]
+fn the_cat_name_stays_optional() {
+    assert!(at(Step::CatName).can_continue(&nothing_done()));
+    assert!(at(Step::Workdays).can_continue(&nothing_done()));
+}
+
+#[test]
+fn the_service_step_advances_by_itself_once_the_service_runs() {
+    let mut o = at(Step::Service);
+    assert_eq!(o.advance_when_done(&nothing_done()), None, "still waiting");
+    assert_eq!(o.step(), Step::Service);
+    let running = Progress {
+        service_running: true,
+        ..nothing_done()
+    };
+    assert_eq!(o.advance_when_done(&running), Some(Step::Workdays));
+    assert_eq!(o.back(), Step::Service, "Back shows the ✓ again");
+}
+
+#[test]
+fn only_the_service_and_sign_in_tick_themselves() {
+    let all_done = Progress {
+        signed_in: true,
+        service_running: true,
+        settings_set: true,
+        ..nothing_done()
+    };
+    assert_eq!(
+        at(Step::Workdays).advance_when_done(&all_done),
+        None,
+        "Workdays waits for Continue"
+    );
+    assert_eq!(at(Step::Learn(1)).advance_when_done(&all_done), None);
+    assert_eq!(
+        at(Step::SignIn).advance_when_done(&all_done),
+        Some(Step::CatName),
+        "past every set-up step already done"
+    );
+}
+
+#[test]
+fn the_service_is_watched_and_ticks_the_moment_it_runs() {
+    let mut watch = ServiceWatch::new(false);
+    assert_eq!(watch.status(), ServiceStatus::Waiting);
+    assert!(watch.can_install());
+    assert!(!watch.seen(false));
+    assert!(watch.seen(true), "ticks the moment it answers");
+    assert_eq!(watch.status(), ServiceStatus::Running);
+    assert!(!watch.seen(true), "once");
+    assert!(!watch.can_install());
+    assert!(ServiceWatch::EVERY <= std::time::Duration::from_secs(1));
+}
+
+#[test]
+fn installing_shows_and_a_refusal_is_a_calm_notice_while_watching_goes_on() {
+    let mut watch = ServiceWatch::new(false);
+    watch.installing();
+    assert_eq!(watch.status(), ServiceStatus::Installing);
+    assert!(!watch.can_install());
+    let notice = watch.install_ended(false).expect("refused");
+    assert!(
+        notice.text.contains("administrator prompt"),
+        "{}",
+        notice.text
+    );
+    assert!(!notice.text.to_lowercase().contains("check again"));
+    assert_eq!(watch.status(), ServiceStatus::Waiting);
+    assert!(watch.can_install(), "try again");
+
+    watch.installing();
+    assert_eq!(watch.install_ended(true), None, "installed: keep watching");
+    assert_eq!(watch.status(), ServiceStatus::Waiting);
+    assert!(watch.seen(true));
+}
+
+#[test]
+fn a_service_already_running_is_running_from_the_start() {
+    let mut watch = ServiceWatch::new(true);
+    assert_eq!(watch.status(), ServiceStatus::Running);
+    assert!(!watch.seen(true), "nothing new to tick");
+    assert_eq!(watch.install_ended(false), None);
 }

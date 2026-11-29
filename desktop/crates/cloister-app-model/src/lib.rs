@@ -57,8 +57,8 @@ pub use navigation::{Icon, IconWeight, Navigation, Screen, SettingsTab, SidebarE
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, LearnStep, Onboarding,
-    OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm, Progress, Scene, SignInForm,
-    Stage, StageState, WorkdaysForm, LEARN,
+    OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm, Progress, Scene,
+    ServiceStatus, ServiceWatch, SignInForm, Stage, StageState, WorkdaysForm, LEARN,
 };
 pub use receipts::{
     receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
