@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a change or a new feature.
+labels: [enhancement, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cloister deliberately leaves some things out: no stop button, no streaks, no percentages, and loosening always waits until tomorrow. The ADRs in docs/adr explain why.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the situation, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: strictness
+    attributes:
+      label: Does it make enforcement stricter or looser?
+      options: [Stricter, Looser, Neither]
+    validations:
+      required: true
