@@ -109,7 +109,7 @@ A blocked domain always covers its subdomains, so `youtube.com` in the set block
   ],
   "schedules": [
     {
-      "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5],
+      "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5],
       "starts": "08:00", "ends": "17:00",
       "slots": [ { "starts": "08:00", "ends": "11:00", "label": "Deep work", "deep": true } ]
     }
@@ -118,7 +118,8 @@ A blocked domain always covers its subdomains, so `youtube.com` in the set block
 ```
 
 - Day Plans are sorted by `date`, their Slots by start; Schedules by `id`, their Slots by start
-  and `weekdays` ascending (ISO: 1 = Monday ... 7 = Sunday). Labels are trimmed.
+  and `days` ascending (ISO: 1 = Monday ... 7 = Sunday). Labels are trimmed. Before the rename
+  `days` was `weekdays`; every engine still reads that name in state and in `put_schedule`.
 - A Day Plan's `starts_at`/`ends_at` are the Workday's bounds. Without settings they are given with the
   plan; with settings they must match them (see **Settings and Evening Lockdown**).
 - `planned_deep_minutes` is the total length of the deep Slots, in minutes.
@@ -210,7 +211,7 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 | `cancel_block` | `block_id` | Always rejected: a Block can't be cancelled. |
 | `record_depth_rating` | `block_id`, `rating` | Records a Deep Session's Depth Rating (1 to 5), once, at or after its end. `block_id` may be a deep Slot's id. |
 | `write_day_plan` | `date`, `starts_at`, `ends_at`, `slots` (each `id`, `starts_at`, `ends_at`, `label`, `deep` (default `false`)) | Saves the Day Plan for `date`, replacing a saved one. Depth Ratings of unchanged Slots are kept. |
-| `put_schedule` | `schedule_id`, `time_zone`, `weekdays`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
+| `put_schedule` | `schedule_id`, `time_zone`, `days`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
 | `add_blocklist_entry` | `blocklist`, `kind` (`domain` or `app`), `entry` | Adds to a Blocklist. Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. |
 | `remove_blocklist_entry` | `blocklist`, `kind`, `entry` | Stores a removal that takes effect at the next day boundary. Removing an entry whose removal is pending changes nothing (the date stays). |
 | `opt_out_of_blocklist` | `blocklist` | Distraction List categories only. From the next day boundary, new Blocks leave the category out. A running Block keeps it. |

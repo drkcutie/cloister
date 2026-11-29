@@ -1,0 +1,55 @@
+{
+  "name": "schedule-old-days-name",
+  "description": "Before the rename a Schedule's days were `weekdays`. A Schedule saved that way and a put_schedule that sends it still read, and come back as `days`.",
+  "initial_state": {
+    "blocks": [],
+    "schedules": [
+      {
+        "id": "mondays",
+        "time_zone": "UTC",
+        "weekdays": [1],
+        "starts": "08:00",
+        "ends": "12:00",
+        "slots": []
+      }
+    ]
+  },
+  "steps": [
+    {
+      "server_time": "2026-01-04T20:00:00Z",
+      "command": {
+        "type": "put_schedule",
+        "schedule_id": "tuesdays",
+        "time_zone": "UTC",
+        "weekdays": [2],
+        "starts": "09:00",
+        "ends": "17:00",
+        "slots": []
+      },
+      "expect": {
+        "outcome": "accepted",
+        "state": {
+          "blocks": [],
+          "schedules": [
+            {
+              "id": "mondays",
+              "time_zone": "UTC",
+              "days": [1],
+              "starts": "08:00",
+              "ends": "12:00",
+              "slots": []
+            },
+            {
+              "id": "tuesdays",
+              "time_zone": "UTC",
+              "days": [2],
+              "starts": "09:00",
+              "ends": "17:00",
+              "slots": []
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
