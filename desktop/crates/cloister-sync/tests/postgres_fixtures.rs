@@ -1,6 +1,7 @@
 //! Seam A against the backend: runs every shared JSON scenario in `fixtures/rules` through the
 //! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
-//! every scoreboard scenario in `fixtures/review` through `public.week_summary()`.
+//! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, and every
+//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`.
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -9,6 +10,7 @@
 //! is pinned per step with the `cloister.server_time` setting, which the backend honours only
 //! for the database owner (a client can't set it).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cloister_core::{Command, EntryKind, State};
@@ -81,17 +83,42 @@ fn query_json(
 
 /// Become a fresh signed-in user with `initial_state` already in the database.
 fn sign_in_with_state(tx: &mut Transaction, scenario: &str, initial_state: &Value) {
-    let user_id: String = tx
-        .query_one(
-            "insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id::text",
-            &[&format!("{scenario}@fixtures.test")],
-        )
-        .unwrap()
-        .get(0);
-    // History is written as-is: a scenario's initial state is a given, not a command.
+    let user_id = new_account(tx, &format!("{scenario}@fixtures.test"));
+    let state: State = serde_json::from_value(initial_state.clone()).expect("initial_state");
+    write_records(tx, &user_id, &state, true);
+    act_as(tx, &user_id);
+}
+
+/// A fresh account (an `auth.users` row); its id.
+fn new_account(tx: &mut Transaction, email: &str) -> String {
+    tx.query_one(
+        "insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id::text",
+        &[&email],
+    )
+    .unwrap()
+    .get(0)
+}
+
+/// Sign in as `user_id` (the claims PostgREST sets).
+fn act_as(tx: &mut Transaction, user_id: &str) {
+    tx.batch_execute("reset role").unwrap();
+    let claims = json!({ "sub": user_id, "role": "authenticated" }).to_string();
+    tx.execute(
+        "select set_config('request.jwt.claims', $1, true)",
+        &[&claims],
+    )
+    .unwrap();
+    tx.batch_execute("set local role authenticated").unwrap();
+}
+
+/// Write `state`'s records for `user_id` as the database owner. With `account`, also the
+/// account's time zone (a later batch of records leaves it as it is).
+fn write_records(tx: &mut Transaction, user_id: &str, state: &State, account: bool) {
+    let user_id = &user_id.to_string();
+    tx.batch_execute("reset role").unwrap();
+    // History is written as-is: a scenario's state is a given, not a command.
     tx.batch_execute("set local session_replication_role = replica")
         .unwrap();
-    let state: State = serde_json::from_value(initial_state.clone()).expect("initial_state");
     for block in &state.blocks {
         tx.execute(
             "insert into public.blocks
@@ -115,11 +142,13 @@ fn sign_in_with_state(tx: &mut Transaction, scenario: &str, initial_state: &Valu
         )
         .unwrap();
     }
-    tx.execute(
-        "update public.accounts set time_zone = $2 where user_id = $1::text::uuid",
-        &[&user_id, &state.time_zone],
-    )
-    .unwrap();
+    if account {
+        tx.execute(
+            "update public.accounts set time_zone = $2 where user_id = $1::text::uuid",
+            &[&user_id, &state.time_zone],
+        )
+        .unwrap();
+    }
     let kind = |k: EntryKind| {
         serde_json::to_value(k)
             .unwrap()
@@ -269,13 +298,6 @@ fn sign_in_with_state(tx: &mut Transaction, scenario: &str, initial_state: &Valu
     }
     tx.batch_execute("set local session_replication_role = origin")
         .unwrap();
-    let claims = json!({ "sub": user_id, "role": "authenticated" }).to_string();
-    tx.execute(
-        "select set_config('request.jwt.claims', $1, true)",
-        &[&claims],
-    )
-    .unwrap();
-    tx.batch_execute("set local role authenticated").unwrap();
 }
 
 fn run(client: &mut Client, path: &Path) -> Result<(), String> {
@@ -491,4 +513,291 @@ fn the_backend_catalog_matches_the_shared_blocklists() {
         .get(0);
     assert_eq!(got["blocklists"], shared["blocklists"]);
     assert_eq!(got["related_domains"], shared["related_domains"]);
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptScenario {
+    name: String,
+    #[allow(dead_code)]
+    description: String,
+    friends: Vec<ReceiptFriend>,
+    steps: Vec<ReceiptStep>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptFriend {
+    name: String,
+    joined_at: String,
+    state: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptStep {
+    at: String,
+    viewer: String,
+    #[serde(default)]
+    records: BTreeMap<String, Value>,
+    expect: BTreeMap<String, ExpectFriend>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExpectFriend {
+    streak: Option<Value>,
+    decoration_level: Option<Value>,
+    receipts: Option<Value>,
+    week: Option<Value>,
+}
+
+/// The copy keys a Receipt's `line` comes from (fixtures/README.md).
+fn line_keys(kind: &str) -> Vec<String> {
+    let n = match kind {
+        "locked_in" | "fell_off" => 6,
+        "rest_day" => 4,
+        _ => 0,
+    };
+    (1..=n).map(|i| format!("{kind}_{i}")).collect()
+}
+
+/// Keys that would carry something private (fixtures/README.md, "Who sees what").
+const PRIVATE_KEYS: &[&str] = &[
+    "intent",
+    "label",
+    "depth_rating",
+    "depth_trend",
+    "loose_ends",
+    "text",
+    "blocklists",
+    "blocklist",
+    "entry",
+    "extra_domains",
+    "extra_apps",
+    "slots",
+    "blocks",
+    "starts_at",
+    "ends_at",
+    "completed_at",
+    "used_at",
+    "occurred_at",
+    "kind",
+];
+
+/// Every private string in a State: Intents, Slot labels, Loose Ends, Blocklist entries and
+/// extras, Breach ids and kinds, Block, Slot and Loose End ids.
+fn private_strings(state: &Value, out: &mut Vec<String>) {
+    let list = |k: &str| state[k].as_array().cloned().unwrap_or_default();
+    let mut found: Vec<Value> = Vec::new();
+    for b in list("blocks") {
+        found.extend([b["id"].clone(), b["intent"].clone()]);
+        found.extend(b["extra_domains"].as_array().cloned().unwrap_or_default());
+        found.extend(b["extra_apps"].as_array().cloned().unwrap_or_default());
+    }
+    for p in list("day_plans") {
+        for s in p["slots"].as_array().cloned().unwrap_or_default() {
+            found.extend([s["id"].clone(), s["label"].clone()]);
+        }
+    }
+    for p in list("schedules") {
+        for s in p["slots"].as_array().cloned().unwrap_or_default() {
+            found.push(s["label"].clone());
+        }
+    }
+    for l in list("loose_ends") {
+        found.extend([l["id"].clone(), l["text"].clone()]);
+    }
+    for e in list("blocklist_entries") {
+        found.push(e["entry"].clone());
+    }
+    for b in list("breaches") {
+        found.extend([b["id"].clone(), b["kind"].clone()]);
+    }
+    out.extend(found.iter().filter_map(|v| v.as_str().map(str::to_string)));
+}
+
+fn check_private(v: &Value, private: &[String], path: &str) -> Result<(), String> {
+    match v {
+        Value::Object(map) => {
+            for (k, x) in map {
+                if PRIVATE_KEYS.contains(&k.as_str()) {
+                    return Err(format!("private key {path}.{k} in the view"));
+                }
+                check_private(x, private, &format!("{path}.{k}"))?;
+            }
+        }
+        Value::Array(xs) => {
+            for (i, x) in xs.iter().enumerate() {
+                check_private(x, private, &format!("{path}[{i}]"))?;
+            }
+        }
+        Value::String(s) if private.contains(s) => {
+            return Err(format!("private value {s:?} at {path} in the view"));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn db_message(e: postgres::Error) -> String {
+    e.as_db_error()
+        .map_or(e.to_string(), |d| d.message().to_string())
+}
+
+fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let scenario: ReceiptScenario =
+        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let name = &scenario.name;
+    let mut tx = client.transaction().map_err(|e| e.to_string())?;
+    let mut ids = BTreeMap::new();
+    let mut private = Vec::new();
+    let cloister: String = tx
+        .query_one(
+            "insert into public.cloisters (created_at) values ('2026-01-01T00:00:00Z')
+             returning id::text",
+            &[],
+        )
+        .unwrap()
+        .get(0);
+    for (i, friend) in scenario.friends.iter().enumerate() {
+        let state: State = serde_json::from_value(friend.state.clone())
+            .map_err(|e| format!("{name}: {}: state: {e}", friend.name))?;
+        private_strings(&friend.state, &mut private);
+        let id = new_account(&mut tx, &format!("{name}-{}@fixtures.test", friend.name));
+        write_records(&mut tx, &id, &state, true);
+        // Written as-is, like the records: the join is a given.
+        tx.batch_execute("set local session_replication_role = replica")
+            .unwrap();
+        tx.execute(
+            "insert into public.cloister_memberships
+               (user_id, cloister_id, display_name, joined_at, is_host)
+             values ($1::text::uuid, $2::text::uuid, $3, $4::text::timestamptz, $5)",
+            &[&id, &cloister, &friend.name, &friend.joined_at, &(i == 0)],
+        )
+        .unwrap();
+        tx.batch_execute("set local session_replication_role = origin")
+            .unwrap();
+        ids.insert(friend.name.clone(), id);
+    }
+    // Each Receipt's line, by friend, date and verdict: the same for every viewer at every step
+    // (a late record may change the verdict, and so the line).
+    let mut lines: BTreeMap<(String, String), String> = BTreeMap::new();
+    for (i, step) in scenario.steps.iter().enumerate() {
+        let at = |msg: String| format!("{name} step {i}: {msg}");
+        for (friend, records) in &step.records {
+            let id = ids
+                .get(friend)
+                .ok_or_else(|| at(format!("records for unknown friend {friend}")))?;
+            let state: State = serde_json::from_value(records.clone())
+                .map_err(|e| at(format!("records: {e}")))?;
+            private_strings(records, &mut private);
+            write_records(&mut tx, id, &state, false);
+        }
+        let viewer = ids
+            .get(&step.viewer)
+            .ok_or_else(|| at(format!("unknown viewer {}", step.viewer)))?
+            .clone();
+        act_as(&mut tx, &viewer);
+        tx.execute(
+            "select set_config('cloister.server_time', $1, true)",
+            &[&step.at],
+        )
+        .unwrap();
+        let view = tx
+            .query_one("select public.cloister_view()", &[])
+            .map_err(|e| at(db_message(e)))?
+            .get::<_, Value>(0);
+        check_private(&view, &private, "view").map_err(at)?;
+        let friends = view["cloister"]["friends"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let mut got_names: Vec<String> = friends
+            .iter()
+            .map(|f| f["display_name"].as_str().unwrap_or_default().to_string())
+            .collect();
+        got_names.sort();
+        let want_names: Vec<String> = step.expect.keys().cloned().collect();
+        if want_names != got_names {
+            return Err(at(format!(
+                "friends: want {want_names:?}, got {got_names:?}"
+            )));
+        }
+        for f in &friends {
+            let friend = f["display_name"].as_str().unwrap_or_default().to_string();
+            let want = &step.expect[&friend];
+            let mut receipts = f["receipts"].as_array().cloned().unwrap_or_default();
+            for r in &mut receipts {
+                let date = r["date"].as_str().unwrap_or_default().to_string();
+                let kind = if r["rest_day"] == true {
+                    "rest_day".to_string()
+                } else {
+                    r["verdict"].as_str().unwrap_or_default().to_string()
+                };
+                let line = r
+                    .as_object_mut()
+                    .and_then(|o| o.remove("line"))
+                    .and_then(|l| l.as_str().map(str::to_string))
+                    .unwrap_or_default();
+                if !line_keys(&kind).contains(&line) {
+                    return Err(at(format!("{friend} {date}: line {line:?} for {kind}")));
+                }
+                let seen = lines
+                    .entry((friend.clone(), format!("{date} {kind}")))
+                    .or_insert_with(|| line.clone());
+                if *seen != line {
+                    return Err(at(format!(
+                        "{friend} {date}: line changed from {seen} to {line}"
+                    )));
+                }
+            }
+            let got = json!({
+                "streak": f["streak"],
+                "decoration_level": f["decoration_level"],
+                "receipts": receipts,
+                "week": f["week"],
+            });
+            for (key, want) in [
+                ("streak", &want.streak),
+                ("decoration_level", &want.decoration_level),
+                ("receipts", &want.receipts),
+                ("week", &want.week),
+            ] {
+                if let Some(want) = want {
+                    if &got[key] != want {
+                        return Err(at(format!(
+                            "{friend} {key}:\n want {want}\n  got {}",
+                            got[key]
+                        )));
+                    }
+                }
+            }
+        }
+    }
+    tx.rollback().map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn every_receipt_scenario_passes_against_postgres() {
+    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/receipts"))
+        .expect("fixtures/receipts exists")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no receipt fixtures found");
+    let mut client = connect();
+    let failures: Vec<String> = paths
+        .iter()
+        .filter_map(|p| run_receipts(&mut client, p).err())
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} receipt scenario(s) failed against Postgres:\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
 }
