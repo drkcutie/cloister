@@ -5,7 +5,8 @@
 //! rolled back when the [`Accounts`] is dropped, so these tests leave nothing behind.
 //!
 //! Only the public interface is used: `public.command`, `public.cloister_view`,
-//! `public.invite_preview`, and plain `select`s that row-level security filters.
+//! `public.invite_preview`, `public.garth`, `public.friend_garth`, and plain `select`s that
+//! row-level security filters.
 #![allow(dead_code)]
 
 use postgres::{Client, NoTls, Transaction};
@@ -170,6 +171,15 @@ impl<'a> Accounts<'a> {
     pub fn garth(&mut self) -> Value {
         self.tx
             .query_one("select public.garth()", &[])
+            .unwrap()
+            .get(0)
+    }
+
+    /// `account`'s Garth as the signed-in account reads it (`public.friend_garth`): None when
+    /// hidden.
+    pub fn friend_garth(&mut self, account: &str) -> Option<Value> {
+        self.tx
+            .query_one("select public.friend_garth($1::text::uuid)", &[&account])
             .unwrap()
             .get(0)
     }
