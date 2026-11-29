@@ -17,15 +17,18 @@ data class AppChoice(val name: String, val id: String, /** Already blocked by a 
 /** A common distraction not blocked yet, one tap from its Blocklist. */
 data class Suggestion(val blocklist: String, val kind: EntryKind, val entry: String)
 
-data class EntryView(val entry: String, /** "Takes effect tomorrow" while its removal is pending. */ val badge: String?)
+/** A loosening change asked for and not in force yet: it takes effect at [effectiveAt] (ADR 0001). */
+data class Pending(val effectiveAt: Instant)
+
+data class EntryView(val entry: String, /** Set while its removal is pending ([BlocklistsPage.REMOVAL_PENDING]). */ val pending: Pending?)
 
 data class ListView(
     val id: String,
     val title: String,
     /** Included in every Block (a Distraction List category not opted out; never the Work List). */
     val on: Boolean,
-    /** "Off from tomorrow" while an opt-out is pending. */
-    val badge: String?,
+    /** Set while switching it off is pending ([BlocklistsPage.SWITCHING_OFF]). */
+    val switchingOff: Pending?,
     val domains: List<EntryView>,
     val apps: List<EntryView>,
 )
@@ -57,7 +60,11 @@ data class BlocklistsView(
  * decide (the backend, or this phone's engine offline for additions); this only shapes the page.
  */
 object BlocklistsPage {
-    private const val TOMORROW = "Takes effect tomorrow"
+    /** What an entry whose removal is pending says beside it. */
+    const val REMOVAL_PENDING = "Takes effect tomorrow"
+
+    /** What a Blocklist being switched off says beside its title. */
+    const val SWITCHING_OFF = "Off from tomorrow"
 
     /**
      * The app's own list of common distractions the built-in Blocklists don't hold:
@@ -107,10 +114,11 @@ object BlocklistsPage {
         val inForce = Blocklists.distractionIdsInForce(state, now)
         fun list(id: String, on: Boolean): ListView {
             fun entries(kind: EntryKind) = Blocklists.effectiveEntries(state, id, kind, now).map { entry ->
-                EntryView(entry, TOMORROW.takeIf { state.blocklistRemovals.any { it.matches(id, kind, entry) } })
+                val removal = state.blocklistRemovals.filter { it.matches(id, kind, entry) && it.isPending(now) }.minOfOrNull { it.effectiveAt }
+                EntryView(entry, removal?.let(::Pending))
             }
-            val optingOut = state.blocklistOptOuts.any { it.blocklist == id && it.isPending(now) }
-            return ListView(id, title(id), on, "Off from tomorrow".takeIf { optingOut }, entries(EntryKind.Domain), entries(EntryKind.App))
+            val optingOut = state.blocklistOptOuts.filter { it.blocklist == id && it.isPending(now) }.minOfOrNull { it.effectiveAt }
+            return ListView(id, title(id), on, optingOut?.let(::Pending), entries(EntryKind.Domain), entries(EntryKind.App))
         }
         val pending = (
             state.blocklistRemovals.filter { it.isPending(now) }.map {

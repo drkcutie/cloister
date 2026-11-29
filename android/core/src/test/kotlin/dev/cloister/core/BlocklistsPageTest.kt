@@ -30,7 +30,7 @@ class BlocklistsPageTest {
 
     private fun engine() = Engine(Instant.parse("2026-01-05T09:00:00Z"))
     private fun BlocklistsView.list(id: String) = (distraction + work).single { it.id == id }
-    private fun ListView.entries() = (domains + apps).map { it.entry to it.badge }
+    private fun ListView.entries() = (domains + apps).map { it.entry to it.pending }
 
     @Test
     fun everyDistractionCategoryIsOnByDefaultAndTheWorkListIsListed() {
@@ -55,7 +55,7 @@ class BlocklistsPageTest {
     }
 
     @Test
-    fun aRemovalShowsABadgeAndIsListedAsPendingUntilTomorrow() {
+    fun aRemovalIsPendingUntilTomorrowAndListedAsSuch() {
         val e = engine()
         val remove = BlocklistsPage.remove("forums", EntryKind.Domain, "https://www.reddit.com/r/all")
         assertEquals(null, e.send(remove))
@@ -64,9 +64,13 @@ class BlocklistsPageTest {
         assertEquals("News is switched off. Takes effect tomorrow at 00:00.", BlocklistsPage.optedOut(e.state, e.now, utc, "news"))
 
         val view = BlocklistsPage.view(e.state, e.now, utc)
-        assertTrue(view.list("forums").entries().contains("reddit.com" to "Takes effect tomorrow"))
+        val midnight = Instant.parse("2026-01-06T00:00:00Z")
+        assertTrue(view.list("forums").entries().contains("reddit.com" to Pending(midnight)))
+        assertEquals("Takes effect tomorrow", BlocklistsPage.REMOVAL_PENDING)
         assertTrue("still on today", view.list("news").on)
-        assertEquals("Off from tomorrow", view.list("news").badge)
+        assertEquals(Pending(midnight), view.list("news").switchingOff)
+        assertEquals("Off from tomorrow", BlocklistsPage.SWITCHING_OFF)
+        assertEquals(null, view.list("social").switchingOff)
         assertEquals(
             listOf("News is switched off." to "Takes effect tomorrow at 00:00.", "reddit.com leaves Forums." to "Takes effect tomorrow at 00:00."),
             view.pending.map { it.what to it.whenText },
@@ -99,7 +103,7 @@ class BlocklistsPageTest {
         )
         val view = BlocklistsPage.view(e.state, e.now, utc)
         assertTrue(view.work.entries().contains("espn.com" to null))
-        assertTrue(view.list("social").entries().contains("espn.com" to "Takes effect tomorrow"))
+        assertTrue(view.list("social").entries().contains("espn.com" to Pending(Instant.parse("2026-01-06T00:00:00Z"))))
         assertEquals(listOf("espn.com leaves Social." to "Takes effect tomorrow at 00:00."), view.pending.map { it.what to it.whenText })
         // Onto the list it is on: nothing to send.
         assertEquals(emptyList<Command>(), BlocklistsPage.move("work", "work", EntryKind.Domain, "espn.com"))

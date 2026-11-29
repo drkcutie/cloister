@@ -315,19 +315,19 @@ private fun BlocklistSection(
     Column(Modifier.fillMaxWidth().background(c.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(list.title, style = Type.heading, color = c.ink, modifier = Modifier.weight(1f))
-            list.badge?.let { Tag(it, c.brassTint, c.ink) }
+            if (list.switchingOff != null) Tag(BlocklistsPage.SWITCHING_OFF, c.brassTint, c.ink)
         }
         if (list.id == "work") {
             Text("Blocked in Evening Lockdown, on Rest Days and when a Block includes it.", style = Type.label, color = c.ink2)
-        } else if (list.badge == null) {
+        } else if (list.switchingOff == null) {
             TextAction(if (list.on) "Switch off" else "Switch on") { onSwitch(!list.on) }
         }
         val entries = list.domains.map { EntryKind.Domain to it } + list.apps.map { EntryKind.App to it }
         for ((kind, e) in entries) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(shown(kind, e.entry), style = Type.detail, color = c.ink, modifier = Modifier.weight(1f))
-                if (e.badge != null) {
-                    Tag(e.badge!!, c.sunk, c.ink2)
+                if (e.pending != null) {
+                    Tag(BlocklistsPage.REMOVAL_PENDING, c.sunk, c.ink2)
                 } else {
                     TextAction("Move") { onMove(kind, e.entry) }
                     TextAction("Remove") { onRemove(kind, e.entry) }
