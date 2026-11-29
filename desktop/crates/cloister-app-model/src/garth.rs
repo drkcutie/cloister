@@ -124,7 +124,7 @@ fn count(n: usize) -> String {
 /// What the Weekly Review shows of the Garth's growth this week (the Garth's `this_week`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WeekGrowth {
-    /// "This week your Garth gained 2 pieces: a herb bed and a bench."
+    /// "Your Garth grew by 2 pieces this week." (as on Android)
     pub line: String,
     /// The pieces earned this week, in the order they were earned.
     pub pieces: Vec<PieceTile>,
@@ -138,13 +138,10 @@ pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
         .filter(|p| p.new_this_week)
         .collect();
     let line = if pieces.is_empty() {
-        "No new pieces this week. Everything in your Garth stays.".to_string()
+        "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
+            .to_string()
     } else {
-        format!(
-            "This week your Garth gained {}: {}.",
-            count(pieces.len()),
-            listed(pieces.iter().map(|p| p.label.as_str()))
-        )
+        format!("Your Garth grew by {} this week.", count(pieces.len()))
     };
     WeekGrowth { line, pieces }
 }

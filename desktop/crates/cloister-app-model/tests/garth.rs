@@ -143,10 +143,7 @@ fn offline_the_garth_last_read_stays_with_a_calm_notice() {
 #[test]
 fn the_weekly_review_shows_what_the_garth_grew_this_week() {
     let growth = week_growth(&grown(), &Zone::Utc);
-    assert_eq!(
-        growth.line,
-        "This week your Garth gained 3 pieces: a climbing rose, a Streak of 7 and a flagstone."
-    );
+    assert_eq!(growth.line, "Your Garth grew by 3 pieces this week.");
     let ids: Vec<_> = growth.pieces.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["climbing_rose_1", "milestone_7", "flagstone_2"]);
     assert!(growth.pieces.iter().all(|p| p.new_this_week));
@@ -158,7 +155,7 @@ fn the_weekly_review_shows_what_the_garth_grew_this_week() {
     };
     assert_eq!(
         week_growth(&one, &Zone::Utc).line,
-        "This week your Garth gained 1 piece: a herb bed."
+        "Your Garth grew by 1 piece this week."
     );
 
     // A week that grew nothing says what is so; nothing in the Garth goes.
@@ -170,6 +167,6 @@ fn the_weekly_review_shows_what_the_garth_grew_this_week() {
     assert!(growth.pieces.is_empty());
     assert_eq!(
         growth.line,
-        "No new pieces this week. Everything in your Garth stays."
+        "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
     );
 }
