@@ -79,12 +79,39 @@ impl TryIt {
     }
 
     /// Try it again after reopening: `block_id` is the Block started before, if any (kept in
-    /// the [`OnboardingJournal`](crate::OnboardingJournal)). It is never started twice.
+    /// the [`OnboardingJournal`](crate::OnboardingJournal)). It is never started twice, and
+    /// never handed to this Device's service again unless the account says it still runs
+    /// (see [`TryIt::recall`]): a Block whose end has passed would start anew.
     pub fn resume(site: impl Into<String>, block_id: Option<String>) -> Self {
+        let handed = block_id.is_some();
         TryIt {
             block_id,
+            handed,
             ..Self::new(site)
         }
+    }
+
+    /// Learn a resumed Block's end from `account`, as [`TryIt::start`] does: past its end it
+    /// is "Well done!"; still running, this Device's service gets the same Block at the next
+    /// check if it hasn't it already. Nothing to do once the end is known.
+    pub fn recall<R: Rules>(&mut self, account: Option<&R>, local_now: DateTime<Utc>) {
+        let (Some(block_id), None, Some(account)) = (&self.block_id, self.ends_at, account) else {
+            return;
+        };
+        let Ok((state, server_now)) = account.state() else {
+            return;
+        };
+        let Some(block) = state.blocks.iter().find(|b| &b.id == block_id) else {
+            return;
+        };
+        self.offset = server_now - local_now;
+        self.ends_at = Some(block.ends_at);
+        self.handed = block.ends_at <= server_now;
+    }
+
+    /// Whether the Block's end is known yet.
+    pub fn knows_end(&self) -> bool {
+        self.ends_at.is_some()
     }
 
     pub fn site(&self) -> &str {

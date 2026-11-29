@@ -613,14 +613,21 @@ impl OnboardingView {
     /// site is filtered, the ✓ shows and the site opens in the browser; when the Block ends,
     /// "Well done!" and the Cat wakes.
     fn watch_try_it(&mut self, cx: &mut Context<Self>) {
+        let account = self.device.clone().filter(Device::is_signed_in);
         self._watch_try_it = Some(cx.spawn(async move |this, cx| loop {
             let Ok(try_it) = this.update(cx, |this, _| this.try_it.clone()) else {
                 break;
             };
+            let account = account.clone();
             let (try_it, ticked) = cx
                 .background_executor()
                 .spawn(async move {
                     let mut try_it = try_it;
+                    // Reopened: the account knows when the Block ends, even if this Device's
+                    // service never had it.
+                    if !try_it.knows_end() {
+                        try_it.recall(account.map(AccountRules).as_ref(), chrono::Utc::now());
+                    }
                     let ticked = try_it.check(&SocketEnforcer::from_env(), chrono::Utc::now());
                     (try_it, ticked)
                 })

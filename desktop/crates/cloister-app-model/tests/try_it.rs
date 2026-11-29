@@ -435,3 +435,75 @@ fn reopening_mid_block_resumes_it_without_starting_another() {
         TryItPhase::WellDone
     );
 }
+
+/// A Block started through the account while this Device's service was out of reach.
+fn started_on_the_account_only(account: &Account) -> Option<String> {
+    let mut enforcer = FakeEnforcer::new();
+    enforcer.reachable = false;
+    let mut first = TryIt::new("x.com");
+    first.start(Some(account), &enforcer).unwrap();
+    first.block_id().map(String::from)
+}
+
+#[test]
+fn reopened_after_the_block_ended_it_is_well_done_without_handing_it_over_again() {
+    let mut account = Account::new();
+    let id = started_on_the_account_only(&account);
+    account.now = at(START) + Duration::minutes(5);
+    let later = at(START) + Duration::minutes(5);
+
+    // A fresh service that never had the Block: handing it over now would start a new one.
+    let enforcer = FakeEnforcer::new();
+    enforcer.advance(Duration::minutes(5));
+    let mut resumed = TryIt::resume("x.com", id);
+    resumed.recall(Some(&account), later);
+    assert_eq!(resumed.phase(later), TryItPhase::WellDone);
+    resumed.check(&enforcer, later);
+    assert_eq!(resumed.phase(later), TryItPhase::WellDone);
+    assert!(enforcer.sent.borrow().is_empty(), "no second Block");
+    assert!(enforcer.state.borrow().blocks.is_empty());
+}
+
+#[test]
+fn reopened_mid_block_the_end_comes_from_the_account_and_the_service_gets_the_same_block() {
+    let mut account = Account::new();
+    let id = started_on_the_account_only(&account);
+    account.now = at(START) + Duration::seconds(20);
+    // This computer's clock is a minute slow: the account's clock decides.
+    let local = at(START) - Duration::seconds(40);
+
+    let mut resumed = TryIt::resume("x.com", id.clone());
+    resumed.recall(Some(&account), local);
+    assert_eq!(
+        resumed.phase(local),
+        TryItPhase::Blocking {
+            confirmed: false,
+            remaining: Duration::seconds(40)
+        }
+    );
+    let enforcer = FakeEnforcer::new();
+    enforcer.advance(Duration::seconds(20));
+    resumed.check(&enforcer, local);
+    let blocks = enforcer.state.borrow().blocks.clone();
+    assert_eq!(blocks.len(), 1);
+    assert_eq!(
+        Some(blocks[0].id.clone()),
+        id,
+        "the same Block, not a second"
+    );
+    assert_eq!(account.state.borrow().blocks.len(), 1);
+}
+
+#[test]
+fn a_resumed_block_is_never_started_again_when_no_one_knows_its_end() {
+    let account = Account::new();
+    let id = started_on_the_account_only(&account);
+    // Reopened with no account to ask and a service that doesn't know the Block.
+    let enforcer = FakeEnforcer::new();
+    let mut resumed = TryIt::resume("x.com", id);
+    resumed.recall(None::<&Account>, at(START));
+    resumed.start(Some(&account), &enforcer).unwrap();
+    resumed.check(&enforcer, at(START));
+    assert!(enforcer.sent.borrow().is_empty());
+    assert_eq!(account.sent.borrow().len(), 1, "only the first start");
+}
