@@ -2,7 +2,7 @@
 //! decided by the backend (`public.command`, `public.cloister_view`, `public.invite_preview`);
 //! nothing here works offline, and nothing is mirrored.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -62,6 +62,65 @@ pub struct Friend {
     pub joined_at: DateTime<Utc>,
     /// Set once they chose to leave: when it takes effect.
     pub leaving_at: Option<DateTime<Utc>>,
+    /// Consecutive Locked In Workdays up to their latest Receipt (theirs alone).
+    #[serde(default)]
+    pub streak: u32,
+    /// 0 to 9, from their Locked In days ever; it never goes down.
+    #[serde(default)]
+    pub decoration_level: u32,
+    /// Their Receipts of the last 14 days that you may see, newest first.
+    #[serde(default)]
+    pub receipts: Vec<Receipt>,
+    /// Their week so far, counting only what you may see.
+    #[serde(default)]
+    pub week: Option<WeekFigures>,
+}
+
+/// One closed day of a Friend, as the cloister sees it (`fixtures/receipts`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Receipt {
+    /// The Friend's local date.
+    pub date: NaiveDate,
+    pub rest_day: bool,
+    /// None on a Rest Day.
+    #[serde(default)]
+    pub verdict: Option<Verdict>,
+    /// A copy key (`locked_in_3`, `fell_off_1`, `rest_day_2`...): the same for every viewer.
+    pub line: String,
+    #[serde(default)]
+    pub deep_minutes: Option<u32>,
+    #[serde(default)]
+    pub planned_deep_minutes: Option<u32>,
+    #[serde(default)]
+    pub ritual: Option<ReceiptRitual>,
+    #[serde(default)]
+    pub shutdown_delay: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    LockedIn,
+    FellOff,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReceiptRitual {
+    Completed,
+    Missed,
+}
+
+/// A Friend's ISO week (local) so far.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct WeekFigures {
+    pub week_start: NaiveDate,
+    pub locked_in: u32,
+    pub workdays: u32,
+    pub missed_rituals: u32,
+    pub shutdown_delays: u32,
+    /// Only ever a count.
+    pub breaches: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -130,5 +189,40 @@ impl Device {
             ("rejected", Some(reason), ..) => Ok(InvitePreview::Refused { reason }),
             _ => Err(Error::Protocol(v.to_string())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_friends_days_are_read_from_the_backends_view() {
+        let friend: Friend = serde_json::from_value(json!({
+            "account": "a1", "display_name": "Ada", "host": true, "you": false,
+            "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
+            "streak": 2, "decoration_level": 1,
+            "receipts": [
+                {"date": "2026-01-10", "rest_day": true, "line": "rest_day_2"},
+                {"date": "2026-01-09", "rest_day": false, "verdict": "fell_off", "line": "fell_off_4",
+                 "deep_minutes": 79, "planned_deep_minutes": 100, "ritual": "missed",
+                 "shutdown_delay": true}
+            ],
+            "week": {"week_start": "2026-01-05", "locked_in": 2, "workdays": 5,
+                     "missed_rituals": 1, "shutdown_delays": 1, "breaches": 3}
+        }))
+        .unwrap();
+        assert_eq!(friend.streak, 2);
+        assert_eq!(friend.receipts[0].verdict, None);
+        assert!(friend.receipts[0].rest_day);
+        let workday = &friend.receipts[1];
+        assert_eq!(workday.verdict, Some(Verdict::FellOff));
+        assert_eq!(workday.ritual, Some(ReceiptRitual::Missed));
+        assert_eq!(
+            (workday.deep_minutes, workday.planned_deep_minutes),
+            (Some(79), Some(100))
+        );
+        assert!(workday.shutdown_delay);
+        assert_eq!(friend.week.unwrap().breaches, 3);
     }
 }
