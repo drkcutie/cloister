@@ -95,6 +95,9 @@ impl ScheduleView {
             self.select(Some((day, i)), window, cx);
             self.edited(cx);
             self.label.update(cx, |s, cx| s.focus(window, cx));
+        } else if let Some(full) = self.form.full_day_notice(day) {
+            self.notice = Some(full);
+            cx.notify();
         }
     }
 

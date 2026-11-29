@@ -212,26 +212,46 @@ impl ScheduleForm {
         self.edit.get_mut(usize::from(day).wrapping_sub(1))
     }
 
-    /// Add an hour-long Slot (shorter if the gap is) in the day's first free gap. `None` on
-    /// a Rest Day. Returns its index.
-    pub fn add_slot(&mut self, day: u8) -> Option<usize> {
+    /// Where a new Slot would go on `day`: an hour (shorter if the gap is) in its first free
+    /// gap of at least a step. `None` on a Rest Day or when no gap is free.
+    fn free_place(&self, day: u8) -> Option<(i64, i64)> {
+        if self.is_rest_day(day) {
+            return None;
+        }
         let (lo, hi) = (self.starts, self.ends);
-        let slots = self.slots_mut(day)?;
-        let mut taken: Vec<(i64, i64)> = slots
+        let mut taken: Vec<(i64, i64)> = self
+            .edit
+            .get(usize::from(day).wrapping_sub(1))?
             .iter()
             .map(|s| (s.start_minute, s.end_minute))
             .collect();
         taken.sort();
         let mut at = lo;
-        let mut place = None;
         for (a, b) in taken.into_iter().chain([(hi, hi)]) {
             if a - at >= STEP_MINUTES {
-                place = Some((at, (at + 60).min(a)));
-                break;
+                return Some((at, (at + 60).min(a)));
             }
             at = at.max(b);
         }
-        let (start_minute, end_minute) = place.unwrap_or(((hi - 60).max(lo), hi));
+        None
+    }
+
+    /// Said when `day` is a Workday with no room left for another Slot.
+    pub fn full_day_notice(&self, day: u8) -> Option<Notice> {
+        let name = NAMES.get(usize::from(day).wrapping_sub(1))?;
+        (!self.is_rest_day(day) && self.free_place(day).is_none()).then(|| {
+            Notice::what_is_so(format!(
+                "{name} is full: shorten or remove a Slot to make room."
+            ))
+        })
+    }
+
+    /// Add an hour-long Slot (shorter if the gap is) in the day's first free gap. `None` on
+    /// a Rest Day, or when the day is full (never a Slot on top of another; see
+    /// [`ScheduleForm::full_day_notice`]). Returns its index.
+    pub fn add_slot(&mut self, day: u8) -> Option<usize> {
+        let (start_minute, end_minute) = self.free_place(day)?;
+        let slots = self.slots_mut(day)?;
         slots.push(WeekSlot {
             start_minute,
             end_minute,

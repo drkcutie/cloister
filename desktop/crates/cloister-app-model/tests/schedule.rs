@@ -307,6 +307,40 @@ fn nothing_changed_sends_nothing() {
     assert!(backend.sent.borrow().is_empty());
 }
 
+#[test]
+fn a_full_day_takes_no_more_slots_and_says_so() {
+    let backend = Backend::at("2026-01-05T08:00:00Z");
+    let mut form = ScheduleForm::open(&backend);
+    // 09:00 to 17:00 in hour-long Slots.
+    for _ in 0..8 {
+        form.add_slot(2).unwrap();
+    }
+    assert_eq!(form.week()[1].slots.last().unwrap().ends(), "17:00");
+    assert_eq!(
+        form.full_day_notice(2),
+        Some(cloister_app_model::Notice::what_is_so(
+            "Tuesday is full: shorten or remove a Slot to make room."
+        ))
+    );
+    assert_eq!(form.add_slot(2), None, "no Slot on top of another");
+    assert_eq!(form.week()[1].slots.len(), 8);
+    assert_eq!(form.full_day_notice(3), None, "Wednesday has room");
+    assert_eq!(
+        form.full_day_notice(6),
+        None,
+        "a Rest Day isn't full, it has no Slots"
+    );
+
+    // Room made: the gap takes the Slot.
+    form.resize_slot(2, 7, -45);
+    assert_eq!(form.add_slot(2), Some(8));
+    let added = &form.week()[1].slots[8];
+    assert_eq!(
+        (added.starts(), added.ends()),
+        ("16:15".into(), "17:00".into())
+    );
+}
+
 /// Which Schedule covers each weekday, by id.
 fn covering(backend: &Backend) -> Vec<Option<String>> {
     let state = backend.state().unwrap();
