@@ -7,7 +7,7 @@
       {
         "id": "weekdays",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1,
           2,
           3,
@@ -40,7 +40,7 @@
         "type": "put_schedule",
         "schedule_id": "weekdays",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1,
           2,
           3,
@@ -90,7 +90,7 @@
             {
               "id": "weekdays",
               "time_zone": "UTC",
-              "weekdays": [
+              "days": [
                 1,
                 2,
                 3,
@@ -150,7 +150,7 @@
         "type": "put_schedule",
         "schedule_id": "weekdays",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1,
           2,
           3,
@@ -206,7 +206,7 @@
             {
               "id": "weekdays",
               "time_zone": "UTC",
-              "weekdays": [
+              "days": [
                 1,
                 2,
                 3,

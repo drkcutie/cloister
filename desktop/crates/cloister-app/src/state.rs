@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use chrono::Utc;
 use cloister_app_model::{
-    bell_notifications, devices_view, open_account, shutdown_delay, AccountRules, BeginForm,
-    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
-    SocketEnforcer, Today, View,
+    devices_view, open_account, shutdown_delay, AccountRules, BeginForm, BellLog, Blocklists,
+    BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules, SocketEnforcer,
+    Today, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{
@@ -43,6 +43,8 @@ pub struct Cloister {
     /// can tell it changed). Kept here, not in a window, so a Bell is notified with every
     /// window closed.
     cloister: Option<(u64, CloisterView)>,
+    /// The Bells this Device has notified, across restarts.
+    bell_log: BellLog,
     sync_events: Option<Receiver<SyncEvent>>,
     _sync: Option<SyncHandle>,
     _ticker: Task<()>,
@@ -154,6 +156,7 @@ impl Cloister {
             account,
             devices: Vec::new(),
             cloister: None,
+            bell_log: BellLog::from_env(),
             sync_events,
             _sync: sync,
             _ticker: ticker,
@@ -173,14 +176,13 @@ impl Cloister {
         })
     }
 
-    /// A freshly read cloister view: notify each Bell rung on your Receipts since the last
-    /// read (the first read only sets the baseline), and keep it for the windows.
+    /// A freshly read cloister view: notify each Bell rung on your Receipts that this Device
+    /// hasn't notified yet (also those rung while the app wasn't running), and keep it for the
+    /// windows.
     fn adopt_cloister(&mut self, view: CloisterView) {
-        let (seq, before) = self.cloister.take().unwrap_or_default();
-        if seq > 0 {
-            for text in bell_notifications(&before, &view) {
-                notify(&text);
-            }
+        let seq = self.cloister.take().map_or(0, |(seq, _)| seq);
+        for text in self.bell_log.notifications(&view) {
+            notify(&text);
         }
         self.cloister = Some((seq + 1, view));
     }

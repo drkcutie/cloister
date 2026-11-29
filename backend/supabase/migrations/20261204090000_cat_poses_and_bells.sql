@@ -20,7 +20,7 @@
 --
 -- Realtime: public.cloister_signals holds one row per account, bumped (seq + 1) whenever
 -- something that account's cloister view shows may have changed because of a record: a Deep
--- Session started or cancelled, a ritual completed (a new Receipt), a Bell rung, a Friend
+-- Session started (or reached the backend late), a deep Block deleted with its account, a ritual completed (a new Receipt), a Bell rung, a Friend
 -- joining, leaving or being removed. A row says nothing but "read the view again" (no time,
 -- no cause), and only its owner can read it, so it fits the sync channel's user_id filter.
 -- Changes that come from the clock alone (a Missed Ritual posting at the next Workday Start, a
@@ -223,10 +223,11 @@ begin
 end
 $$;
 
--- A Deep Session started (or reached the backend late) or was cancelled: the deep pose.
+-- A Deep Session started (or reached the backend late): the deep pose. A Block can't be
+-- cancelled; it is only ever deleted along with its account, which takes the pose away.
 create trigger deep_session_signalled after insert on public.blocks
   for each row when (new.deep) execute function cloister.record_signalled();
-create trigger deep_session_cancelled_signalled after delete on public.blocks
+create trigger deep_block_deleted_signalled after delete on public.blocks
   for each row when (old.deep) execute function cloister.record_deleted_signalled();
 -- A ritual completed: a new Receipt and the calm pose.
 create trigger ritual_signalled after insert or update on public.rituals

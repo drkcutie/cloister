@@ -1,5 +1,5 @@
 //! What the cloister shows of a Friend's days: their Receipts (newest first), their latest
-//! verdict and its playful line, their Streak and their week. The backend decides all of it
+//! verdict and its playful line (Workdays only), their Streak and their week. The backend decides all of it
 //! (`fixtures/receipts`); this is the copy layer. Verdict lines are keyed by the backend's copy
 //! keys and are about the day, never the person.
 
@@ -26,30 +26,55 @@ impl ReceiptVerdict {
     }
 }
 
-/// The wording of a verdict line key (`locked_in_1`..`locked_in_6`, `fell_off_1`..`fell_off_6`,
-/// `rest_day_1`..`rest_day_4`). An unknown key still reads as a line of its kind.
-pub fn verdict_line(key: &str) -> &'static str {
-    match key {
-        "locked_in_1" => "The plan held, start to finish.",
-        "locked_in_2" => "A day that did what it said it would.",
-        "locked_in_3" => "Deep work in, ritual done. Tidy.",
-        "locked_in_4" => "That day ran on rails.",
-        "locked_in_5" => "The plan showed up and the day kept it.",
-        "locked_in_6" => "Planned, worked, closed. A good day's paperwork.",
-        "fell_off_1" => "A slack day. It happens.",
-        "fell_off_2" => "The plan and the day went separate ways.",
-        "fell_off_3" => "That day wandered off somewhere.",
-        "fell_off_4" => "A day with a leaky plan.",
-        "fell_off_5" => "Not that day's finest hour.",
-        "fell_off_6" => "The day slipped its leash.",
-        "rest_day_1" => "A day off, fully off.",
-        "rest_day_2" => "Rest, as planned.",
-        "rest_day_3" => "The desk had the day off.",
-        "rest_day_4" => "A recharging day.",
-        k if k.starts_with("locked_in") => "The plan held.",
-        k if k.starts_with("fell_off") => "That day got away.",
-        k if k.starts_with("rest_day") => "A day of rest.",
-        _ => "A day in the cloister.",
+/// A Workday Receipt's playful line: the backend's copy key (`locked_in_1`..`locked_in_6`,
+/// `fell_off_1`..`fell_off_6`), the same for every viewer. A Rest Day has no verdict, so no line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VerdictLine {
+    LockedIn(u8),
+    FellOff(u8),
+}
+
+const LOCKED_IN_LINES: [&str; 6] = [
+    "The plan held, start to finish.",
+    "A day that did what it said it would.",
+    "Deep work in, ritual done. Tidy.",
+    "That day ran on rails.",
+    "The plan showed up and the day kept it.",
+    "Planned, worked, closed. A good day's paperwork.",
+];
+
+const FELL_OFF_LINES: [&str; 6] = [
+    "A slack day. It happens.",
+    "The plan and the day went separate ways.",
+    "That day wandered off somewhere.",
+    "A day with a leaky plan.",
+    "Not that day's finest hour.",
+    "The day slipped its leash.",
+];
+
+impl VerdictLine {
+    /// The line a copy key names, or None for a key of no verdict.
+    pub fn from_key(key: &str) -> Option<VerdictLine> {
+        let (kind, n) = key.rsplit_once('_')?;
+        let n = n.parse().ok()?;
+        match kind {
+            "locked_in" => Some(VerdictLine::LockedIn(n)),
+            "fell_off" => Some(VerdictLine::FellOff(n)),
+            _ => None,
+        }
+    }
+
+    /// Its wording. A number this build doesn't know yet still reads as a line of its verdict.
+    pub fn words(self) -> &'static str {
+        let (lines, fallback, n) = match self {
+            VerdictLine::LockedIn(n) => (&LOCKED_IN_LINES, "The plan held.", n),
+            VerdictLine::FellOff(n) => (&FELL_OFF_LINES, "That day got away.", n),
+        };
+        usize::from(n)
+            .checked_sub(1)
+            .and_then(|i| lines.get(i))
+            .copied()
+            .unwrap_or(fallback)
     }
 }
 
@@ -73,7 +98,8 @@ pub struct ReceiptRow {
     /// "Fri 9 Jan": the Friend's own date.
     pub date: String,
     pub verdict: ReceiptVerdict,
-    pub line: &'static str,
+    /// The verdict's line; None on a Rest Day.
+    pub line: Option<&'static str>,
     /// "1h 20m of 1h 40m deep", "Ritual done", "Used the Shutdown Delay"; empty on a Rest Day.
     pub details: Vec<String>,
 }
@@ -103,14 +129,13 @@ fn count(n: u32, one: &str, many: &str) -> String {
 
 pub fn receipt_row(r: &Receipt) -> ReceiptRow {
     let date = r.date.format("%a %-d %b").to_string();
-    let line = verdict_line(&r.line);
     if r.rest_day {
         return ReceiptRow {
             day: r.date,
             bell: BellState::None,
             date,
             verdict: ReceiptVerdict::RestDay,
-            line,
+            line: None,
             details: vec![],
         };
     }
@@ -138,7 +163,11 @@ pub fn receipt_row(r: &Receipt) -> ReceiptRow {
             Some(Verdict::LockedIn) => ReceiptVerdict::LockedIn,
             _ => ReceiptVerdict::FellOff,
         },
-        line,
+        line: r
+            .line
+            .as_deref()
+            .and_then(VerdictLine::from_key)
+            .map(VerdictLine::words),
         details,
     }
 }

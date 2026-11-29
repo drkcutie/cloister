@@ -20,16 +20,20 @@ import kotlinx.serialization.json.put
 // `public.invite_preview`); nothing here works offline, and nothing is mirrored.
 
 /**
- * A cloister command, in the backend's JSON form. Rejection codes: `already_in_cloister`,
+ * A cloister command, in the backend's JSON form. Rejection codes: `display_name_required`,
+ * `already_in_cloister`,
  * `invite_invalid`, `invite_expired`, `cloister_full`, `not_a_friend`, `not_host`,
  * `bell_not_allowed`, `bell_already_rung`, `invalid_command`.
  */
 sealed interface CloisterCommand {
     fun toJson(): JsonObject
 
-    /** Start a cloister and become its Host. Without a display name, the email's local part. */
-    data class StartCloister(val displayName: String? = null) : CloisterCommand {
-        override fun toJson() = command("start_cloister") { displayName?.let { put("display_name", it) } }
+    /**
+     * Start a cloister and become its Host, seen by Friends as [displayName] (1 to 40
+     * characters; there is no default).
+     */
+    data class StartCloister(val displayName: String) : CloisterCommand {
+        override fun toJson() = command("start_cloister") { put("display_name", displayName) }
     }
 
     /** An invite for 7 days; it shows up in [CloisterInfo.invites]. */
@@ -37,10 +41,10 @@ sealed interface CloisterCommand {
         override fun toJson() = command("create_invite") {}
     }
 
-    data class AcceptInvite(val token: String, val displayName: String? = null) : CloisterCommand {
+    data class AcceptInvite(val token: String, val displayName: String) : CloisterCommand {
         override fun toJson() = command("accept_invite") {
             put("token", token)
-            displayName?.let { put("display_name", it) }
+            put("display_name", displayName)
         }
     }
 
@@ -203,8 +207,11 @@ data class Receipt(
     val restDay: Boolean,
     /** Null on a Rest Day. */
     val verdict: Verdict? = null,
-    /** A copy key (`locked_in_3`, `fell_off_1`, `rest_day_2`...): the same for every viewer. */
-    val line: String,
+    /**
+     * The verdict's copy key (`locked_in_3`, `fell_off_1`...): the same for every viewer. Null
+     * on a Rest Day, which has no verdict.
+     */
+    val line: String? = null,
     val deepMinutes: Int? = null,
     val plannedDeepMinutes: Int? = null,
     val ritual: ReceiptRitual? = null,
@@ -220,7 +227,7 @@ data class Receipt(
                     "fell_off" -> Verdict.FellOff
                     else -> null
                 },
-                line = o.string("line") ?: "",
+                line = o.string("line"),
                 deepMinutes = o.int("deep_minutes"),
                 plannedDeepMinutes = o.int("planned_deep_minutes"),
                 ritual = when (o.string("ritual")) {
@@ -261,8 +268,6 @@ sealed interface InvitePreview {
     data class Open(
         val friends: List<PreviewFriend>,
         val expiresAt: Instant,
-        /** The name Friends will see unless you choose another. */
-        val yourDisplayName: String,
     ) : InvitePreview
 
     /** The code accepting would be refused with. */
@@ -275,7 +280,6 @@ sealed interface InvitePreview {
                 "accepted" -> Open(
                     friends = o.list("friends").map { f -> f.obj().let { PreviewFriend(it.string("display_name")!!, it.bool("host")) } },
                     expiresAt = o.instant("expires_at")!!,
-                    yourDisplayName = o.nonNull("you")!!.obj().string("display_name")!!,
                 )
                 else -> Refused(o.string("reason") ?: "invite_invalid")
             }

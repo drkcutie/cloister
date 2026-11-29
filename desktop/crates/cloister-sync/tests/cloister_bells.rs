@@ -5,36 +5,11 @@
 
 mod common;
 
-use common::friends::{connect, Accounts};
+use common::friends::{connect, friend, Accounts};
 use serde_json::{json, Value};
-
-/// Mon–Fri 09:00–17:00 UTC from Sunday 4 January 2026, with an hour of deep work planned
-/// every Workday by a Schedule (so a completed ritual is Locked In).
-fn workdays(db: &mut Accounts, account: &str) {
-    db.at("2026-01-04T12:00:00Z");
-    db.settings(account, "UTC", &[1, 2, 3, 4, 5], "09:00", "17:00");
-    db.expect(
-        json!({
-            "type": "put_schedule", "schedule_id": "weekdays", "time_zone": "UTC",
-            "weekdays": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
-            "slots": [
-                {"starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true},
-                {"starts": "10:00", "ends": "17:00", "label": "Shallow work"}
-            ]
-        }),
-        None,
-    );
-}
 
 fn ring(friend: &str, date: &str) -> Value {
     json!({"type": "ring_bell", "friend": friend, "date": date})
-}
-
-fn friend(view: &Value, name: &str) -> Value {
-    view["cloister"]["friends"]
-        .as_array()
-        .and_then(|fs| fs.iter().find(|f| f["display_name"] == name).cloned())
-        .unwrap_or(Value::Null)
 }
 
 #[test]
@@ -47,7 +22,7 @@ fn a_bell_rings_once_per_fell_off_receipt_and_never_on_locked_in_or_rest_days() 
         db.new_account("ben"),
         db.new_account("cy"),
     );
-    workdays(&mut db, &ada);
+    db.workdays(&ada);
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);
@@ -104,7 +79,7 @@ fn only_receipts_a_friend_sees_can_be_rung_and_a_former_friends_bells_go() {
     let mut client = connect();
     let mut db = Accounts::begin(&mut client);
     let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
-    workdays(&mut db, &ada);
+    db.workdays(&ada);
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     // Ada's Monday is a Missed Ritual, posted Tuesday at 09:00; Ben joins on Wednesday.

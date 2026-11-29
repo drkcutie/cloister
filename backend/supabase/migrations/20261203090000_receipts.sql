@@ -91,7 +91,9 @@ $$;
 
 -- The account's own record, whatever cloister it is in: its Streak (consecutive Locked In
 -- Workdays ending at the latest Workday Receipt; Rest Days are skipped, a Fell Off day resets
--- it) and its Locked In days ever.
+-- it) and its Locked In days ever. Only a completed ritual can make a day Locked In, so those
+-- are counted over every ritual the account has completed, however long ago: the total, and
+-- so the decoration level, never goes down.
 create function cloister.track_record(uid uuid, t_at timestamptz,
                                       out streak int, out locked_in_days int)
 language sql stable
@@ -112,7 +114,8 @@ as $$
   select (select count(*) from r
           where r.day > coalesce((select max(f.day) from r f where f.verdict = 'fell_off'),
                                  '-infinity'::date))::int,
-         (select count(*) from r where r.verdict = 'locked_in')::int
+         (select count(*) from public.rituals x, lateral cloister.receipt(uid, x.date, t_at) y
+          where x.user_id = uid and x.completed_at <= t_at and y.verdict = 'locked_in')::int
 $$;
 
 -- The decoration level for a total of Locked In days: how many of these it has reached. It
@@ -125,14 +128,14 @@ as $$
   where locked_in_days >= t
 $$;
 
--- A Receipt's playful line: a copy key from a fixed set (the wording lives in the clients),
--- chosen from the account and date so every Friend sees the same one.
-create function cloister.receipt_line(uid uuid, d date, kind text) returns text
+-- A Workday Receipt's playful line for its verdict: a copy key from a fixed set (the wording
+-- lives in the clients), chosen from the account and date so every Friend sees the same one.
+-- A Rest Day has no verdict, so it has no line.
+create function cloister.receipt_line(uid uuid, d date, verdict text) returns text
 language sql immutable
 set search_path = ''
 as $$
-  select kind || '_' || (get_byte(decode(md5(uid::text || ':' || d::text), 'hex'), 0)
-                         % case when kind = 'rest_day' then 4 else 6 end + 1)
+  select verdict || '_' || (get_byte(decode(md5(uid::text || ':' || d::text), 'hex'), 0) % 6 + 1)
 $$;
 
 -- The account's ISO week (local) holding `t_at`, counting only the dates from `visible_from`:
@@ -187,8 +190,7 @@ as $$
     'receipts', coalesce((
       select jsonb_agg(case
                when r.rest_day then jsonb_build_object(
-                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true,
-                 'line', cloister.receipt_line(m.user_id, r.day, 'rest_day'))
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true)
                else jsonb_build_object(
                  'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', false,
                  'verdict', r.verdict,

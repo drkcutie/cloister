@@ -123,14 +123,14 @@ sealed interface Command {
     data class PutSchedule(
         val scheduleId: String,
         val timeZone: String,
-        val weekdays: List<Int>,
+        val days: List<Int>,
         val starts: String,
         val ends: String,
         val slots: List<ScheduleSlot>,
     ) : Command {
         override fun toJson() = obj(
             "type" to str("put_schedule"), "schedule_id" to str(scheduleId), "time_zone" to str(timeZone),
-            "weekdays" to arr(weekdays) { JsonPrimitive(it) }, "starts" to str(starts), "ends" to str(ends),
+            "days" to arr(days) { JsonPrimitive(it) }, "starts" to str(starts), "ends" to str(ends),
             "slots" to arr(slots) { it.toJson() },
         )
     }
@@ -213,7 +213,7 @@ sealed interface Command {
                         objects("slots", read = SlotInput::fromJson),
                     )
                     "put_schedule" -> PutSchedule(
-                        string("schedule_id"), string("time_zone"), objects("weekdays", read = ::weekday),
+                        string("schedule_id"), string("time_zone"), objects(renamed("days", "weekdays"), read = ::weekday),
                         string("starts"), string("ends"), objects("slots", read = ScheduleSlot::fromJson),
                     )
                     "capture_loose_end" -> CaptureLooseEnd(string("loose_end_id"), string("text"))

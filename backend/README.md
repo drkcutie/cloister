@@ -53,7 +53,9 @@ Mailpit at http://127.0.0.1:56424.
 - `public.cloister_signals` is a per-account counter the backend bumps whenever a Friend's Deep Session, ritual,
   membership or a Bell changes what that account's cloister view shows. It is in the Realtime publication and readable
   only by its owner, so the sync channel's `user_id` filter delivers it; it carries no time and no cause. Changes made
-  by the clock alone are not signalled, so clients also re-read the view every minute.
+  by the clock alone are not signalled, so clients also re-read the view every minute. It is the only cloister table
+  in the publication: Realtime doesn't filter DELETE events by row-level security, so a published membership table
+  would tell every subscriber who left.
 
 ## Sign-in setup
 

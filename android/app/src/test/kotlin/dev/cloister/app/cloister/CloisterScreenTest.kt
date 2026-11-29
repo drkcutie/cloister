@@ -41,7 +41,7 @@ class CloisterScreenTest {
         LocalDate.parse("2026-01-09"), restDay = false, verdict = Verdict.FellOff, line = "fell_off_1",
         deepMinutes = 79, plannedDeepMinutes = 100, ritual = ReceiptRitual.Missed, shutdownDelay = true,
     )
-    private val restDay = Receipt(LocalDate.parse("2026-01-10"), restDay = true, line = "rest_day_2")
+    private val restDay = Receipt(LocalDate.parse("2026-01-10"), restDay = true)
     private val nothingPlanned = Receipt(
         LocalDate.parse("2026-01-08"), restDay = false, verdict = Verdict.FellOff, line = "fell_off_x",
         deepMinutes = 30, plannedDeepMinutes = 0, ritual = ReceiptRitual.Completed,
@@ -94,7 +94,7 @@ class CloisterScreenTest {
         assertEquals("Ben's Cat: ears up, someone rang the Bell", ben.cat.caption)
         assertNull(ada.latest)
         assertEquals(ReceiptVerdict.RestDay, ben.latest?.verdict)
-        assertEquals("Rest, as planned.", ben.latest?.line)
+        assertNull("a Rest Day has no verdict, so no line", ben.latest?.line)
         assertEquals("Sat 10 Jan", ben.latest?.date)
         assertEquals(2, ben.history.size)
         assertEquals("cloister://join/$token", page.invite?.link)
@@ -142,31 +142,65 @@ class CloisterScreenTest {
         assertEquals(Notice("You've already rung the Bell on this Receipt. Once is enough."), screen.notice)
     }
 
+    private fun bellFile() = java.io.File.createTempFile("notified-bells", "").also { it.delete(); it.deleteOnExit() }
+
     @Test
-    fun aBellRungSinceTheLastReadIsNotifiedNamingWhoRang() {
-        val watch = BellWatch()
-        val old = Bell("Cy", LocalDate.parse("2026-01-08"), Instant.parse("2026-01-09T08:00:00Z"))
-        val new = Bell("Ben", LocalDate.parse("2026-01-09"), Instant.parse("2026-01-10T10:00:00Z"))
-        assertEquals("the first read is the baseline", emptyList<String>(), watch.adopt(CloisterView(bells = listOf(old))))
-        assertEquals(listOf("Ben rang your Bell for Fri 9 Jan."), watch.adopt(CloisterView(bells = listOf(new, old))))
-        assertEquals(emptyList<String>(), watch.adopt(CloisterView(bells = listOf(new, old))))
+    fun aBellIsNotifiedOnceNamingWhoRang() {
+        val log = BellLog(bellFile())
+        val ben = Bell("Ben", LocalDate.parse("2026-01-09"), Instant.parse("2026-01-10T10:00:00Z"))
+        assertEquals(emptyList<String>(), log.notifications(CloisterView()))
+        assertEquals(listOf("Ben rang your Bell for Fri 9 Jan."), log.notifications(CloisterView(bells = listOf(ben))))
+        assertEquals(emptyList<String>(), log.notifications(CloisterView(bells = listOf(ben))))
+        val cy = Bell("Cy", LocalDate.parse("2026-01-09"), Instant.parse("2026-01-10T11:00:00Z"))
+        assertEquals(listOf("Cy rang your Bell for Fri 9 Jan."), log.notifications(CloisterView(bells = listOf(cy, ben))))
+    }
+
+    @Test
+    fun aBellRungWhileTheAppWasClosedNotifiesAtTheNextStart() {
+        val file = bellFile()
+        val ben = Bell("Ben", LocalDate.parse("2026-01-08"), Instant.parse("2026-01-09T10:00:00Z"))
+        assertEquals(1, BellLog(file).notifications(CloisterView(bells = listOf(ben))).size)
+        // The app is closed; Ada rings; the app starts again and reads the view for the first time.
+        val ada = Bell("Ada", LocalDate.parse("2026-01-09"), Instant.parse("2026-01-10T08:00:00Z"))
+        assertEquals(
+            "the Bell notified before closing isn't repeated",
+            listOf("Ada rang your Bell for Fri 9 Jan."),
+            BellLog(file).notifications(CloisterView(bells = listOf(ada, ben))),
+        )
+    }
+
+    @Test
+    fun startingOrJoiningAsksForTheNameFriendsWillSee() = runBlocking {
+        val screen = CloisterScreen(utc)
+        val fake = Fake()
+        screen.start(fake, "   ")
+        assertTrue("nothing sent without a name", fake.sent.isEmpty())
+        assertEquals(Notice("Choose the name your Friends will see. It's all they see of who you are."), screen.notice)
+        screen.start(fake, "  Ada ")
+        assertEquals(CloisterCommand.StartCloister("Ada"), fake.sent.single())
+        assertEquals(
+            Notice("Choose the name your Friends will see. It's all they see of who you are."),
+            cloisterRefusal("display_name_required"),
+        )
     }
 
     @Test
     fun joiningShowsWhosInAndWhatFriendsSeeBeforeAccepting() = runBlocking {
         val screen = CloisterScreen(utc)
         val fake = Fake()
-        fake.preview = InvitePreview.Open(listOf(PreviewFriend("Ada", true), PreviewFriend("Ben", false)), Instant.parse("2026-01-12T09:00:00Z"), "cy")
+        fake.preview = InvitePreview.Open(listOf(PreviewFriend("Ada", true), PreviewFriend("Ben", false)), Instant.parse("2026-01-12T09:00:00Z"))
         screen.lookUp(fake, "cloister://join/$token")
         val preview = screen.page() as CloisterPage.Preview
         assertEquals(listOf("Ada (Host)", "Ben"), preview.friends)
-        assertEquals("cy", preview.yourName)
         assertTrue(preview.friendsSee.any { "Receipt" in it })
         assertTrue("Intents" in preview.neverShared)
 
         fake.afterSend = inside(friend("Ada", host = true), friend("Cy", you = true))
-        assertTrue(screen.join(fake, "  "))
-        assertEquals("a blank name keeps the default", CloisterCommand.AcceptInvite(token, null), fake.sent.single())
+        assertEquals(false, screen.join(fake, "  "))
+        assertTrue("nothing sent without a name", fake.sent.isEmpty())
+        assertTrue("the invite stays open", screen.looking)
+        assertTrue(screen.join(fake, " Cy "))
+        assertEquals(CloisterCommand.AcceptInvite(token, "Cy"), fake.sent.single())
         assertTrue(screen.page() is CloisterPage.Inside)
         assertEquals(Notice("You're in the cloister.", recorded = true), screen.notice)
     }

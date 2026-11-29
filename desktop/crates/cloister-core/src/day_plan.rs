@@ -88,15 +88,16 @@ pub struct SlotInput {
     pub deep: bool,
 }
 
-/// A recurring template for the Day Plan of the given ISO weekdays (1 = Monday ... 7 = Sunday).
+/// A recurring template for the Day Plan of the given ISO days (1 = Monday ... 7 = Sunday).
 /// Times are local "HH:MM" in `time_zone` (an IANA name).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Schedule {
     pub id: String,
     pub time_zone: String,
-    /// Sorted.
-    pub weekdays: Vec<u8>,
+    /// ISO days, sorted. Saved before the rename as `weekdays`, which still reads.
+    #[serde(alias = "weekdays")]
+    pub days: Vec<u8>,
     pub starts: String,
     pub ends: String,
     /// Sorted by start.
@@ -137,10 +138,7 @@ fn saved_plan(state: &State, date: NaiveDate) -> Option<&DayPlan> {
 /// `<schedule id>-<date>-<n>`, n counting from 1 in order of start.
 pub fn schedule_plan(state: &State, date: NaiveDate) -> Option<DayPlan> {
     let weekday = date.weekday().number_from_monday() as u8;
-    let schedule = state
-        .schedules
-        .iter()
-        .find(|s| s.weekdays.contains(&weekday))?;
+    let schedule = state.schedules.iter().find(|s| s.days.contains(&weekday))?;
     schedule_plan_of(schedule, date)
 }
 
@@ -207,10 +205,7 @@ fn plan_in_force(state: &State, date: NaiveDate, now: DateTime<Utc>) -> Option<D
         Some(plan) => Some(plan.clone()),
         None => {
             let weekday = date.weekday().number_from_monday() as u8;
-            let schedule = state
-                .schedules
-                .iter()
-                .find(|s| s.weekdays.contains(&weekday))?;
+            let schedule = state.schedules.iter().find(|s| s.days.contains(&weekday))?;
             let tz: Tz = schedule.time_zone.parse().ok()?;
             (now.with_timezone(&tz).date_naive() >= date)
                 .then(|| schedule_plan_of(schedule, date))
@@ -355,7 +350,7 @@ pub(crate) fn put_schedule(
     state: &mut State,
     id: &str,
     time_zone: &str,
-    weekdays: &[u8],
+    iso_days: &[u8],
     starts: &str,
     ends: &str,
     input: &[ScheduleSlot],
@@ -364,11 +359,11 @@ pub(crate) fn put_schedule(
     time_zone
         .parse::<Tz>()
         .map_err(|_| Reason::UnknownTimeZone)?;
-    let days: BTreeSet<u8> = weekdays.iter().copied().collect();
+    let days: BTreeSet<u8> = iso_days.iter().copied().collect();
     let (Some(day_starts), Some(day_ends)) = (parse_hhmm(starts), parse_hhmm(ends)) else {
         return Err(Reason::InvalidSchedule);
     };
-    if days.len() != weekdays.len()
+    if days.len() != iso_days.len()
         || days.iter().any(|d| !(1..=7).contains(d))
         || day_ends <= day_starts
     {
@@ -394,14 +389,14 @@ pub(crate) fn put_schedule(
     if state
         .schedules
         .iter()
-        .any(|s| s.id != id && s.weekdays.iter().any(|d| days.contains(d)))
+        .any(|s| s.id != id && s.days.iter().any(|d| days.contains(d)))
     {
         return Err(Reason::SchedulesOverlap);
     }
     let schedule = Schedule {
         id: id.to_string(),
         time_zone: time_zone.to_string(),
-        weekdays: days.into_iter().collect(),
+        days: days.into_iter().collect(),
         starts: starts.to_string(),
         ends: ends.to_string(),
         slots: slots
@@ -421,10 +416,10 @@ pub(crate) fn put_schedule(
         if let Ok(old_tz) = old.time_zone.parse::<Tz>() {
             let today = now.with_timezone(&old_tz).date_naive();
             let weekday = today.weekday().number_from_monday() as u8;
-            if old.weekdays.contains(&weekday) && saved_plan(state, today).is_none() {
+            if old.days.contains(&weekday) && saved_plan(state, today).is_none() {
                 if let Some(plan) = schedule_plan_of(old, today) {
                     let new_minutes = schedule
-                        .weekdays
+                        .days
                         .contains(&weekday)
                         .then(|| schedule_plan_of(&schedule, today))
                         .flatten()

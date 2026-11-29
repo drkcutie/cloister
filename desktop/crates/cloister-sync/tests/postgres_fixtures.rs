@@ -10,15 +10,16 @@
 //! is pinned per step with the `cloister.server_time` setting, which the backend honours only
 //! for the database owner (a client can't set it).
 
+mod common;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use cloister_core::{Command, EntryKind, State};
-use postgres::{Client, NoTls, Transaction};
+use common::db::{act_as, connect, new_account};
+use postgres::{Client, Transaction};
 use serde::Deserialize;
 use serde_json::{json, Value};
-
-const DEFAULT_DB_URL: &str = "postgresql://postgres:postgres@127.0.0.1:56422/postgres";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -64,15 +65,6 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-fn connect() -> Client {
-    let url = std::env::var("CLOISTER_DB_URL").unwrap_or_else(|_| DEFAULT_DB_URL.into());
-    Client::connect(&url, NoTls).unwrap_or_else(|e| {
-        panic!(
-            "can't reach the local Supabase database at {url} ({e}); run backend/scripts/test.sh"
-        )
-    })
-}
-
 fn query_json(
     tx: &mut Transaction,
     sql: &str,
@@ -87,28 +79,6 @@ fn sign_in_with_state(tx: &mut Transaction, scenario: &str, initial_state: &Valu
     let state: State = serde_json::from_value(initial_state.clone()).expect("initial_state");
     write_records(tx, &user_id, &state, true);
     act_as(tx, &user_id);
-}
-
-/// A fresh account (an `auth.users` row); its id.
-fn new_account(tx: &mut Transaction, email: &str) -> String {
-    tx.query_one(
-        "insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id::text",
-        &[&email],
-    )
-    .unwrap()
-    .get(0)
-}
-
-/// Sign in as `user_id` (the claims PostgREST sets).
-fn act_as(tx: &mut Transaction, user_id: &str) {
-    tx.batch_execute("reset role").unwrap();
-    let claims = json!({ "sub": user_id, "role": "authenticated" }).to_string();
-    tx.execute(
-        "select set_config('request.jwt.claims', $1, true)",
-        &[&claims],
-    )
-    .unwrap();
-    tx.batch_execute("set local role authenticated").unwrap();
 }
 
 /// Write `state`'s records for `user_id` as the database owner. With `account`, also the
@@ -204,15 +174,15 @@ fn write_records(tx: &mut Transaction, user_id: &str, state: &State, account: bo
         .unwrap();
     }
     for schedule in &state.schedules {
-        let weekdays: Vec<i16> = schedule.weekdays.iter().map(|&d| d.into()).collect();
+        let days: Vec<i16> = schedule.days.iter().map(|&d| d.into()).collect();
         tx.execute(
-            "insert into public.schedules (user_id, id, time_zone, weekdays, starts, ends, slots)
+            "insert into public.schedules (user_id, id, time_zone, days, starts, ends, slots)
              values ($1::text::uuid, $2, $3, $4, $5, $6, $7)",
             &[
                 &user_id,
                 &schedule.id,
                 &schedule.time_zone,
-                &weekdays,
+                &days,
                 &schedule.starts,
                 &schedule.ends,
                 &serde_json::to_value(&schedule.slots).unwrap(),
@@ -588,14 +558,13 @@ const FRIEND_KEYS: &[&str] = &[
 /// The poses a Cat takes (fixtures/README.md).
 const POSES: &[&str] = &["deep", "belled", "asleep", "calm", "away", "idle"];
 
-/// The copy keys a Receipt's `line` comes from (fixtures/README.md).
-fn line_keys(kind: &str) -> Vec<String> {
-    let n = match kind {
+/// The copy keys a Workday Receipt's `line` comes from, for its verdict (fixtures/README.md).
+fn line_keys(verdict: &str) -> Vec<String> {
+    let n = match verdict {
         "locked_in" | "fell_off" => 6,
-        "rest_day" => 4,
         _ => 0,
     };
-    (1..=n).map(|i| format!("{kind}_{i}")).collect()
+    (1..=n).map(|i| format!("{verdict}_{i}")).collect()
 }
 
 /// Keys that would carry something private (fixtures/README.md, "Who sees what").
@@ -806,11 +775,11 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
             let mut receipts = f["receipts"].as_array().cloned().unwrap_or_default();
             for r in &mut receipts {
                 let date = r["date"].as_str().unwrap_or_default().to_string();
-                let kind = if r["rest_day"] == true {
-                    "rest_day".to_string()
-                } else {
-                    r["verdict"].as_str().unwrap_or_default().to_string()
-                };
+                if r["rest_day"] == true {
+                    // A Rest Day has no verdict, so no line (the expected Receipt has none).
+                    continue;
+                }
+                let kind = r["verdict"].as_str().unwrap_or_default().to_string();
                 let line = r
                     .as_object_mut()
                     .and_then(|o| o.remove("line"))
