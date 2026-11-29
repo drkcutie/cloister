@@ -18,11 +18,13 @@ dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    // Givens the phones can't write (a past join date, a completed ritual) in the cloister tests.
+    testImplementation("org.postgresql:postgresql:42.7.7")
 }
 
 tasks.test {
     // The backend tests need a local Supabase (backend/scripts/test.sh exports these).
-    listOf("CLOISTER_API_URL", "CLOISTER_ANON_KEY", "CLOISTER_MAILPIT_URL").forEach { key ->
+    listOf("CLOISTER_API_URL", "CLOISTER_ANON_KEY", "CLOISTER_MAILPIT_URL", "CLOISTER_DB_URL").forEach { key ->
         System.getenv(key)?.let { environment(key, it) }
     }
     testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
