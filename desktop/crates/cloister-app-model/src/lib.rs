@@ -24,6 +24,7 @@ pub use cloister_enforcer::notify;
 mod onboarding;
 mod receipts;
 mod ritual;
+mod schedule;
 mod scoreboard;
 mod settings;
 mod sound;
@@ -68,6 +69,7 @@ pub use ritual::{
     DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,
     DEFAULT_WEEKLY_TARGET,
 };
+pub use schedule::{ScheduleChange, ScheduleDay, ScheduleForm, WeekSlot, SCHEDULE_IDS};
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
 pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,

@@ -9,6 +9,7 @@ Regular is drawn normally, Fill for the selected entry. Every path uses fill="cu
 the app tints them from the palette (GPUI's svg element).
 
   regular/sun.svg              fill/sun-fill.svg              Today
+  regular/calendar-dots.svg    fill/calendar-dots-fill.svg    Schedule
   regular/calendar-check.svg   fill/calendar-check-fill.svg   Day Plan
   regular/chart-bar.svg        fill/chart-bar-fill.svg        Weekly Review
   regular/plant.svg            fill/plant-fill.svg            Garden
