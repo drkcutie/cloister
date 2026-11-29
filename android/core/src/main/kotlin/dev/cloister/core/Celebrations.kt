@@ -1,7 +1,9 @@
 package dev.cloister.core
 
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -149,11 +151,24 @@ class Celebrations(private val file: File) {
         }
     }
 
-    private companion object {
-        fun reveal(id: String, garth: Garth) = RevealedPiece(id, GarthPage.pieceKind(id), GarthPage.label(id, garth))
+    companion object {
+        /**
+         * The ritual completed today in [state] (the synced state, so on any Device), as
+         * [Moment.ritualCompleted]: one whose date is today's local date, or that was completed
+         * today (after midnight, for the evening before). Null otherwise. Played once per date.
+         */
+        fun ritualCompletedToday(state: State, now: Instant): LocalDate? {
+            val zone = ZoneId.of(state.timeZone)
+            val today = now.atZone(zone).toLocalDate()
+            return state.rituals
+                .filter { !it.completedAt.isAfter(now) && (it.date == today || it.completedAt.atZone(zone).toLocalDate() == today) }
+                .maxOfOrNull { it.date }
+        }
+
+        private fun reveal(id: String, garth: Garth) = RevealedPiece(id, GarthPage.pieceKind(id), GarthPage.label(id, garth))
 
         /** "a herb bed", "an olive tree", "a Streak of 7". */
-        fun withArticle(label: String): String {
+        private fun withArticle(label: String): String {
             if (label.isEmpty()) return ""
             if (label.startsWith("A Streak")) return "a" + label.substring(1)
             val article = if (label.first().lowercaseChar() in "aeiou") "an" else "a"
@@ -161,7 +176,7 @@ class Celebrations(private val file: File) {
         }
 
         /** "a flagstone", "a flagstone and a herb bed", "a flagstone, a bench and a herb bed". */
-        fun listed(pieces: List<RevealedPiece>): String {
+        private fun listed(pieces: List<RevealedPiece>): String {
             val names = pieces.map { withArticle(it.label) }
             return when (names.size) {
                 0 -> ""
@@ -170,9 +185,9 @@ class Celebrations(private val file: File) {
             }
         }
 
-        fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+        private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
 
-        fun words(kind: CelebrationKind, pieces: List<RevealedPiece>, garth: Garth): Triple<String, String, String> {
+        private fun words(kind: CelebrationKind, pieces: List<RevealedPiece>, garth: Garth): Triple<String, String, String> {
             val cat = garth.cat.name
             val n = pieces.size
             return when (kind) {

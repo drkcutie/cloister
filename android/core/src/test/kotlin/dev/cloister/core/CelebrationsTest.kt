@@ -243,4 +243,26 @@ class CelebrationsTest {
         device.file.writeText("not json")
         assertNull(device.open().owed(idle, garth(first, second)))
     }
+
+    @Test
+    fun aRitualCompletedOnAnotherDeviceIsTodaysShutdownCompleteOnThisOne() {
+        val evening = Instant.parse("2026-01-05T18:00:00Z")
+        val laptop = State(timeZone = "Europe/Berlin", rituals = listOf(Ritual(LocalDate.parse("2026-01-05"), Instant.parse("2026-01-05T17:10:00Z"))))
+        assertEquals(LocalDate.parse("2026-01-05"), Celebrations.ritualCompletedToday(laptop, evening))
+        // Completed after local midnight: still that evening's ritual.
+        val late = State(timeZone = "Europe/Berlin", rituals = listOf(Ritual(LocalDate.parse("2026-01-05"), Instant.parse("2026-01-05T23:30:00Z"))))
+        assertEquals(LocalDate.parse("2026-01-05"), Celebrations.ritualCompletedToday(late, Instant.parse("2026-01-05T23:45:00Z")))
+        // The next day it is history, not a moment.
+        assertNull(Celebrations.ritualCompletedToday(laptop, Instant.parse("2026-01-06T12:00:00Z")))
+        assertNull(Celebrations.ritualCompletedToday(State(), evening))
+
+        // Played once per date on this phone, from the synced state.
+        val phone = DeviceDir().open()
+        assertNull(phone.owed(idle, garth(first)))
+        val moment = Moment(ritualCompleted = Celebrations.ritualCompletedToday(laptop, evening))
+        val owed = phone.owed(moment, garth(first))!!
+        assertEquals(CelebrationKind.ShutdownComplete, owed.kind)
+        phone.played(owed)
+        assertNull(phone.owed(moment, garth(first)))
+    }
 }

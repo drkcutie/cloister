@@ -46,6 +46,7 @@ import dev.cloister.core.CatScene
 import dev.cloister.core.CatView
 import dev.cloister.core.Celebration
 import dev.cloister.core.CelebrationKind
+import dev.cloister.core.Celebrations
 import dev.cloister.core.DayPlans
 import dev.cloister.core.Moment
 import dev.cloister.sync.Device
@@ -109,7 +110,8 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                 if (now.lockdown == null || now.block != null) beginInLockdown = false
             }
             var friendGarth by remember { mutableStateOf<dev.cloister.sync.CloisterFriend?>(null) }
-            // The celebration moment: a ritual just completed here, or its Weekly Review open.
+            // The celebration moment: a ritual just completed here or on another Device (the synced
+            // state), or its Weekly Review open.
             var completedRitual by remember { mutableStateOf<LocalDate?>(null) }
             var weeklyReview by remember { mutableStateOf<LocalDate?>(null) }
             // An invite link or a Bell notification opened the app: show the cloister once signed in.
@@ -184,7 +186,8 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                     Moment(
                         blockRunning = now.block != null,
                         ratingPending = unrated != null,
-                        ritualCompleted = completedRitual,
+                        ritualCompleted = completedRitual
+                            ?: remember(version, serverNow.epochSecond / 60) { Celebrations.ritualCompletedToday(state, serverNow) },
                         weeklyReview = weeklyReview,
                     ),
                     onShutdownPlayed = { completedRitual = null },
