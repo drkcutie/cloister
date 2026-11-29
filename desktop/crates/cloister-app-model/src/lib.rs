@@ -8,6 +8,7 @@
 mod begin;
 mod blocklists;
 mod cat;
+mod cat_reactions;
 mod celebrations;
 mod cloister;
 mod day_plan;
@@ -37,6 +38,10 @@ pub use blocklists::{
 pub use cat::{
     cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
     CatView, CAT_NAME_MAX,
+};
+pub use cat_reactions::{
+    cat_reaction, idle_motion, CatCompanion, CatEvent, CatFrame, CatMoment, CatReaction, CatTween,
+    Glance, IdleMotion, CAT_REACTION_HOLD,
 };
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{
