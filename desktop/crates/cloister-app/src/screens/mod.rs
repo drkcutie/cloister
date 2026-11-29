@@ -548,20 +548,26 @@ impl MainView {
     /// The Begin dialog closed without starting anything (Escape, its close button, or a click
     /// outside it).
     fn begin_dismissed(&mut self, cx: &mut Context<Self>) {
-        self.beginning = false;
-        self.form.dismiss();
-        self.confirm_quit_social = false;
-        self.release_hold(cx);
+        self.begin_closed(cx);
         self.cat_event(CatEvent::Idle, cx);
     }
 
     /// Close the Begin dialog, if it is open (a Block began, or Today is no longer showing).
     fn close_begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.beginning {
-            self.beginning = false;
-            self.release_hold(cx);
+            self.begin_closed(cx);
             window.close_dialog(cx);
         }
+    }
+
+    /// The Begin dialog is closed by Cloister, not the user. Closing it in code doesn't run
+    /// its `on_close`, so what a dismissal resets is reset here: the "can't be undone"
+    /// confirmation is always given in the opening that begins the Block.
+    fn begin_closed(&mut self, cx: &mut Context<Self>) {
+        self.beginning = false;
+        self.form.dismiss();
+        self.confirm_quit_social = false;
+        self.release_hold(cx);
     }
 
     /// "Other" length: the minutes field, focused.
@@ -680,8 +686,7 @@ impl Render for MainView {
         // A Block began some other way (a deep Slot's start), or the workday ended: the Begin
         // dialog has nothing left to begin.
         if self.beginning && (view.active.is_some() || view.ended.is_some()) {
-            self.beginning = false;
-            self.release_hold(cx);
+            self.begin_closed(cx);
             window.defer(cx, |window, cx| window.close_dialog(cx));
         }
         let root = div()
