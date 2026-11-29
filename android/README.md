@@ -5,7 +5,7 @@ Kotlin + Jetpack Compose (ADR 0003). Three Gradle modules:
 | Module | What | Test |
 | --- | --- | --- |
 | `core` (JVM) | Rules engine (same interface as `cloister-core`: `RulesEngine.decide` / `enforcement`, JSON forms, reason codes), the tighten-only `MirrorMerge`, and the VPN's `DnsFilter`. Loads [`shared/blocklists.json`](../shared/blocklists.json) from the classpath. | `./gradlew :core:test` runs every shared scenario in [`fixtures/rules`](../fixtures/README.md) in place (Seam A), plus DNS packet and merge tests. CI: `.github/workflows/android.yml`. |
-| `sync` (JVM) | supabase-kt `Device`: sign-in (magic link + code, Google ID token), Device registration, commands via `rpc/command`, `rpc/state` pulled into a JSON mirror (enforced offline), Realtime, Breaches queued offline. | `backend/scripts/test.sh` runs `:sync:test` (two phones on one account) against the local Supabase. |
+| `sync` (JVM) | supabase-kt `Device`: sign-in (magic link + code, Google ID token), Device registration, commands via `rpc/command`, `rpc/state` pulled into a JSON mirror (enforced offline), Realtime, Breaches queued offline; the Garth (`Garth.kt`: `public.garth()`, `friend_garth()`, `set_cat_name`, `share_garth` / `stop_sharing_garth`, `garth_shares`, the cloister's Friends) and the account's Devices, online only. | `backend/scripts/test.sh` runs `:sync:test` (two phones on one account; the Garth, the Cat's name and sharing between two Friends) against the local Supabase. |
 | `app` | `FilterVpn` (DNS-only VPN), `AppWatcher` (Accessibility: blocked-app overlay, lock overlay, Shutdown Ritual overlay, uninstall guard), `AdminReceiver` (Device Admin / Device Owner), `Enforcer`, Compose screens. | `scripts/smoke-test.sh` (Seam B, emulator), `scripts/ritual-test.sh` (Shutdown Ritual, emulator). |
 
 ## Build
@@ -40,6 +40,18 @@ minSdk 26.
   sends `complete_ritual`. "Delay 30 min (N left this week)" is on the ritual and on Today.
 - **Week tab:** the Deep Hours well, deep minutes by day, the depth trend and the week's records, from
   `Review.weekSummary`. No percentages, no streaks.
+- **Settings tab:** five pages as on the desktop (`SettingsSection` in `core`): Workday (settings and the weekly
+  target, each saying when a looser value takes effect, and what is waiting), Blocking (paste a link or pick an
+  installed app, both to the default list; suggestions; Move; removals and switching off shown as pending; the
+  Quit-Social Block), Cloister (Friends, and the Garth sharing switch; a Friend who shares opens on their own),
+  Cat & Garth (the Cat's name, the sound switch, this phone only), Devices & Account (every Device, enforcement on
+  this phone, sign-out). The page models are `core`'s `BlocklistsPage` and `SettingsNotes`.
+- **Garth tab, the Cat and celebrations (ADR 0006):** the backend's Garth in placeholder art keyed by piece kind and
+  Cat pose (`ui/Art.kt`, the desktop's shapes). The Cat sleeps on the Deep Session screen, wakes at the Depth
+  Rating and curls up on the Shutdown Ritual overlay. `core`'s `Celebrations` decides what is owed from the pieces
+  this phone hasn't celebrated (`celebrated.json`); nothing during a Block, a fade when the animator duration scale
+  is 0, announced to TalkBack. `Sounds` (`sound.json`, on by default) plays the desktop's placeholder sounds, copied
+  in as raw resources, on the sonification stream. Manual checklist: `docs/checklists/premium-android.md`.
 - Sideloaded APKs on Android 13+ need "Allow restricted settings" in App info before Accessibility can be enabled.
 
 Debug builds are `testOnly` (Device Owner can be removed with `dpm remove-active-admin`) and carry a

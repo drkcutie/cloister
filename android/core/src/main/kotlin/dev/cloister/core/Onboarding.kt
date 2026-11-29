@@ -3,7 +3,8 @@ package dev.cloister.core
 /**
  * First run on the phone (same model as the desktop's `cloister_app_model::Onboarding`): a short
  * philosophy, sign-in, the VPN, the app blocker (Accessibility) and Device Admin one at a time,
- * the same Workdays settings as the desktop, then the optional Hardcore Mode guide. Steps
+ * the same Workdays settings as the desktop, naming the Cat (skippable), then the optional Hardcore
+ * Mode guide. Steps
  * already done are skipped, so onboarding resumes where the user left (e.g. after a system screen).
  */
 sealed interface OnboardingStep {
@@ -13,6 +14,8 @@ sealed interface OnboardingStep {
     data object AppBlocker : OnboardingStep
     data object DeviceAdmin : OnboardingStep
     data object Workdays : OnboardingStep
+    /** Naming your Cat: optional, so it can be skipped. */
+    data object CatName : OnboardingStep
     /** Optional, and the last step. */
     data object Hardcore : OnboardingStep
 }
@@ -45,7 +48,8 @@ class Onboarding(start: OnboardingStep = OnboardingStep.Philosophy(0)) {
                 OnboardingStep.Vpn -> OnboardingStep.AppBlocker
                 OnboardingStep.AppBlocker -> OnboardingStep.DeviceAdmin
                 OnboardingStep.DeviceAdmin -> OnboardingStep.Workdays
-                OnboardingStep.Workdays -> OnboardingStep.Hardcore
+                OnboardingStep.Workdays -> OnboardingStep.CatName
+                OnboardingStep.CatName -> OnboardingStep.Hardcore
                 OnboardingStep.Hardcore -> return null
             }
             val done = when (candidate) {
@@ -55,6 +59,7 @@ class Onboarding(start: OnboardingStep = OnboardingStep.Philosophy(0)) {
                 OnboardingStep.DeviceAdmin -> p.adminActive
                 OnboardingStep.Workdays -> p.settingsSet
                 OnboardingStep.Hardcore -> p.deviceOwner
+                OnboardingStep.CatName -> false
                 is OnboardingStep.Philosophy -> false
             }
             if (!done) {

@@ -95,7 +95,7 @@ private fun editable(draft: DayPlan?, start: Instant, end: Instant): List<EditSl
 }
 
 @Composable
-fun RitualFlowScreen(device: Device, state: State, now: Instant, onDone: () -> Unit) {
+fun RitualFlowScreen(device: Device, state: State, now: Instant, onWeeklyReview: () -> Unit = {}, onDone: () -> Unit) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     val date = ritualDate(state, now)
@@ -108,6 +108,8 @@ fun RitualFlowScreen(device: Device, state: State, now: Instant, onDone: () -> U
     var target by rememberSaveable { mutableStateOf(summary.nextWeekTargetHours ?: summary.targetHours ?: 20) }
     var typed by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    // The Weekly Review looks over what the Garth gained this week (a celebration, once per week).
+    androidx.compose.runtime.LaunchedEffect(step) { if (step == RitualStep.WeeklyReview) onWeeklyReview() }
 
     fun holding(): String? {
         val cmd = Command.CompleteRitual(Rituals.SHUTDOWN_COMPLETE, target.takeIf { weekly })

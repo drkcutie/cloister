@@ -101,6 +101,16 @@ fun OnboardingScreen(device: Device, now: EnforcementNow, version: Long, configu
             back = { step = flow.back() }, next = next,
         )
         OnboardingStep.Workdays -> WorkdaysStep(device, back = { step = flow.back() }, next = next)
+        OnboardingStep.CatName -> StepPage(
+            "Your Cat", "Someone to come back to",
+            "A cat lives in your Garth, the courtyard your Deep Hours grow. It sleeps while you work and never minds a bad day. Give it a name, or skip this and name it later in Settings.",
+        ) {
+            if (device.signedIn) {
+                val rewards = dev.cloister.app.CloisterApp.instance.rewards
+                CatNameField(device, rewards, current = null, saveLabel = "Name my Cat", onSaved = next)
+            }
+            Nav(back = { step = flow.back() }, next = next, label = "Skip")
+        }
         OnboardingStep.Hardcore -> HardcoreStepScreen(now.deviceOwner, back = { step = flow.back() }, finish = next)
     }
 }

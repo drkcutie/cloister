@@ -18,6 +18,9 @@ class CloisterApp : Application() {
         private set
     lateinit var enforcer: Enforcer
         private set
+    /** The Garth as last read, celebrations owed on this phone, and its sound. */
+    lateinit var rewards: Rewards
+        private set
 
     /** False when the build has no backend key (the app still enforces its cached state). */
     val configured get() = BuildConfig.ANON_KEY.isNotEmpty()
@@ -30,6 +33,7 @@ class CloisterApp : Application() {
         val key = BuildConfig.ANON_KEY.ifEmpty { "not-configured" }
         device = Device(Device.client(url, key, mirror), mirror, Build.MODEL ?: "Android phone")
         enforcer = Enforcer(this, device, scope)
+        rewards = Rewards(this, device)
         enforcer.start()
     }
 
