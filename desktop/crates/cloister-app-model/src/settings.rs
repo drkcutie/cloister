@@ -265,6 +265,7 @@ pub enum SettingsField {
     Friends,
     GarthSharing,
     CatName,
+    Sound,
     Devices,
     SignIn,
 }
@@ -297,7 +298,9 @@ impl SettingsSection {
                 "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
             }
             SettingsSection::Cloister => "Your Friends, and whether they can open your Garth.",
-            SettingsSection::CatAndGarth => "Your Cat's name, kept on every Device.",
+            SettingsSection::CatAndGarth => {
+                "Your Cat's name, kept on every Device, and whether Cloister sounds on this one."
+            }
             SettingsSection::DevicesAndAccount => {
                 "The Devices that enforce your Blocks, and signing in on this one."
             }
@@ -316,7 +319,7 @@ impl SettingsSection {
             ],
             SettingsSection::Blocking => &[Blocklists, QuitSocialBlock],
             SettingsSection::Cloister => &[Friends, GarthSharing],
-            SettingsSection::CatAndGarth => &[CatName],
+            SettingsSection::CatAndGarth => &[CatName, Sound],
             SettingsSection::DevicesAndAccount => &[Devices, SignIn],
         }
     }

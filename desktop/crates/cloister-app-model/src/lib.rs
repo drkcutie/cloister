@@ -25,6 +25,7 @@ mod receipts;
 mod ritual;
 mod scoreboard;
 mod settings;
+mod sound;
 mod today;
 
 pub use begin::{BeginForm, Length, Missing};
@@ -61,4 +62,5 @@ pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, 
 pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
 };
+pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{ActiveSession, RatingPrompt, Summary, Today, View, WorkdayEnded};
