@@ -13,6 +13,7 @@ mod devices;
 mod enforcer;
 pub mod format;
 mod garth;
+mod garth_sharing;
 mod hold;
 mod installed_apps;
 mod notice;
@@ -38,6 +39,7 @@ pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow,
 pub use enforcer::{Enforcer, SocketEnforcer};
 pub use format::Zone;
 pub use garth::{piece_kind, GarthAccount, GarthPage, GarthScreen, PieceTile};
+pub use garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
 pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use notice::{Notice, NoticeKind};

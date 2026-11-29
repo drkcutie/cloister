@@ -117,7 +117,7 @@ fn invalid_settings_are_refused_calmly() {
 }
 
 #[test]
-fn settings_come_in_three_sections_each_with_a_heading_a_line_and_its_own_fields() {
+fn settings_come_in_sections_each_with_a_heading_a_line_and_its_own_fields() {
     use SettingsField::*;
     let sections: Vec<_> = SettingsSection::ALL
         .iter()
@@ -137,6 +137,7 @@ fn settings_come_in_three_sections_each_with_a_heading_a_line_and_its_own_fields
                 ]
             ),
             ("Blocking", vec![Blocklists, QuitSocialBlock]),
+            ("Cloister", vec![Friends, GarthSharing]),
             ("Devices & Account", vec![Devices, SignIn]),
         ]
     );
