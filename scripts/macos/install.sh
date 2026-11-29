@@ -23,6 +23,19 @@ install -o root -g wheel -m 755 "$TARGET_DIR/release/cloister" "$CLI"
 chown root:wheel "$PLIST"
 chmod 644 "$PLIST"
 
+# The backend the service fetches its account from (launchd gives it no environment). Pass it
+# through sudo: sudo CLOISTER_API_URL=... CLOISTER_ANON_KEY=... scripts/macos/install.sh
+BACKEND_JSON="/Library/Application Support/Cloister/backend.json"
+if [[ -n "${CLOISTER_API_URL:-}" && -n "${CLOISTER_ANON_KEY:-}" ]]; then
+  [[ "$CLOISTER_API_URL$CLOISTER_ANON_KEY" != *[\"\\]* ]] || { echo "The backend URL and key can't contain \" or \\." >&2; exit 1; }
+  install -d -o root -g wheel "$(dirname "$BACKEND_JSON")"
+  printf '{"url":"%s","anon_key":"%s"}\n' "$CLOISTER_API_URL" "$CLOISTER_ANON_KEY" > "$BACKEND_JSON"
+  chown root:wheel "$BACKEND_JSON"
+  chmod 600 "$BACKEND_JSON"
+elif [[ ! -f "$BACKEND_JSON" ]]; then
+  echo "Note: no backend configured (set CLOISTER_API_URL and CLOISTER_ANON_KEY): the service can't fetch rituals, Shutdown Delays or loosening changes." >&2
+fi
+
 # The Shutdown Ritual window: a root-owned launch agent that launchd keeps alive in the GUI
 # session while cloisterd holds /var/run/cloister-ritual-due. Point CLOISTER_APP at the built
 # cloister-app binary (a release build: debug builds have the kiosk escape hatch).
