@@ -61,7 +61,7 @@ fn a_friend_sees_receipts_only_from_the_later_of_the_two_join_dates() {
     assert_eq!(receipt_dates(&ben_view, "ben"), ["2026-01-07"]);
     // The Streak is Ada's own, whole, whoever looks; the line is the same for every viewer.
     assert_eq!(friend(&ben_view, "ada")["streak"], 3);
-    // The Garth replaced decorations (ADR 0006): nothing else grows with Locked In days.
+    // The Garden replaced decorations (ADR 0006): nothing else grows with Locked In days.
     assert!(friend(&ben_view, "ada").get("decoration_level").is_none());
     assert_eq!(
         friend(&ben_view, "ada")["receipts"][0],

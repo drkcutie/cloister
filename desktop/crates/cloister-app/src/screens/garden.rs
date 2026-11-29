@@ -1,13 +1,13 @@
-//! Garth: your courtyard, every piece it has grown from your Deep Hours, in the order each was
+//! Garden: every piece it has grown from your Deep Hours, in the order each was
 //! earned, with its Milestones and what grew this week. The backend works it out, so it is the
-//! same on every Device; the page logic is in cloister-app-model ([`GarthScreen`]).
+//! same on every Device; the page logic is in cloister-app-model ([`GardenScreen`]).
 //!
 //! The art is placeholder, keyed by piece kind ([`piece_kind`]): flat shapes in the Day and
 //! Night palettes, with the lanterns lit and the sky dark at Night. The commissioned kit (#25)
 //! replaces [`piece_art`] without touching the rest. Tones are allowed here and only here
 //! (illustrated surfaces, ADR 0006), never on controls.
 //!
-//! [`GarthScreen`]: cloister_app_model::GarthScreen
+//! [`GardenScreen`]: cloister_app_model::GardenScreen
 //! [`piece_kind`]: cloister_app_model::piece_kind
 
 use cloister_app_model::{Notice, PieceTile, WeekGrowth};
@@ -38,26 +38,31 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .flex()
                 .flex_col()
                 .gap(space::S2)
-                .child(ui::eyebrow(&p, "Garth"))
+                .child(ui::eyebrow(&p, "Garden"))
                 .child(
                     Type::Display
                         .apply(div())
                         .text_size(px(48.))
                         .line_height(px(52.))
-                        .child("Your Garth"),
+                        .child("Your Garden"),
                 ),
         );
     if !signed_in {
         return column.child(ui::notice(
             &p,
             &Notice::what_is_so(
-                "This Device isn't signed in. Your Garth lives with your account: sign in with cloister-device sign-in, then reopen Cloister.",
+                "This Device isn't signed in. Your Garden lives with your account: sign in with cloister-device sign-in, then reopen Cloister.",
             ),
         ));
     }
-    let page = this.garth_screen.page(&zone);
+    let page = this.garden_screen.page(&zone);
     column
-        .children(this.garth_screen.notice.as_ref().map(|n| ui::notice(&p, n)))
+        .children(
+            this.garden_screen
+                .notice
+                .as_ref()
+                .map(|n| ui::notice(&p, n)),
+        )
         .child(
             div()
                 .flex()
@@ -73,10 +78,10 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .flex()
                 .items_center()
                 .gap(space::S4)
-                .child(crate::cat::figure(&p, &page.cat, 88., "garth"))
+                .child(crate::cat::figure(&p, &page.cat, 88., "garden"))
                 .child(label(&p, page.cat.description.clone())),
         )
-        .child(courtyard(&p, night, &page.pieces))
+        .child(scene(&p, night, &page.pieces))
         .when(!page.milestones.is_empty(), |d| {
             d.child(
                 div()
@@ -97,9 +102,9 @@ pub(super) fn label(p: &Palette, text: String) -> Div {
         .child(text)
 }
 
-/// The courtyard: a band of sky (pale by Day, dark with a few stars at Night), then the pieces
+/// The Garden's scene: a band of sky (pale by Day, dark with a few stars at Night), then the pieces
 /// on the cloister's flagged ground, enclosed by its walk.
-pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
+pub(super) fn scene(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
     let sky = div().h(px(40.)).relative().bg(p.art.sky).when(night, |d| {
         d.children(
             [(40., 10.), (180., 22.), (420., 8.), (610., 18.)].map(|(x, y)| {
@@ -131,14 +136,14 @@ pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
         .child(ground)
 }
 
-/// The Weekly Review's look at the Garth (story 23): what it gained this week, laid in the
-/// courtyard, or a line saying nothing new grew.
+/// The Weekly Review's look at the Garden (story 23): what it gained this week, laid in the
+/// Garden, or a line saying nothing new grew.
 pub(crate) fn week_growth(p: &Palette, night: bool, growth: &WeekGrowth) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(space::S3)
-        .child(ui::eyebrow(p, "Your Garth this week"))
+        .child(ui::eyebrow(p, "Your Garden this week"))
         .child(
             Type::Body
                 .apply(div())
@@ -146,7 +151,7 @@ pub(crate) fn week_growth(p: &Palette, night: bool, growth: &WeekGrowth) -> Div 
                 .child(growth.line.clone()),
         )
         .when(!growth.pieces.is_empty(), |d| {
-            d.child(courtyard(p, night, &growth.pieces))
+            d.child(scene(p, night, &growth.pieces))
         })
 }
 

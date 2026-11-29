@@ -14,8 +14,8 @@ mod day_plan;
 mod devices;
 mod enforcer;
 pub mod format;
-mod garth;
-mod garth_sharing;
+mod garden;
+mod garden_sharing;
 mod hold;
 mod installed_apps;
 mod notice;
@@ -46,10 +46,10 @@ pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
 pub use enforcer::{Enforcer, SocketEnforcer};
 pub use format::Zone;
-pub use garth::{
-    piece_kind, week_growth, GarthAccount, GarthPage, GarthScreen, PieceTile, WeekGrowth,
+pub use garden::{
+    piece_kind, week_growth, GardenAccount, GardenPage, GardenScreen, PieceTile, WeekGrowth,
 };
-pub use garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
+pub use garden_sharing::{CloisterSettings, FriendGarden, GardenSharingAccount};
 pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use notice::{Notice, NoticeKind};

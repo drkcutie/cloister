@@ -1,4 +1,4 @@
-//! The Cat & Garth settings page: your Cat's name, kept with your account so it is the same on
+//! The Cat & Garden settings page: your Cat's name, kept with your account so it is the same on
 //! every Device, and the one switch for Cloister's sounds, kept on this Device (so it shows
 //! signed out too). The forms are cloister-app-model's [`CatNameForm`] and [`Sounds`].
 //!
@@ -15,7 +15,7 @@ use crate::ui;
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let column = super::settings::page(&p, SettingsSection::CatAndGarth);
+    let column = super::settings::page(&p, SettingsSection::CatAndGarden);
     if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(sound_card(this, cx)).child(ui::notice(
             &p,
@@ -24,7 +24,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             ),
         ));
     }
-    let cat = cat_view(CatScene::Garth, &this.garth_screen.garth().cat);
+    let cat = cat_view(CatScene::Garden, &this.garden_screen.garden().cat);
     column
         .child(
             div()

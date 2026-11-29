@@ -1,26 +1,26 @@
-//! The Garth screen: your courtyard, every piece it has grown in the order each was earned,
-//! with its Milestones and what grew this week. The backend works the Garth out (ADR 0004,
+//! The Garden screen: every piece it has grown in the order each was earned,
+//! with its Milestones and what grew this week. The backend works the Garden out (ADR 0004,
 //! ADR 0006); this turns it into what the screen shows. The skin draws each piece's art from
 //! its kind ([`piece_kind`]).
 
-use cloister_sync::{Device, Garth};
+use cloister_sync::{Device, Garden};
 
 use crate::cat::{cat_view, CatScene, CatView};
 use crate::format::{day, hours, Zone};
 use crate::notice::Notice;
 
-/// Minutes of deep work per growth piece (`fixtures/garth`).
+/// Minutes of deep work per growth piece (`fixtures/garden`).
 const PIECE_MINUTES: u32 = 60;
 
 /// The account the screen reads (the signed-in [`Device`]; a fake in tests). `Err` means the
 /// backend couldn't be reached.
-pub trait GarthAccount {
-    fn garth(&self) -> Result<Garth, String>;
+pub trait GardenAccount {
+    fn garden(&self) -> Result<Garden, String>;
 }
 
-impl GarthAccount for Device {
-    fn garth(&self) -> Result<Garth, String> {
-        Device::garth(self).map_err(|e| e.to_string())
+impl GardenAccount for Device {
+    fn garden(&self) -> Result<Garden, String> {
+        Device::garden(self).map_err(|e| e.to_string())
     }
 }
 
@@ -48,9 +48,9 @@ pub struct PieceTile {
     pub new_this_week: bool,
 }
 
-/// What the Garth screen shows.
+/// What the Garden screen shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GarthPage {
+pub struct GardenPage {
     /// In the order they were earned.
     pub pieces: Vec<PieceTile>,
     /// "5 pieces from 8h 20m of deep work."
@@ -61,19 +61,19 @@ pub struct GarthPage {
     pub this_week: Option<String>,
     /// "A Streak of 7, reached Tue 13 Jan."
     pub milestones: Vec<String>,
-    /// Your Cat, living in the Garth, in the pose the backend worked out.
+    /// Your Cat, living in the Garden, in the pose the backend worked out.
     pub cat: CatView,
 }
 
-/// The Garth screen's state: the backend's last Garth and the last notice.
+/// The Garden screen's state: the backend's last Garden and the last notice.
 #[derive(Debug, Clone, Default)]
-pub struct GarthScreen {
-    garth: Garth,
+pub struct GardenScreen {
+    garden: Garden,
     pub notice: Option<Notice>,
 }
 
-pub(crate) fn label(id: &str, garth: &Garth) -> String {
-    if let Some(m) = garth.milestones.iter().find(|m| m.piece == id) {
+pub(crate) fn label(id: &str, garden: &Garden) -> String {
+    if let Some(m) = garden.milestones.iter().find(|m| m.piece == id) {
         return format!("A Streak of {}", m.streak);
     }
     let words = piece_kind(id).replace('_', " ");
@@ -121,17 +121,17 @@ fn count(n: usize) -> String {
     }
 }
 
-/// What the Weekly Review shows of the Garth's growth this week (the Garth's `this_week`).
+/// What the Weekly Review shows of the Garden's growth this week (the Garden's `this_week`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WeekGrowth {
-    /// "Your Garth grew by 2 pieces this week." (as on Android)
+    /// "Your Garden grew by 2 pieces this week." (as on Android)
     pub line: String,
     /// The pieces earned this week, in the order they were earned.
     pub pieces: Vec<PieceTile>,
 }
 
-/// The Garth's growth this week, for the Weekly Review (story 23).
-pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
+/// The Garden's growth this week, for the Weekly Review (story 23).
+pub fn week_growth(g: &Garden, zone: &Zone) -> WeekGrowth {
     let pieces: Vec<PieceTile> = page_of(g, zone)
         .pieces
         .into_iter()
@@ -141,39 +141,39 @@ pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
         "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
             .to_string()
     } else {
-        format!("Your Garth grew by {} this week.", count(pieces.len()))
+        format!("Your Garden grew by {} this week.", count(pieces.len()))
     };
     WeekGrowth { line, pieces }
 }
 
-impl GarthScreen {
-    /// Re-read the Garth from the backend. Offline, the last one read stays.
-    pub fn refresh(&mut self, account: &impl GarthAccount) {
-        match account.garth() {
-            Ok(garth) => {
-                self.garth = garth;
+impl GardenScreen {
+    /// Re-read the Garden from the backend. Offline, the last one read stays.
+    pub fn refresh(&mut self, account: &impl GardenAccount) {
+        match account.garden() {
+            Ok(garden) => {
+                self.garden = garden;
                 self.notice = None;
             }
             Err(_) => {
                 self.notice = Some(Notice::what_is_so(
-                    "Offline, still enforcing. Your Garth shows what it held when last online.",
+                    "Offline, still enforcing. Your Garden shows what it held when last online.",
                 ))
             }
         }
     }
 
-    /// The Garth as last read from the backend.
-    pub fn garth(&self) -> &Garth {
-        &self.garth
+    /// The Garden as last read from the backend.
+    pub fn garden(&self) -> &Garden {
+        &self.garden
     }
 
-    pub fn page(&self, zone: &Zone) -> GarthPage {
-        page_of(&self.garth, zone)
+    pub fn page(&self, zone: &Zone) -> GardenPage {
+        page_of(&self.garden, zone)
     }
 }
 
-/// What a Garth screen shows of `g`: yours, or a Friend's they share.
-pub(crate) fn page_of(g: &Garth, zone: &Zone) -> GarthPage {
+/// What a Garden screen shows of `g`: yours, or a Friend's they share.
+pub(crate) fn page_of(g: &Garden, zone: &Zone) -> GardenPage {
     let pieces: Vec<PieceTile> = g
         .pieces
         .iter()
@@ -188,10 +188,10 @@ pub(crate) fn page_of(g: &Garth, zone: &Zone) -> GarthPage {
         .collect();
     let deep = chrono::Duration::minutes(g.deep_minutes.into());
     let to_next = PIECE_MINUTES - g.deep_minutes % PIECE_MINUTES;
-    GarthPage {
-        cat: cat_view(CatScene::Garth, &g.cat),
+    GardenPage {
+        cat: cat_view(CatScene::Garden, &g.cat),
         summary: if pieces.is_empty() {
-            "Your Garth grows a piece with every Deep Hour, and never loses one.".into()
+            "Your Garden grows a piece with every Deep Hour, and never loses one.".into()
         } else {
             format!("{} from {} of deep work.", count(pieces.len()), hours(deep))
         },

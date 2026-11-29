@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use cloister_core::Command;
 use cloister_sync::{
-    CloisterCommand, CommandOutcome, Device, DeviceInfo, GarthCommand, GarthSharing, InvitePreview,
-    Platform, Pose, SyncEvent, SyncOptions, SyncStatus, Verdict,
+    CloisterCommand, CommandOutcome, Device, DeviceInfo, GardenCommand, GardenSharing,
+    InvitePreview, Platform, Pose, SyncEvent, SyncOptions, SyncStatus, Verdict,
 };
 
 fn signed_in(dir: &Path, name: &str) -> Device {
@@ -271,7 +271,7 @@ fn a_new_receipt_and_a_bell_reach_the_other_friend_over_realtime() {
 
 #[test]
 #[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
-fn a_device_reads_its_own_garth() {
+fn a_device_reads_its_own_garden() {
     let dir = tempfile::tempdir().unwrap();
     let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
     // A Deep Session under way: not a whole Deep Hour yet, so nothing has grown.
@@ -287,16 +287,16 @@ fn a_device_reads_its_own_garth() {
         extra_apps: vec![],
     })
     .unwrap();
-    let garth = ada.garth().unwrap();
-    assert!(garth.deep_minutes < 60, "{garth:?}");
-    assert!(garth.pieces.is_empty() && garth.milestones.is_empty());
-    assert!(garth.this_week.is_empty());
-    assert_eq!(ben.garth().unwrap(), cloister_sync::Garth::default());
+    let garden = ada.garden().unwrap();
+    assert!(garden.deep_minutes < 60, "{garden:?}");
+    assert!(garden.pieces.is_empty() && garden.milestones.is_empty());
+    assert!(garden.this_week.is_empty());
+    assert_eq!(ben.garden().unwrap(), cloister_sync::Garden::default());
 }
 
 #[test]
 #[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
-fn a_device_opens_a_friends_garth_only_while_they_share_it() {
+fn a_device_opens_a_friends_garden_only_while_they_share_it() {
     let dir = tempfile::tempdir().unwrap();
     let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
     ada.send_cloister(&CloisterCommand::StartCloister {
@@ -316,30 +316,30 @@ fn a_device_opens_a_friends_garth_only_while_they_share_it() {
         .account
         .clone();
 
-    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None, "off by default");
+    assert_eq!(ben.friend_garden(&ada_id).unwrap(), None, "off by default");
     assert_eq!(ada.account_id(), Some(ada_id.clone()));
-    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
+    assert_eq!(ben.garden_sharing().unwrap(), GardenSharing::default());
 
     assert_eq!(
-        ada.send_garth(GarthCommand::ShareGarth).unwrap(),
+        ada.send_garden(GardenCommand::ShareGarden).unwrap(),
         CommandOutcome::Accepted
     );
-    let ada_shares = GarthSharing {
+    let ada_shares = GardenSharing {
         you: true,
         friends: vec![],
     };
-    assert_eq!(ada.garth_sharing().unwrap(), ada_shares);
-    let ben_sees = GarthSharing {
+    assert_eq!(ada.garden_sharing().unwrap(), ada_shares);
+    let ben_sees = GardenSharing {
         you: false,
         friends: vec![ada_id.clone()],
     };
-    assert_eq!(ben.garth_sharing().unwrap(), ben_sees);
+    assert_eq!(ben.garden_sharing().unwrap(), ben_sees);
     assert_eq!(
-        ben.friend_garth(&ada_id).unwrap(),
-        Some(ada.garth().unwrap())
+        ben.friend_garden(&ada_id).unwrap(),
+        Some(ada.garden().unwrap())
     );
 
-    ada.send_garth(GarthCommand::StopSharingGarth).unwrap();
-    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None);
-    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
+    ada.send_garden(GardenCommand::StopSharingGarden).unwrap();
+    assert_eq!(ben.friend_garden(&ada_id).unwrap(), None);
+    assert_eq!(ben.garden_sharing().unwrap(), GardenSharing::default());
 }

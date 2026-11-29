@@ -248,7 +248,7 @@ pub enum SettingsSection {
     Workday,
     Blocking,
     Cloister,
-    CatAndGarth,
+    CatAndGarden,
     DevicesAndAccount,
 }
 
@@ -263,7 +263,7 @@ pub enum SettingsField {
     Blocklists,
     QuitSocialBlock,
     Friends,
-    GarthSharing,
+    GardenSharing,
     CatName,
     Sound,
     Devices,
@@ -275,7 +275,7 @@ impl SettingsSection {
         SettingsSection::Workday,
         SettingsSection::Blocking,
         SettingsSection::Cloister,
-        SettingsSection::CatAndGarth,
+        SettingsSection::CatAndGarden,
         SettingsSection::DevicesAndAccount,
     ];
 
@@ -284,7 +284,7 @@ impl SettingsSection {
             SettingsSection::Workday => "Workday",
             SettingsSection::Blocking => "Blocking",
             SettingsSection::Cloister => "Cloister",
-            SettingsSection::CatAndGarth => "Cat & Garth",
+            SettingsSection::CatAndGarden => "Cat & Garden",
             SettingsSection::DevicesAndAccount => "Devices & Account",
         }
     }
@@ -297,8 +297,8 @@ impl SettingsSection {
             SettingsSection::Blocking => {
                 "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
             }
-            SettingsSection::Cloister => "Your Friends, and whether they can open your Garth.",
-            SettingsSection::CatAndGarth => {
+            SettingsSection::Cloister => "Your Friends, and whether they can open your Garden.",
+            SettingsSection::CatAndGarden => {
                 "Your Cat's name, kept on every Device, and whether Cloister sounds on this one."
             }
             SettingsSection::DevicesAndAccount => {
@@ -318,8 +318,8 @@ impl SettingsSection {
                 DeepHoursTarget,
             ],
             SettingsSection::Blocking => &[Blocklists, QuitSocialBlock],
-            SettingsSection::Cloister => &[Friends, GarthSharing],
-            SettingsSection::CatAndGarth => &[CatName, Sound],
+            SettingsSection::Cloister => &[Friends, GardenSharing],
+            SettingsSection::CatAndGarden => &[CatName, Sound],
             SettingsSection::DevicesAndAccount => &[Devices, SignIn],
         }
     }

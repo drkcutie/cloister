@@ -20,9 +20,9 @@
     {
       "moment": { "reduce_motion": true },
       "owed": { "kind": "deep_session_ended", "pieces": ["herb_bed_1"], "day": null, "motion": "fade",
-        "headline": "A herb bed settles into your Garth.",
+        "headline": "A herb bed settles into your Garden.",
         "words": "Good, deep work.",
-        "announcement": "Deep Session ended. A herb bed was added to your Garth." }
+        "announcement": "Deep Session ended. A herb bed was added to your Garden." }
     },
     { "owed": null }
   ]
