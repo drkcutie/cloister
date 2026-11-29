@@ -268,11 +268,11 @@ data class Slot(
     }
 }
 
-/** A recurring template for the Day Plans of ISO [weekdays]; times are local "HH:MM" in [timeZone]. */
+/** A recurring template for the Day Plans of ISO [days]; times are local "HH:MM" in [timeZone]. */
 data class Schedule(
     val id: String,
     val timeZone: String,
-    val weekdays: List<Int>,
+    val days: List<Int>,
     val starts: String,
     val ends: String,
     val slots: List<ScheduleSlot>,
@@ -280,7 +280,7 @@ data class Schedule(
     fun toJson() = obj(
         "id" to str(id),
         "time_zone" to str(timeZone),
-        "weekdays" to arr(weekdays) { JsonPrimitive(it) },
+        "days" to arr(days) { JsonPrimitive(it) },
         "starts" to str(starts),
         "ends" to str(ends),
         "slots" to arr(slots) { it.toJson() },
@@ -291,7 +291,8 @@ data class Schedule(
             Schedule(
                 id = string("id"),
                 timeZone = string("time_zone"),
-                weekdays = objects("weekdays", read = ::weekday),
+                // Saved before the rename as `weekdays`, which still reads.
+                days = objects(renamed("days", "weekdays"), read = ::weekday),
                 starts = string("starts"),
                 ends = string("ends"),
                 slots = objects("slots", read = ScheduleSlot::fromJson),

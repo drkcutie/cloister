@@ -204,15 +204,15 @@ fn write_records(tx: &mut Transaction, user_id: &str, state: &State, account: bo
         .unwrap();
     }
     for schedule in &state.schedules {
-        let weekdays: Vec<i16> = schedule.weekdays.iter().map(|&d| d.into()).collect();
+        let days: Vec<i16> = schedule.days.iter().map(|&d| d.into()).collect();
         tx.execute(
-            "insert into public.schedules (user_id, id, time_zone, weekdays, starts, ends, slots)
+            "insert into public.schedules (user_id, id, time_zone, days, starts, ends, slots)
              values ($1::text::uuid, $2, $3, $4, $5, $6, $7)",
             &[
                 &user_id,
                 &schedule.id,
                 &schedule.time_zone,
-                &weekdays,
+                &days,
                 &schedule.starts,
                 &schedule.ends,
                 &serde_json::to_value(&schedule.slots).unwrap(),

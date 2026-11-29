@@ -1,0 +1,32 @@
+name: Blocklist change
+description: Add, remove or fix a site or app in a built-in Blocklist.
+labels: [blocklist, good first issue, needs-triage]
+body:
+  - type: dropdown
+    id: list
+    attributes:
+      label: Blocklist
+      options: [social, news, video, shopping, forums, work, other]
+    validations:
+      required: true
+  - type: dropdown
+    id: change
+    attributes:
+      label: Change
+      options: [Add, Remove, Fix]
+    validations:
+      required: true
+  - type: textarea
+    id: entries
+    attributes:
+      label: Domains or apps
+      description: Root domains (a domain covers its subdomains), macOS bundle ids or Android package names.
+      placeholder: |
+        example.com
+        com.example.app
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
