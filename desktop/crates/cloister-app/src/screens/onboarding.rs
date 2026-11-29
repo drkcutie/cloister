@@ -36,6 +36,7 @@ use cloister_app_model::{
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -978,11 +979,13 @@ impl OnboardingView {
         let rows = self.opener.categories().iter().map(|category| {
             let on = self.opener.is_ticked(&category.id);
             let id = category.id.clone();
-            div()
-                .id(SharedString::from(format!("pull-{}", category.id)))
+            // The whole row is gpui-kit's Checkbox (it takes the click and the keyboard), its
+            // tick themed from the palette; the title and examples are its children.
+            Checkbox::new(SharedString::from(format!("pull-{}", category.id)))
+                .checked(on)
+                .accessibility_label(category.title.clone())
                 .min_h(px(64.))
                 .px(space::S3)
-                .flex()
                 .items_center()
                 .gap(space::S4)
                 .rounded(radius::CONTROL)
@@ -990,27 +993,24 @@ impl OnboardingView {
                 .border_color(p.line)
                 .cursor_pointer()
                 .when(on, |d| d.bg(depth(1)))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.opener.toggle(&id);
+                .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                    if this.opener.is_ticked(&id) != *checked {
+                        this.opener.toggle(&id);
+                    }
                     cx.notify();
                 }))
-                .child(ui::check_square(p, on))
                 .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            Type::Body
-                                .apply(div())
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(category.title.clone()),
-                        )
-                        .child(
-                            Type::Label
-                                .apply(div())
-                                .text_color(p.ink_2)
-                                .child(format!("{} and more", category.examples.join(", "))),
-                        ),
+                    Type::Body
+                        .apply(div())
+                        .text_color(p.ink)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(category.title.clone()),
+                )
+                .child(
+                    Type::Label
+                        .apply(div())
+                        .text_color(p.ink_2)
+                        .child(format!("{} and more", category.examples.join(", "))),
                 )
         });
         div()

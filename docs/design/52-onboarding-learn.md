@@ -54,9 +54,10 @@ is a question, and there is nothing to illustrate yet.
                                                      [Continue]
 ```
 
-- Rows: 1 px `line` bottom rule, `ui::check_square`, title `Body` semibold, examples `Label`
-  `ink_2` ("… and more"). A ticked row's ground is `depth(1)`, corners `radius::CONTROL`. The
-  whole row is the click target (at least `space::TARGET` high).
+- Rows: each row is gpui-kit's `Checkbox` (its tick themed from the palette; the title and
+  examples are its children, so the whole row is the click and keyboard target, at least
+  `space::TARGET` high). 1 px `line` bottom rule, title `Body` semibold, examples `Label`
+  `ink_2` ("… and more"). A ticked row's ground is `depth(1)`, corners `radius::CONTROL`.
 - Nothing is ticked at first. Continue is disabled until one is: the Distraction List is never
   empty, and there is no skip.
 - The answers decide the Distraction Lists: ticked ones are on, unticked ones are switched off.
