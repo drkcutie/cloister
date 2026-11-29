@@ -540,7 +540,21 @@ struct ReceiptStep {
     viewer: String,
     #[serde(default)]
     records: BTreeMap<String, Value>,
+    /// Bells rung at `at`, before the view is read, with the reason each is refused (or null).
+    #[serde(default)]
+    ring: Vec<Ring>,
+    /// The Bells on the viewer's own Receipts, exactly.
+    bells: Option<Value>,
     expect: BTreeMap<String, ExpectFriend>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ring {
+    by: String,
+    friend: String,
+    date: String,
+    reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -550,7 +564,29 @@ struct ExpectFriend {
     decoration_level: Option<Value>,
     receipts: Option<Value>,
     week: Option<Value>,
+    pose: Option<Value>,
+    you_rang: Option<Value>,
 }
+
+/// Everything a Friend entry may hold (fixtures/README.md): a pose and nothing more about
+/// what they're doing now.
+const FRIEND_KEYS: &[&str] = &[
+    "account",
+    "display_name",
+    "host",
+    "you",
+    "joined_at",
+    "leaving_at",
+    "streak",
+    "decoration_level",
+    "receipts",
+    "week",
+    "pose",
+    "you_rang",
+];
+
+/// The poses a Cat takes (fixtures/README.md).
+const POSES: &[&str] = &["deep", "belled", "asleep", "calm", "away", "idle"];
 
 /// The copy keys a Receipt's `line` comes from (fixtures/README.md).
 fn line_keys(kind: &str) -> Vec<String> {
@@ -699,6 +735,30 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
             .get(&step.viewer)
             .ok_or_else(|| at(format!("unknown viewer {}", step.viewer)))?
             .clone();
+        for ring in &step.ring {
+            let (by, friend) = match (ids.get(&ring.by), ids.get(&ring.friend)) {
+                (Some(by), Some(friend)) => (by.clone(), friend.clone()),
+                _ => return Err(at(format!("ring: unknown {} or {}", ring.by, ring.friend))),
+            };
+            act_as(&mut tx, &by);
+            tx.execute(
+                "select set_config('cloister.server_time', $1, true)",
+                &[&step.at],
+            )
+            .unwrap();
+            let cmd = json!({ "type": "ring_bell", "friend": friend, "date": ring.date });
+            let answer: Value = tx
+                .query_one("select public.command($1)", &[&cmd])
+                .map_err(|e| at(db_message(e)))?
+                .get(0);
+            let got = answer["reason"].as_str().map(str::to_string);
+            if got != ring.reason || (got.is_none() && answer["outcome"] != "accepted") {
+                return Err(at(format!(
+                    "{} rings {} {}: want {:?}, got {answer}",
+                    ring.by, ring.friend, ring.date, ring.reason
+                )));
+            }
+        }
         act_as(&mut tx, &viewer);
         tx.execute(
             "select set_config('cloister.server_time', $1, true)",
@@ -710,6 +770,11 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
             .map_err(|e| at(db_message(e)))?
             .get::<_, Value>(0);
         check_private(&view, &private, "view").map_err(at)?;
+        if let Some(want) = &step.bells {
+            if &view["bells"] != want {
+                return Err(at(format!("bells:\n want {want}\n  got {}", view["bells"])));
+            }
+        }
         let friends = view["cloister"]["friends"]
             .as_array()
             .cloned()
@@ -728,6 +793,16 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
         for f in &friends {
             let friend = f["display_name"].as_str().unwrap_or_default().to_string();
             let want = &step.expect[&friend];
+            let keys: Vec<&String> = f
+                .as_object()
+                .map(|o| o.keys().collect())
+                .unwrap_or_default();
+            if let Some(k) = keys.iter().find(|k| !FRIEND_KEYS.contains(&k.as_str())) {
+                return Err(at(format!("{friend}: unexpected key {k} in the view")));
+            }
+            if !f["pose"].as_str().is_some_and(|p| POSES.contains(&p)) {
+                return Err(at(format!("{friend}: pose {}", f["pose"])));
+            }
             let mut receipts = f["receipts"].as_array().cloned().unwrap_or_default();
             for r in &mut receipts {
                 let date = r["date"].as_str().unwrap_or_default().to_string();
@@ -758,12 +833,16 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
                 "decoration_level": f["decoration_level"],
                 "receipts": receipts,
                 "week": f["week"],
+                "pose": f["pose"],
+                "you_rang": f["you_rang"],
             });
             for (key, want) in [
                 ("streak", &want.streak),
                 ("decoration_level", &want.decoration_level),
                 ("receipts", &want.receipts),
                 ("week", &want.week),
+                ("pose", &want.pose),
+                ("you_rang", &want.you_rang),
             ] {
                 if let Some(want) = want {
                     if &got[key] != want {

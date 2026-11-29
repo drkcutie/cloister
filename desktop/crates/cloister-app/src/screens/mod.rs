@@ -61,6 +61,8 @@ pub struct MainView {
     settings_notice: Option<Notice>,
     /// The Cloister screen: the backend's view of your cloister, and its two fields.
     cloister_screen: CloisterScreen,
+    /// The read count of the shared cloister view this window last took.
+    cloister_seen: u64,
     cloister_name: Entity<InputState>,
     cloister_code: Entity<InputState>,
     form: BeginForm,
@@ -144,6 +146,7 @@ impl MainView {
             settings_time_zone,
             settings_notice: None,
             cloister_screen: CloisterScreen::default(),
+            cloister_seen: 0,
             cloister_name,
             cloister_code,
             form: BeginForm::default(),

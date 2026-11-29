@@ -408,8 +408,12 @@ has recorded (ADR 0004), so there is one implementation and one runner:
       "viewer": "ana",                      // whose cloister view is read
       "records": { "ana": { ... } },        // optional: records reaching the backend now (State form, e.g. a late
                                             // Deep Session or a ritual completion queued offline), kept for later steps
+      "ring": [                             // optional: Bells rung at `at` by command (ring_bell), before the view is
+        { "by": "ben", "friend": "ana", "date": "2026-01-12", "reason": null } ],   // read; reason: the refusal, or null
+      "bells": [ ... ],                     // optional: the Bells on the viewer's own Receipts, compared exactly
       "expect": {                           // every Friend in the cloister, by name
-        "ana": { "streak": 6, "decoration_level": 2, "receipts": [ ... ], "week": { ... } }
+        "ana": { "streak": 6, "decoration_level": 2, "receipts": [ ... ], "week": { ... },
+                 "pose": "away", "you_rang": ["2026-01-12"] }
       } }
   ]
 }
@@ -454,11 +458,35 @@ Locked In days ever reach (0 to 9). Neither depends on the cloister or on join d
 `workdays` counts the week's Workdays that have a ritual (future ones too); `missed_rituals`, `shutdown_delays` and
 `breaches` count as in `fixtures/review`. Breaches appear only as this count.
 
+**pose**: what the Friend's Cat is doing at server time, the first that holds of (`poses.json` pins each and the
+order between them):
+
+1. `deep`: in a Deep Session now, a deep Block or a deep Slot of the saved Day Plan or Schedule. The only live signal,
+   and it says nothing more: no Intent, no timer, no end time.
+2. `belled`: a Friend rang their Bell within the last 2 hours (rung at or before server time, and more than 2 hours
+   before it is too late).
+3. `asleep`: a Rest Day, or Evening Lockdown while today's (local) ritual isn't completed. Evening Lockdown always
+   covers a completed ritual, so it gives way to `calm` from the ritual's completion until local midnight.
+4. `calm`: today's (local) ritual is completed.
+5. `away`: their latest Receipt the viewer sees is Fell Off. The Cat is out of view; the Receipt says Fell Off in words.
+6. `idle`: otherwise.
+
+**you_rang**: the dates of this Friend's Receipts the viewer rang the Bell on (from the later join date), newest first.
+
+**The Bell.** `ring_bell` `{"friend": <account>, "date": "YYYY-MM-DD"}` rings a Friend's Receipt of that local date.
+It is checked in this order: `invalid_command` (malformed, or your own), `not_a_friend` (either of you isn't an active
+Friend of the same cloister), `bell_not_allowed` (no such Receipt among the 14 days the ringer sees, or it is Locked In
+or a Rest Day), `bell_already_rung` (this ringer already rang this Receipt). The viewer's `bells` are those rung on
+their Receipts of the last 14 days by Friends in their cloister now, newest first:
+`{ "by": "ben", "date": "2026-01-05", "rung_at": "2026-01-05T18:00:00Z" }` (`by` is the display name).
+
 **Who sees what.** A viewer sees a Friend's Receipts and weekly figures only for that Friend's local dates on or
 after the later of their two `joined_at` (their own from their own). Streak and decoration level are always whole.
 The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
-`text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does.
+`text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does, and
+that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `streak`,
+`decoration_level`, `receipts`, `week`, `pose` and `you_rang`.
 
 ## Adding a scenario
 

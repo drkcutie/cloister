@@ -10,7 +10,7 @@ use crate::{CommandOutcome, Device, Error, Result};
 
 /// A cloister command, in the backend's JSON form. Rejection codes: `already_in_cloister`,
 /// `invite_invalid`, `invite_expired`, `cloister_full`, `not_a_friend`, `not_host`,
-/// `invalid_command`.
+/// `bell_not_allowed`, `bell_already_rung`, `invalid_command`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CloisterCommand {
@@ -32,6 +32,9 @@ pub enum CloisterCommand {
     RemoveFriend { account: String },
     /// Forget "you were removed".
     DismissRemovalNotice,
+    /// Ring the Bell on a Friend's Fell Off Receipt (their account, the Receipt's date): once
+    /// per Receipt, never on a Locked In or Rest Day one.
+    RingBell { friend: String, date: NaiveDate },
 }
 
 /// What `public.cloister_view` returns.
@@ -40,6 +43,38 @@ pub struct CloisterView {
     pub cloister: Option<CloisterInfo>,
     /// When the Host removed you, until dismissed or you join another cloister.
     pub removed_at: Option<DateTime<Utc>>,
+    /// The Bells Friends rang on your Receipts of the last 14 days, newest first.
+    #[serde(default)]
+    pub bells: Vec<Bell>,
+}
+
+/// A Bell rung on one of your Receipts.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Bell {
+    /// The ringer's display name.
+    pub by: String,
+    /// Your Receipt's date.
+    pub date: NaiveDate,
+    pub rung_at: DateTime<Utc>,
+}
+
+/// What a Friend's Cat is doing, worked out by the backend (`fixtures/receipts/poses.json`).
+/// `Deep` is the only live signal and says nothing more about the session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Pose {
+    /// In a Deep Session now.
+    Deep,
+    /// A Friend rang their Bell recently.
+    Belled,
+    /// A Rest Day, or Evening Lockdown.
+    Asleep,
+    /// Today's ritual is done.
+    Calm,
+    /// Their latest Receipt is Fell Off: the Cat is out of view.
+    Away,
+    #[default]
+    Idle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -74,6 +109,11 @@ pub struct Friend {
     /// Their week so far, counting only what you may see.
     #[serde(default)]
     pub week: Option<WeekFigures>,
+    #[serde(default)]
+    pub pose: Pose,
+    /// The dates of their Receipts you rang the Bell on, newest first.
+    #[serde(default)]
+    pub you_rang: Vec<NaiveDate>,
 }
 
 /// One closed day of a Friend, as the cloister sees it (`fixtures/receipts`).
@@ -224,5 +264,35 @@ mod tests {
         );
         assert!(workday.shutdown_delay);
         assert_eq!(friend.week.unwrap().breaches, 3);
+        assert_eq!(friend.pose, Pose::Idle, "an older view has no pose");
+    }
+
+    #[test]
+    fn poses_and_bells_are_read_from_the_backends_view() {
+        let view: CloisterView = serde_json::from_value(json!({
+            "cloister": {"id": "c1", "created_at": "2026-01-05T09:00:00Z", "invites": [],
+              "friends": [{"account": "a1", "display_name": "Ada", "host": true, "you": false,
+                "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
+                "pose": "belled", "you_rang": ["2026-01-09"]}]},
+            "bells": [{"by": "Ben", "date": "2026-01-08", "rung_at": "2026-01-09T10:00:00Z"}],
+            "removed_at": null
+        }))
+        .unwrap();
+        let ada = &view.cloister.unwrap().friends[0];
+        assert_eq!(ada.pose, Pose::Belled);
+        assert_eq!(ada.you_rang, [NaiveDate::from_ymd_opt(2026, 1, 9).unwrap()]);
+        assert_eq!(view.bells[0].by, "Ben");
+    }
+
+    #[test]
+    fn ringing_the_bell_names_the_friend_and_the_receipts_date() {
+        let ring = CloisterCommand::RingBell {
+            friend: "a1".into(),
+            date: NaiveDate::from_ymd_opt(2026, 1, 9).unwrap(),
+        };
+        assert_eq!(
+            serde_json::to_value(&ring).unwrap(),
+            json!({"type": "ring_bell", "friend": "a1", "date": "2026-01-09"})
+        );
     }
 }
