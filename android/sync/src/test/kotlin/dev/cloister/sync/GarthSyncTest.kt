@@ -44,6 +44,8 @@ class GarthSyncTest {
     fun theGarthAndTheCatAreReadAndNamedFromThePhone() = runBlocking {
         assumeTrue("needs a local Supabase", url != null && key != null)
         val ada = account("ada")
+        // The Devices & Account page lists this phone among the account's Devices.
+        assertEquals("ada", ada.devices().single { it.thisDevice }.name)
         val fresh = ada.garth()
         assertEquals(0, fresh.deepMinutes)
         assertTrue(fresh.pieces.isEmpty())
