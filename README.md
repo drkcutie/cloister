@@ -1,8 +1,10 @@
 # Cloister
 
-A cross-device blocker built on Cal Newport's *Deep Work*. It makes focused work unavoidable during the day, and once the day ends it makes not working unavoidable too.
+**The deep-work blocker you can audit.** Cloister makes focused work unavoidable during the day, and once the day ends it makes not working unavoidable too. It's built on Cal Newport's *Deep Work* and runs on macOS, Windows, Linux and Android.
 
-> Status: early. The rules engine and macOS enforcement service exist; there is no GUI yet.
+A blocker needs a lot of trust: a root service, a DNS filter, firewall rules, an Android VPN and accessibility access. Cloister's code is all here, so you don't have to take our word for what it does with them.
+
+> **Status: alpha.** The rules engine, the enforcement service on all three desktops, the desktop app, the Android app and Supabase sync all work and are tested. There are no signed release builds yet. Until there are, build from source (below).
 
 ## What it does
 
@@ -23,22 +25,42 @@ A cross-device blocker built on Cal Newport's *Deep Work*. It makes focused work
 | Android | Kotlin + Jetpack Compose | VPN DNS filter, accessibility-based app blocker, lock overlay, optional Device Owner *Hardcore Mode* |
 | Sync | Supabase | Postgres enforces the rules on the server; Devices keep enforcing offline |
 
+## Try it (safely)
+
+The dry-run service runs the real DNS filter on a high port and never touches your system DNS, firewall or hosts file.
+
+```sh
+# needs Rust (rustup), just, and on macOS full Xcode for GPUI's Metal shaders
+just dev        # dry-run service + desktop app
+just test       # Rust tests
+just            # every shortcut
+```
+
+Android, the backend and real installs are covered in [`android/README.md`](android/README.md), [`backend/README.md`](backend/README.md) and [`desktop/README.md`](desktop/README.md).
+
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `desktop/` | Rust workspace crates: rules engine, enforcement service, developer CLI. See [`desktop/README.md`](desktop/README.md). |
-| `android/` | Kotlin app (placeholder). |
-| `backend/` | Supabase project (placeholder). |
+| `desktop/` | Rust workspace crates: rules engine, enforcement service, desktop app, sync, CLI. See [`desktop/README.md`](desktop/README.md). |
+| `android/` | Kotlin app: rules engine, sync, VPN, app blocker. See [`android/README.md`](android/README.md). |
+| `backend/` | Supabase project: schema, row-level security, the rules as triggers. See [`backend/README.md`](backend/README.md). |
 | `fixtures/rules/` | Shared JSON rule scenarios run by every rules engine. See [`fixtures/README.md`](fixtures/README.md). |
 | `shared/` | Data shared by every platform, such as the built-in Blocklists. |
 | `scripts/` | Install scripts and root-only smoke tests. |
 
-## Docs
+## Contributing
+
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md). The easiest first contribution is a Blocklist change in [`shared/blocklists.json`](shared/blocklists.json); no Rust or Kotlin is needed.
 
 - [`GLOSSARY.md`](GLOSSARY.md): the project's vocabulary. Please use these terms.
 - [`docs/adr/`](docs/adr/): architecture decisions and the reasoning behind them.
+- Found a way to bypass a Block, or a security problem? See [`SECURITY.md`](SECURITY.md) and report it privately.
+
+## Supporting Cloister
+
+Cloister is free and open source, and it always will be: you can build it and self-host the backend yourself. Signed, auto-updating builds and a hosted sync service are planned as the paid way to use it, and that pays for the project. Until then, you can [sponsor the project on GitHub](https://github.com/sponsors/drkcutie).
 
 ## License
 
-[MIT](LICENSE)
+The code is under the [MIT License](LICENSE). The name "Cloister" and its logo aren't covered by that license; see [`TRADEMARKS.md`](TRADEMARKS.md) if you plan to distribute a fork.

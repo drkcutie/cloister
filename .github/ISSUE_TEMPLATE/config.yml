@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem or a way to bypass a Block
+    url: https://github.com/drkcutie/cloister/security/advisories/new
+    about: Report it privately, so the bypass isn't public before it's fixed.
+  - name: Question or idea
+    url: https://github.com/drkcutie/cloister/discussions
+    about: Ask a question or float an idea before opening an issue.
