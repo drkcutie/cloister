@@ -97,4 +97,26 @@ class GarthTest {
         assertEquals("Ana's Garth", GarthPage.friendTitle("Ana"))
         assertEquals("Shared by Ana. Only to look at: Garths are never compared.", GarthPage.friendLine("Ana"))
     }
+
+    @Test
+    fun theWeeklyReviewShowsThePiecesTheGarthGainedThisWeek() {
+        val garth = parse(
+            """{"deep_minutes": 540,
+                "pieces": [{"id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z"},
+                           {"id": "olive_tree_1", "earned_at": "2026-01-12T10:00:00Z"},
+                           {"id": "milestone_7", "earned_at": "2026-01-13T17:10:00Z"}],
+                "milestones": [{"streak": 7, "piece": "milestone_7", "date": "2026-01-13", "earned_at": "2026-01-13T17:10:00Z"}],
+                "this_week": ["olive_tree_1", "milestone_7"]}""",
+        )
+        val growth = WeekGrowth.of(garth)
+        assertEquals("Your Garth grew by 2 pieces this week.", growth.line)
+        assertEquals(listOf("olive_tree" to "Olive tree", "milestone" to "A Streak of 7"), growth.pieces.map { it.kind to it.label })
+        assertEquals(listOf(false, true), growth.pieces.map { it.milestone })
+
+        val one = WeekGrowth.of(garth.copy(thisWeek = listOf("olive_tree_1")))
+        assertEquals("Your Garth grew by 1 piece this week.", one.line)
+        val none = WeekGrowth.of(garth.copy(thisWeek = emptyList()))
+        assertEquals("No new pieces this week. Every Deep Hour adds one, and none are ever taken out.", none.line)
+        assertEquals(emptyList<WeekGrowth.Piece>(), none.pieces)
+    }
 }

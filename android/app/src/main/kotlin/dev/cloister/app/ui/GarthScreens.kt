@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.cloister.app.Rewards
 import dev.cloister.core.Garth
 import dev.cloister.core.GarthPage
+import dev.cloister.core.WeekGrowth
 import dev.cloister.sync.Device
 import dev.cloister.sync.friendGarth
 import java.time.ZoneId
@@ -94,6 +95,34 @@ private fun GarthBody(page: GarthPage) {
                 Text(piece.label, style = Type.label, color = c.ink, textAlign = TextAlign.Center)
                 Text(piece.earned, style = Type.label, color = c.ink2)
                 if (piece.newThisWeek) Tag("This week", Depth.d1, Depth.d5)
+            }
+        }
+    }
+}
+
+/**
+ * What the Garth gained this week (story 23), for the Weekly Review: the backend's `this_week`
+ * pieces with their art. Nothing shows until the Garth has been read.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WeekGrowthSection(garth: Garth?) {
+    val c = LocalColors.current
+    val growth = remember(garth) { garth?.let(WeekGrowth::of) } ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Eyebrow("Your Garth this week", c.ink2)
+        Text(growth.line, style = Type.body, color = c.ink)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (piece in growth.pieces) {
+                Column(
+                    Modifier.width(80.dp).background(if (piece.milestone) c.brassTint else c.surface).padding(6.dp)
+                        .semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PieceArt(piece.kind, size = 48.dp)
+                    Text(piece.label, style = Type.label, color = c.ink, textAlign = TextAlign.Center)
+                }
             }
         }
     }

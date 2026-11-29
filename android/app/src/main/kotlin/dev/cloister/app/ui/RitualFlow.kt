@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -391,6 +392,7 @@ private fun WeeklyReviewStep(summary: dev.cloister.core.WeekSummary, target: Int
         Eyebrow("Recorded", c.ink2)
         WeekRecords(summary)
     }
+    WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garth.collectAsState().value)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Eyebrow("Next week's target", c.ink2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -124,6 +124,37 @@ data class PieceTile(
     val newThisWeek: Boolean,
 )
 
+/**
+ * The Garth's growth this week, as the Weekly Review shows it (story 23): the pieces earned this
+ * local ISO week (`this_week`), in the order they were earned, and a line saying how many.
+ */
+data class WeekGrowth(
+    /** "Your Garth grew by 2 pieces this week." */
+    val line: String,
+    val pieces: List<Piece>,
+) {
+    data class Piece(
+        val id: String,
+        /** The art key ([GarthPage.pieceKind]). */
+        val kind: String,
+        /** "Olive tree", "A Streak of 7". */
+        val label: String,
+        val milestone: Boolean,
+    )
+
+    companion object {
+        fun of(g: Garth): WeekGrowth {
+            val pieces = g.thisWeek.map { Piece(it, GarthPage.pieceKind(it), GarthPage.label(it, g), g.isMilestone(it)) }
+            val line = when (pieces.size) {
+                0 -> "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
+                1 -> "Your Garth grew by 1 piece this week."
+                else -> "Your Garth grew by ${pieces.size} pieces this week."
+            }
+            return WeekGrowth(line, pieces)
+        }
+    }
+}
+
 /** What the Garth screen shows (the twin of `cloister_app_model::GarthPage`). */
 data class GarthPage(
     /** In the order they were earned. */
