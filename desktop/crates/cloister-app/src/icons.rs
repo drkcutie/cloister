@@ -1,7 +1,8 @@
 //! The app's asset source: the vendored Phosphor icons (`assets/icons/phosphor`, MIT), each
 //! embedded in both weights, and behind them gpui-kit's own bundled icons (the Checkbox tick,
 //! the Spinner, a Dialog's close button...), which its components ask for by their own paths.
-//! Draw a Phosphor icon with [`icon`], or through gpui-kit's `Icon` with [`Phosphor`].
+//! Draw a Phosphor icon through gpui-kit's `Icon` with [`Phosphor`]:
+//! `Icon::new(Phosphor(icon, weight))`.
 //!
 //! A new [`Icon`] variant fails to compile here until its two SVGs are vendored.
 
@@ -86,15 +87,6 @@ impl IconNamed for Phosphor {
     fn path(self) -> SharedString {
         self.0.path(self.1).into()
     }
-}
-
-/// `icon` in `weight`, `size` square, tinted `color`.
-pub fn icon(icon: Icon, weight: IconWeight, size: Pixels, color: Hsla) -> Svg {
-    svg()
-        .path(icon.path(weight))
-        .size(size)
-        .flex_none()
-        .text_color(color)
 }
 
 #[cfg(test)]

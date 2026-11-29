@@ -6,6 +6,8 @@
 
 use cloister_app_model::{loosening_note, pending_changes, Notice, SettingsField, SettingsForm};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::Sizable as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -182,39 +184,25 @@ pub(super) fn tabbed(this: &mut MainView, content: Div, cx: &mut Context<MainVie
     let p = cx.palette();
     let tabs = this.nav.tabs();
     let line = tabs.iter().find(|t| t.selected).map_or("", |t| t.line);
-    let row = div()
-        .flex()
-        .gap(space::S6)
-        .border_b_1()
-        .border_color(p.line)
-        .children(tabs.into_iter().map(|tab| {
-            let section = tab.section;
-            Type::Body
-                .apply(div())
-                .id(SharedString::from(format!("tab-{}", tab.title)))
-                .h(px(40.))
-                .flex()
-                .items_center()
-                // Sits on the row's line: the selected tab's rule covers it.
-                .mb(px(-1.))
-                .border_b_2()
-                .text_size(px(15.))
-                .cursor_pointer()
-                .map(|d| {
-                    if tab.selected {
-                        d.border_color(p.accent)
-                            .text_color(p.ink)
-                            .font_weight(FontWeight::SEMIBOLD)
-                    } else {
-                        d.border_color(transparent_black())
-                            .text_color(p.ink_2)
-                            .hover(|s| s.text_color(p.ink))
-                    }
-                })
-                .on_click(
-                    cx.listener(move |this, _, window, cx| this.show_tab(section, window, cx)),
-                )
-                .child(tab.title)
+    let sections: Vec<_> = tabs.iter().map(|t| t.section).collect();
+    // gpui-kit's underline TabBar: ink_2 tabs on the theme's 1 px line, the selected one in ink
+    // with the primary rule under it (theme.rs). Large is its 16 px, 44 px tall size.
+    let row = TabBar::new("settings-tabs")
+        .underline()
+        .large()
+        .w_full()
+        .when_some(tabs.iter().position(|t| t.selected), |bar, ix| {
+            bar.selected_index(ix)
+        })
+        .children(tabs.iter().map(|tab| {
+            Tab::new()
+                .label(tab.title)
+                .when(tab.selected, |t| t.font_weight(FontWeight::SEMIBOLD))
+        }))
+        .on_click(cx.listener(move |this, ix: &usize, window, cx| {
+            if let Some(&section) = sections.get(*ix) {
+                this.show_tab(section, window, cx);
+            }
         }));
     div()
         .px(space::S12)
