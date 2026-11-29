@@ -16,8 +16,8 @@ mod realtime;
 
 pub use backend::{Backend, Pkce, Session};
 pub use cloister::{
-    CloisterCommand, CloisterInfo, CloisterView, Friend, Invite, InvitePreview, PreviewFriend,
-    Receipt, ReceiptRitual, Verdict, WeekFigures,
+    Bell, CloisterCommand, CloisterInfo, CloisterView, Friend, Invite, InvitePreview, Pose,
+    PreviewFriend, Receipt, ReceiptRitual, Verdict, WeekFigures,
 };
 pub use device::{
     new_block_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary, Platform,

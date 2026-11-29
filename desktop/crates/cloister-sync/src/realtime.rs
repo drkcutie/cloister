@@ -1,6 +1,7 @@
 //! A minimal Supabase Realtime client (Phoenix channels, protocol vsn 1.0.0) for
-//! `postgres_changes` on the signed-in user's Blocks and Blocklist edits. Messages are hints: on each one the
-//! Device re-reads its Blocks over REST, so a missed message costs nothing but latency.
+//! `postgres_changes` on the signed-in user's Blocks and Blocklist edits, and on their
+//! `cloister_signals` row. Messages are hints: on each one the Device re-reads its Blocks (or
+//! the app its cloister view) over REST, so a missed message costs nothing but latency.
 
 use std::io::ErrorKind;
 use std::net::TcpStream;
@@ -14,7 +15,7 @@ use crate::{Backend, Error, Result, Session};
 
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(25);
 
-const TABLES: [&str; 12] = [
+const TABLES: [&str; 13] = [
     "blocks",
     "day_plans",
     "schedules",
@@ -27,6 +28,8 @@ const TABLES: [&str; 12] = [
     "shutdown_delays",
     "weekly_targets",
     "breaches",
+    // "Read the cloister view again": a Friend's Receipt, pose or membership changed, or a Bell.
+    "cloister_signals",
 ];
 
 pub(crate) struct Channel {
@@ -38,8 +41,8 @@ pub(crate) struct Channel {
 
 /// What arrived on the channel.
 pub(crate) enum Event {
-    /// A row the user can see changed.
-    Changed,
+    /// A row the user can see changed, in this table.
+    Changed(String),
     /// Nothing within the wait.
     Idle,
 }
@@ -121,7 +124,12 @@ impl Channel {
             self.last_heartbeat = Instant::now();
         }
         match self.read()? {
-            Some(msg) if msg["event"] == "postgres_changes" => Ok(Event::Changed),
+            Some(msg) if msg["event"] == "postgres_changes" => Ok(Event::Changed(
+                msg["payload"]["data"]["table"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+            )),
             Some(msg) if msg["event"] == "phx_error" || msg["event"] == "phx_close" => {
                 Err(Error::Offline(format!("channel closed: {msg}")))
             }

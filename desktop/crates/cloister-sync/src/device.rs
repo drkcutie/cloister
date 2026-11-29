@@ -136,6 +136,9 @@ pub enum SyncEvent {
     /// The mirror (and so the Enforcement) changed.
     StateChanged,
     SyncStatusChanged(SyncStatus),
+    /// Something the cloister view shows may have changed (a Friend's Receipt, pose or
+    /// membership, or a Bell): read it again with [`Device::cloister`].
+    CloisterChanged,
 }
 
 #[derive(Debug, Clone)]
@@ -536,9 +539,15 @@ impl Device {
         self.set_status(SyncStatus::Online);
         let (mut last_pull, mut last_report) = (Instant::now(), Instant::now());
         while !stop.load(Ordering::SeqCst) {
-            if let Event::Changed = channel.next()? {
-                self.pull()?;
-                last_pull = Instant::now();
+            match channel.next()? {
+                Event::Changed(table) if table == "cloister_signals" => {
+                    self.emit(SyncEvent::CloisterChanged);
+                }
+                Event::Changed(_) => {
+                    self.pull()?;
+                    last_pull = Instant::now();
+                }
+                Event::Idle => {}
             }
             if last_pull.elapsed() >= options.poll_every {
                 self.pull()?;

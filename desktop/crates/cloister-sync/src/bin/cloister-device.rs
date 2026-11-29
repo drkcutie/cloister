@@ -223,7 +223,8 @@ fn sync(device: &Device, enforcer: Option<&std::path::Path>) -> Result<(), Strin
     loop {
         match events.recv_timeout(Duration::from_secs(5)) {
             Ok(SyncEvent::SyncStatusChanged(s)) => println!("{}", s.label()),
-            Ok(SyncEvent::StateChanged) | Err(RecvTimeoutError::Timeout) => {}
+            Ok(SyncEvent::StateChanged | SyncEvent::CloisterChanged)
+            | Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return Ok(()),
         }
         // The service holds the planning too, so it starts planned Deep Sessions and Evening
