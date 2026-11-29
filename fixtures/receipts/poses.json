@@ -1,0 +1,133 @@
+{
+  "name": "poses",
+  "description": "A Friend's Cat takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), asleep (a Rest Day, or Evening Lockdown while today's ritual isn't completed), calm (today's ritual completed), away (the latest Receipt is Fell Off) and idle.",
+  "friends": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [
+          { "id": "novel-block", "starts_at": "2026-01-05T11:15:00Z", "ends_at": "2026-01-05T12:15:00Z", "blocklists": ["social"], "deep": true,
+            "intent": "The secret novel" }
+        ],
+        "day_plans": [
+          { "date": "2026-01-05", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "planned_deep_minutes": 200,
+            "slots": [
+              { "id": "m1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T10:00:00Z", "label": "Secret manuscript", "deep": true },
+              { "id": "m2", "starts_at": "2026-01-05T10:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "label": "Dentist", "deep": false }
+            ] }
+        ],
+        "schedules": [
+          { "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [
+              { "starts": "09:00", "ends": "10:00", "label": "Hidden deep work", "deep": true },
+              { "starts": "10:00", "ends": "17:00", "label": "Hidden shallow work", "deep": false }
+            ] }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "rituals": [{ "date": "2026-01-05", "completed_at": "2026-01-05T17:05:00Z" }]
+      }
+    },
+    { "name": "ben", "joined_at": "2026-01-05T00:00:00Z", "state": { "blocks": [] } },
+    { "name": "cid", "joined_at": "2026-01-05T00:00:00Z", "state": { "blocks": [] } }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-05T08:00:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "asleep", "receipts": [] }, "ben": { "pose": "idle" }, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T09:30:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "deep" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "idle" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T11:30:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "deep", "receipts": [] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T17:02:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "asleep", "receipts": [] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T17:10:00Z",
+      "viewer": "ben",
+      "expect": {
+        "ana": {
+          "pose": "calm",
+          "you_rang": [],
+          "receipts": [
+            { "date": "2026-01-05", "rest_day": false, "verdict": "fell_off", "deep_minutes": 120, "planned_deep_minutes": 200, "ritual": "completed", "shutdown_delay": false }
+          ]
+        },
+        "ben": {}, "cid": {}
+      }
+    },
+    {
+      "at": "2026-01-05T18:00:00Z",
+      "viewer": "ben",
+      "ring": [{ "by": "ben", "friend": "ana", "date": "2026-01-05", "reason": null }],
+      "expect": { "ana": { "pose": "belled", "you_rang": ["2026-01-05"] }, "ben": { "you_rang": [] }, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T19:59:00Z",
+      "viewer": "cid",
+      "ring": [{ "by": "ben", "friend": "ana", "date": "2026-01-05", "reason": "bell_already_rung" }],
+      "expect": { "ana": { "pose": "belled", "you_rang": [] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-05T20:00:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "calm" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T08:00:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "asleep" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T08:30:00Z",
+      "viewer": "cid",
+      "ring": [{ "by": "cid", "friend": "ana", "date": "2026-01-05", "reason": null }],
+      "expect": { "ana": { "pose": "belled", "you_rang": ["2026-01-05"] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T09:30:00Z",
+      "viewer": "cid",
+      "expect": { "ana": { "pose": "deep" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T10:15:00Z",
+      "viewer": "cid",
+      "expect": { "ana": { "pose": "belled" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T10:30:00Z",
+      "viewer": "cid",
+      "expect": { "ana": { "pose": "away" }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T10:30:00Z",
+      "viewer": "ana",
+      "bells": [
+        { "by": "cid", "date": "2026-01-05", "rung_at": "2026-01-06T08:30:00Z" },
+        { "by": "ben", "date": "2026-01-05", "rung_at": "2026-01-05T18:00:00Z" }
+      ],
+      "expect": { "ana": { "pose": "away", "you_rang": [] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-10T12:00:00Z",
+      "viewer": "ben",
+      "expect": { "ana": { "pose": "asleep" }, "ben": {}, "cid": {} }
+    }
+  ]
+}
