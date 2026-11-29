@@ -657,13 +657,7 @@ pub fn open_main_window(cx: &mut App) {
         ..Default::default()
     };
     if onboarding::wanted() {
-        if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| onboarding::OnboardingView::new(window, cx))
-        }) {
-            eprintln!("cloister-app: opening the window failed: {e}");
-        }
-        cx.activate(true);
-        return;
+        return onboarding::open(cx);
     }
     if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| {
