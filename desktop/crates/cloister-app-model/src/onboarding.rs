@@ -321,6 +321,24 @@ impl OnboardingJournal {
         self.finished.insert(step);
     }
 
+    /// The opener was answered but the answers haven't reached the account yet.
+    pub fn has_pending_pulls(&self) -> bool {
+        self.pulls.is_some() && !self.pulls_applied
+    }
+
+    /// Send the opener's answers to `rules` (the account) if they are still waiting: during
+    /// onboarding, and from the main window afterwards, so answers that couldn't be sent
+    /// before onboarding's window closed aren't lost. `Ok(true)` when sent now (save the
+    /// journal), `Ok(false)` when nothing waits; on `Err` they wait for the next try.
+    pub fn send_pulls(&mut self, rules: &impl Rules) -> Result<bool, Notice> {
+        if !self.has_pending_pulls() {
+            return Ok(false);
+        }
+        OpenerForm::from_journal(self).apply(rules)?;
+        self.pulls_applied = true;
+        Ok(true)
+    }
+
     /// `$CLOISTER_ONBOARDING_JOURNAL`, else a file in the user's data directory.
     pub fn path_from_env() -> PathBuf {
         std::env::var_os("CLOISTER_ONBOARDING_JOURNAL")

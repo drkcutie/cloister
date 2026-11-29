@@ -8,8 +8,8 @@ use std::time::Duration;
 use chrono::Utc;
 use cloister_app_model::{
     devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, BellLog,
-    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
-    SocketEnforcer, Suggestion, SystemApps, Today, TodayPage, View,
+    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, OnboardingJournal, Rules,
+    ServiceRules, SocketEnforcer, Suggestion, SystemApps, Today, TodayPage, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{
@@ -36,6 +36,9 @@ pub struct Cloister {
     blocklists: Blocklists<Box<dyn Rules>>,
     /// The last notice from the Blocklists screen.
     pub blocklists_notice: Option<Notice>,
+    /// Whether sending onboarding's waiting answers has failed here already (said once; it is
+    /// still tried again with every Devices read).
+    pulls_noticed: bool,
     /// This Device's account, when the backend is configured and it is signed in.
     account: Option<Device>,
     devices: Vec<DeviceSummary>,
@@ -51,6 +54,23 @@ pub struct Cloister {
     /// Whether the app wears Night (Evening Lockdown, Rest Days), and the settle under way.
     night: bool,
     _settle: Option<Task<()>>,
+}
+
+/// Send the opener's answers still waiting in onboarding's journal to the account (the model
+/// decides whether any wait). The notice when they couldn't be sent; they wait for next time.
+fn send_pending_pulls(device: Device) -> Option<Notice> {
+    let path = OnboardingJournal::path_from_env();
+    let mut journal = OnboardingJournal::load(&path);
+    match journal.send_pulls(&AccountRules(device)) {
+        Ok(false) => None,
+        Ok(true) => {
+            if let Err(e) = journal.save(&path) {
+                eprintln!("cloister-app: remembering the Distraction Lists were set failed: {e}");
+            }
+            None
+        }
+        Err(notice) => Some(notice),
+    }
 }
 
 /// `CLOISTER_NIGHT=on` wears Night whatever the hour, for screenshots and manual checks.
@@ -100,6 +120,20 @@ impl Cloister {
                     since_devices = Duration::ZERO;
                     let account = this.update(cx, |this, _| this.account.clone());
                     if let Ok(Some(device)) = account {
+                        // The opener's answers onboarding couldn't send before it closed.
+                        let pending = device.clone();
+                        let unsent = cx
+                            .background_spawn(async move { send_pending_pulls(pending) })
+                            .await;
+                        if let Some(notice) = unsent {
+                            let _ = this.update(cx, |this, cx| {
+                                if !this.pulls_noticed {
+                                    this.pulls_noticed = true;
+                                    this.blocklists_notice = Some(notice);
+                                    cx.notify();
+                                }
+                            });
+                        }
                         let listed = cx.background_spawn(async move { device.devices() }).await;
                         if let Ok(devices) = listed {
                             let _ = this.update(cx, |this, cx| {
@@ -158,6 +192,7 @@ impl Cloister {
             notice: None,
             blocklists,
             blocklists_notice: None,
+            pulls_noticed: false,
             account,
             devices: Vec::new(),
             cloister: None,

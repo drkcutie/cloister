@@ -266,19 +266,17 @@ impl OnboardingView {
     }
 
     /// Send the opener's answers to the account once signed in (they wait in the journal till
-    /// then). Not sent yet stays in the journal and is tried again at the next step.
+    /// then). Not sent yet stays in the journal and is tried again at the next step, and after
+    /// onboarding by the main window (`state::send_pending_pulls`).
     fn apply_pulls(&mut self) {
-        if self.journal.pulls.is_none() || self.journal.pulls_applied {
+        if !self.journal.has_pending_pulls() {
             return;
         }
         let Some(device) = self.device.clone().filter(Device::is_signed_in) else {
             return;
         };
-        match self.opener.apply(&AccountRules(device)) {
-            Ok(()) => {
-                self.journal.pulls_applied = true;
-                self.save_journal();
-            }
+        match self.journal.send_pulls(&AccountRules(device)) {
+            Ok(_) => self.save_journal(),
             Err(notice) => self.notice = Some(notice),
         }
     }

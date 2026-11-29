@@ -402,6 +402,57 @@ fn an_answer_that_cant_be_sent_is_a_calm_notice() {
 }
 
 #[test]
+fn answers_that_couldnt_be_sent_wait_in_the_journal_and_go_once_the_account_is_reachable() {
+    struct Offline;
+    impl Rules for Offline {
+        fn state(&self) -> Result<(State, DateTime<Utc>), Notice> {
+            Err(Notice::unreachable())
+        }
+        fn send(&self, _: &Command) -> Result<Result<(), String>, Notice> {
+            Err(Notice::unreachable())
+        }
+    }
+    let mut journal = OnboardingJournal {
+        pulls: Some(["video".to_string()].into()),
+        ..OnboardingJournal::default()
+    };
+    // Onboarding finished offline: the window closes, the answers stay in the journal.
+    assert!(journal.has_pending_pulls());
+    assert!(journal.send_pulls(&Offline).is_err());
+    assert!(journal.has_pending_pulls());
+
+    // The main window, signed in, tries again.
+    let now: DateTime<Utc> = "2026-11-30T10:00:00Z".parse().unwrap();
+    let engine = Engine {
+        state: RefCell::new(State::default()),
+        now,
+    };
+    assert_eq!(journal.send_pulls(&engine), Ok(true), "sent now: save it");
+    assert!(!journal.has_pending_pulls());
+    let tomorrow = now + chrono::Duration::days(1);
+    assert_eq!(
+        distraction_ids_in_force(&engine.state.borrow(), tomorrow),
+        ["video".to_string()].into_iter().collect()
+    );
+    assert_eq!(journal.send_pulls(&Offline), Ok(false), "sent once only");
+}
+
+#[test]
+fn with_no_answers_there_is_nothing_to_send() {
+    assert!(!OnboardingJournal::default().has_pending_pulls());
+    struct Unused;
+    impl Rules for Unused {
+        fn state(&self) -> Result<(State, DateTime<Utc>), Notice> {
+            panic!("not asked")
+        }
+        fn send(&self, _: &Command) -> Result<Result<(), String>, Notice> {
+            panic!("nothing to send")
+        }
+    }
+    assert_eq!(OnboardingJournal::default().send_pulls(&Unused), Ok(false));
+}
+
+#[test]
 fn the_blocked_site_scene_shows_one_of_your_ticked_sites() {
     let mut opener = OpenerForm::new();
     opener.toggle("video");
