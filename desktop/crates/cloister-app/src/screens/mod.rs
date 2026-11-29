@@ -1,8 +1,8 @@
 //! The main window. One view, [`MainView`], picks the screen: Today (Begin, with the Depth
 //! Rating prompt when one is owed, or the running Deep Session), the Day Plan, the Weekly
-//! Review, the Garth, the cloister, or one of the Settings pages (Workday, Blocking, Cat &
-//! Garth, Devices & Account),
-//! chosen in the sidebar. A celebration, when one is owed, plays over whichever is showing.
+//! Review, the Garth, the cloister (or a Friend's shared Garth opened from it), or one of the
+//! Settings pages (Workday, Blocking, Cloister, Cat & Garth, Devices & Account), chosen in the
+//! sidebar. A celebration, when one is owed, plays over whichever is showing.
 //!
 //! To add a screen: add a module here with a `render_*` function taking `&mut MainView`
 //! (or a separate `Render` entity if it owns inputs), and choose it in `MainView::render`.
@@ -11,9 +11,11 @@ mod begin;
 mod blocklists;
 mod cat_garth;
 mod cloister;
+mod cloister_settings;
 pub(crate) mod day_plan;
 mod devices;
 mod ended;
+mod friend_garth;
 pub(crate) mod garth;
 mod onboarding;
 mod rating;
@@ -29,7 +31,8 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use cloister_app_model::{
     cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
-    GarthScreen, Hold, InviteHold, Length, Moment, Notice, SettingsForm, SettingsSection,
+    CloisterSettings, FriendGarth, GarthScreen, Hold, InviteHold, Length, Moment, Notice,
+    SettingsForm, SettingsSection,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -87,6 +90,10 @@ pub struct MainView {
     cat_name: Entity<InputState>,
     cat_form: Option<CatNameForm>,
     cat_notice: Option<Notice>,
+    /// The Garth sharing switch, and whose names on the Cloister screen open a Garth.
+    cloister_settings: CloisterSettings,
+    /// A Friend's shared Garth opened from their name; shown over the Cloister screen.
+    friend_garth: Option<FriendGarth>,
     form: BeginForm,
     intent: Entity<InputState>,
     custom: Entity<InputState>,
@@ -179,6 +186,7 @@ impl MainView {
                 Ok("devices") => Screen::Settings(SettingsSection::DevicesAndAccount),
                 Ok("cat-garth") => Screen::Settings(SettingsSection::CatAndGarth),
                 Ok("cloister") => Screen::Cloister,
+                Ok("cloister-settings") => Screen::Settings(SettingsSection::Cloister),
                 Ok("day-plan") => Screen::DayPlan,
                 Ok("weekly-review") => Screen::WeeklyReview,
                 Ok("settings" | "workday") => Screen::Settings(SettingsSection::Workday),
@@ -205,6 +213,8 @@ impl MainView {
             cat_name,
             cat_form: None,
             cat_notice: None,
+            cloister_settings: CloisterSettings::default(),
+            friend_garth: None,
             form: BeginForm::default(),
             intent,
             custom,
@@ -253,6 +263,19 @@ impl MainView {
         if matches!(screen, Screen::Garth | Screen::WeeklyReview) {
             // Refreshes the Garth; the Weekly Review's look back may be owed.
             self.check_celebrations(window, cx);
+        }
+        self.friend_garth = None;
+        if matches!(
+            screen,
+            Screen::Cloister | Screen::Settings(SettingsSection::Cloister)
+        ) {
+            self.cloister_settings.notice = None;
+            if let Some(device) = self.cloister.read(cx).account().cloned() {
+                self.cloister_settings.refresh(&device);
+                if screen != Screen::Cloister {
+                    self.cloister_screen.refresh(&device);
+                }
+            }
         }
         if screen == Screen::Cloister {
             self.cloister_screen.notice = None;
@@ -509,6 +532,21 @@ impl Render for MainView {
                 let content = garth::render(self, cx);
                 root.child(ui::fade_in(
                     "garth",
+                    sidebar::with_sidebar(self, &view, content, cx),
+                ))
+            }
+            (Screen::Cloister, _) if self.friend_garth.is_some() => {
+                let friend = self.friend_garth.clone().expect("checked");
+                let content = friend_garth::render(self, &friend, cx);
+                root.child(ui::fade_in(
+                    "friend-garth",
+                    sidebar::with_sidebar(self, &view, content, cx),
+                ))
+            }
+            (Screen::Settings(SettingsSection::Cloister), _) => {
+                let content = cloister_settings::render(self, cx);
+                root.child(ui::fade_in(
+                    "cloister-settings",
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }

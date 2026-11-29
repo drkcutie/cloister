@@ -1,7 +1,8 @@
 //! Whose Garth an account can read, against a local Supabase (`backend/scripts/test.sh`), with
 //! several accounts at once (Seam 2): `public.garth()` only ever returns the signed-in account's
-//! own, and a Friend's Garth isn't in the cloister view. How a
-//! Garth grows is pinned by `fixtures/garth`; these tests are about who sees it.
+//! own, a Friend's Garth isn't in the cloister view, and `public.friend_garth()` shows it only
+//! while that Friend shares it and is in your cloister. How a Garth grows is pinned by
+//! `fixtures/garth`; these tests are about who sees it.
 
 mod common;
 
@@ -81,7 +82,11 @@ fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() 
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);
     db.act_as(&ben);
-    assert_eq!(db.garth()["cat"]["name"], json!(null), "Ben's Cat is his own");
+    assert_eq!(
+        db.garth()["cat"]["name"],
+        json!(null),
+        "Ben's Cat is his own"
+    );
     let view = db.view().to_string();
     assert!(
         !view.contains("Pumpkin"),
@@ -90,8 +95,163 @@ fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() 
 
     db.act_as(&ada);
     db.expect(json!({"type": "set_cat_name", "name": "   "}), None);
-    assert_eq!(db.garth()["cat"]["name"], json!(null), "a blank name clears it");
+    assert_eq!(
+        db.garth()["cat"]["name"],
+        json!(null),
+        "a blank name clears it"
+    );
     db.expect(json!({"type": "set_cat_name", "name": "Pumpkin"}), None);
     db.expect(json!({"type": "set_cat_name", "name": null}), None);
     assert_eq!(db.garth()["cat"]["name"], json!(null));
+}
+
+/// Ada (Host) and Ben in one cloister, Cy outside it; Ada has two Deep Hours, so two pieces.
+fn ada_ben_and_cy(db: &mut Accounts) -> (String, String, String) {
+    let (ada, ben, cy) = (
+        db.new_account("ada"),
+        db.new_account("ben"),
+        db.new_account("cy"),
+    );
+    db.at("2026-03-02T09:00:00Z");
+    db.act_as(&ada);
+    db.expect(
+        json!({"type": "start_block", "block_id": "ada-1", "minutes": 120}),
+        None,
+    );
+    let token = db.start_with_invite(&ada);
+    db.join(&ben, &token);
+    db.at("2026-03-02T12:00:00Z");
+    (ada, ben, cy)
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn sharing_and_stopping_take_effect_immediately() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, ben, _) = ada_ben_and_cy(&mut db);
+
+    db.act_as(&ben);
+    assert_eq!(db.friend_garth(&ada), None, "off by default (ADR 0006)");
+
+    db.act_as(&ada);
+    db.expect(json!({"type": "share_garth"}), None);
+    let mut own = db.garth();
+    // A shared Garth is the Garth alone: Ada's Cat comes with her own public.garth() only.
+    own.as_object_mut().unwrap().remove("cat");
+    db.act_as(&ben);
+    let shared = db.friend_garth(&ada).expect("shown at once");
+    assert_eq!(shared, own, "the same Garth Ada sees");
+    assert_eq!(shared["deep_minutes"], 120);
+
+    // At the same instant: stopping is a tightening and needs no wait either.
+    db.act_as(&ada);
+    db.expect(json!({"type": "stop_sharing_garth"}), None);
+    db.act_as(&ben);
+    assert_eq!(db.friend_garth(&ada), None, "hidden at once");
+
+    db.act_as(&ada);
+    db.expect(json!({"type": "stop_sharing_garth"}), None);
+    db.expect(
+        json!({"type": "share_garth", "with": "ben"}),
+        Some("invalid_command"),
+    );
+    db.act_as(&ben);
+    assert_eq!(
+        db.friend_garth(&ada),
+        None,
+        "a refused command shares nothing"
+    );
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn row_level_security_hides_an_unshared_garth_from_friends_and_non_friends() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, ben, cy) = ada_ben_and_cy(&mut db);
+
+    // Unshared: Ben (a Friend) and Cy (not one) see neither the Garth nor that it exists.
+    for viewer in [&ben, &cy] {
+        db.act_as(viewer);
+        assert_eq!(db.friend_garth(&ada), None);
+        assert_eq!(db.visible_rows("garth_shares"), 0);
+        // The records it grows from stay Ada's alone.
+        assert_eq!(db.visible_rows("blocks"), 0);
+    }
+    db.act_as(&ada);
+    assert_eq!(db.visible_rows("garth_shares"), 0, "nothing is shared yet");
+
+    db.expect(json!({"type": "share_garth"}), None);
+    assert_eq!(
+        db.visible_rows("garth_shares"),
+        1,
+        "your own sharing switch"
+    );
+    db.act_as(&ben);
+    assert_eq!(
+        db.visible_rows("garth_shares"),
+        1,
+        "a Friend sees Ada shares"
+    );
+    assert!(db.friend_garth(&ada).is_some());
+    // Shared with the cloister only: Cy, outside it, still sees nothing.
+    db.act_as(&cy);
+    assert_eq!(db.friend_garth(&ada), None);
+    assert_eq!(db.visible_rows("garth_shares"), 0);
+
+    // Nobody writes the sharing switch but through the command.
+    for viewer in [&ada, &ben, &cy] {
+        db.act_as(viewer);
+        let insert = format!(
+            "insert into public.garth_shares (user_id, shared_at) values ('{viewer}', now())"
+        );
+        assert_eq!(db.refused(&insert).as_deref(), Some("42501"), "{viewer}");
+        assert_eq!(
+            db.refused("delete from public.garth_shares").as_deref(),
+            Some("42501")
+        );
+    }
+    db.act_as(&ben);
+    assert!(db.friend_garth(&ada).is_some(), "still shared");
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn a_former_friend_cant_see_a_shared_garth() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, ben, cy) = ada_ben_and_cy(&mut db);
+    let token = db.invite(&ada);
+    db.join(&cy, &token);
+    db.act_as(&ada);
+    db.expect(json!({"type": "share_garth"}), None);
+    for friend in [&ben, &cy] {
+        db.act_as(friend);
+        assert!(db.friend_garth(&ada).is_some(), "shared with every Friend");
+    }
+
+    // Removed by the Host: at once.
+    db.act_as(&ada);
+    db.expect(json!({"type": "remove_friend", "account": cy}), None);
+    db.act_as(&cy);
+    assert_eq!(db.friend_garth(&ada), None);
+    assert_eq!(db.visible_rows("garth_shares"), 0);
+
+    // Leaving: a full Friend until it takes effect (Ben has no settings: his next midnight).
+    db.act_as(&ben);
+    db.expect(json!({"type": "leave_cloister"}), None);
+    assert!(
+        db.friend_garth(&ada).is_some(),
+        "still a Friend until it takes effect"
+    );
+    db.at("2026-03-03T00:00:00Z");
+    assert_eq!(db.friend_garth(&ada), None);
+    assert_eq!(db.visible_rows("garth_shares"), 0);
+
+    // Nor does Ada see a former Friend's, if they share.
+    db.expect(json!({"type": "share_garth"}), None);
+    db.act_as(&ada);
+    assert_eq!(db.friend_garth(&ben), None);
+    assert_eq!(db.visible_rows("garth_shares"), 1, "only her own");
 }

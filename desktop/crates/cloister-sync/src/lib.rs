@@ -25,7 +25,9 @@ pub use device::{
     new_block_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary, Platform,
     SyncEvent, SyncHandle, SyncOptions, SyncStatus, STALE_AFTER,
 };
-pub use garth::{Cat, CatPose, Garth, GarthPiece, Milestone, SetCatName};
+pub use garth::{
+    Cat, CatPose, Garth, GarthCommand, GarthPiece, GarthSharing, Milestone, SetCatName,
+};
 pub use loopback::LoopbackRedirect;
 pub use mirror::Mirror;
 

@@ -114,43 +114,47 @@ impl GarthScreen {
     }
 
     pub fn page(&self, zone: &Zone) -> GarthPage {
-        let g = &self.garth;
-        let pieces: Vec<PieceTile> = g
-            .pieces
+        page_of(&self.garth, zone)
+    }
+}
+
+/// What a Garth screen shows of `g`: yours, or a Friend's they share.
+pub(crate) fn page_of(g: &Garth, zone: &Zone) -> GarthPage {
+    let pieces: Vec<PieceTile> = g
+        .pieces
+        .iter()
+        .map(|p| PieceTile {
+            id: p.id.clone(),
+            kind: piece_kind(&p.id).to_string(),
+            label: label(&p.id, g),
+            earned: day(p.earned_at, zone),
+            milestone: g.milestones.iter().any(|m| m.piece == p.id),
+            new_this_week: g.this_week.contains(&p.id),
+        })
+        .collect();
+    let deep = chrono::Duration::minutes(g.deep_minutes.into());
+    let to_next = PIECE_MINUTES - g.deep_minutes % PIECE_MINUTES;
+    GarthPage {
+        cat: cat_view(CatScene::Garth, &g.cat),
+        summary: if pieces.is_empty() {
+            "Your Garth grows a piece with every Deep Hour, and never loses one.".into()
+        } else {
+            format!("{} from {} of deep work.", count(pieces.len()), hours(deep))
+        },
+        next_piece: format!(
+            "{} of deep work to the next piece.",
+            hours(chrono::Duration::minutes(to_next.into()))
+        ),
+        this_week: (!g.this_week.is_empty())
+            .then(|| format!("{} this week.", count(g.this_week.len()))),
+        milestones: g
+            .milestones
             .iter()
-            .map(|p| PieceTile {
-                id: p.id.clone(),
-                kind: piece_kind(&p.id).to_string(),
-                label: label(&p.id, g),
-                earned: day(p.earned_at, zone),
-                milestone: g.milestones.iter().any(|m| m.piece == p.id),
-                new_this_week: g.this_week.contains(&p.id),
+            .map(|m| {
+                let date = m.date.format("%a %-d %b");
+                format!("A Streak of {}, reached {date}.", m.streak)
             })
-            .collect();
-        let deep = chrono::Duration::minutes(g.deep_minutes.into());
-        let to_next = PIECE_MINUTES - g.deep_minutes % PIECE_MINUTES;
-        GarthPage {
-            cat: cat_view(CatScene::Garth, &g.cat),
-            summary: if pieces.is_empty() {
-                "Your Garth grows a piece with every Deep Hour, and never loses one.".into()
-            } else {
-                format!("{} from {} of deep work.", count(pieces.len()), hours(deep))
-            },
-            next_piece: format!(
-                "{} of deep work to the next piece.",
-                hours(chrono::Duration::minutes(to_next.into()))
-            ),
-            this_week: (!g.this_week.is_empty())
-                .then(|| format!("{} this week.", count(g.this_week.len()))),
-            milestones: g
-                .milestones
-                .iter()
-                .map(|m| {
-                    let date = m.date.format("%a %-d %b");
-                    format!("A Streak of {}, reached {date}.", m.streak)
-                })
-                .collect(),
-            pieces,
-        }
+            .collect(),
+        pieces,
     }
 }

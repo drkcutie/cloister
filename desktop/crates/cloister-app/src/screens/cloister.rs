@@ -2,10 +2,12 @@
 //! or join with a pasted code, seeing who's in and what Friends see before accepting. Inside,
 //! every Friend with their latest verdict, its line, their Streak,
 //! the weekly view, each Friend's Receipt history, the invite to copy, leaving (at your next
-//! Workday Start) and, for the Host, removal. The backend decides everything; the view logic is
-//! in cloister-app-model.
+//! Workday Start) and, for the Host, removal. A Friend who shares their Garth has a name that
+//! opens it. The backend decides everything; the view logic is in cloister-app-model.
 
-use cloister_app_model::{CloisterPage, FriendRow, InviteHold, Notice, ReceiptRow, ReceiptVerdict};
+use cloister_app_model::{
+    CloisterPage, FriendGarth, FriendRow, InviteHold, Notice, ReceiptRow, ReceiptVerdict,
+};
 use gpui_kit::component::input::Input;
 use gpui_kit::*;
 
@@ -188,12 +190,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                                     .flex()
                                     .items_center()
                                     .gap(space::S2)
-                                    .child(
-                                        Type::Body
-                                            .apply(div())
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(f.name.clone()),
-                                    )
+                                    .child(friend_name(this, &p, &f, cx))
                                     .children(f.tags.iter().map(|t| ui::tag(&p, t))),
                             )
                             .child(label(&p, f.streak.clone()))
@@ -280,6 +277,34 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 )
         }
     }
+}
+
+/// A Friend's name. While they share their Garth with you it opens it, alone on the screen
+/// and only to look at (ADR 0006); otherwise it is just their name.
+fn friend_name(
+    this: &MainView,
+    p: &Palette,
+    f: &FriendRow,
+    cx: &mut Context<MainView>,
+) -> Stateful<Div> {
+    let name = Type::Body
+        .apply(div())
+        .id(ElementId::Name(format!("name-{}", f.account).into()))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(f.name.clone());
+    if f.tags.contains(&"You") || !this.cloister_settings.can_open(&f.account) {
+        return name;
+    }
+    let (account, display) = (f.account.clone(), f.name.clone());
+    name.underline()
+        .text_decoration_color(p.brass)
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if let Some(device) = this.cloister.read(cx).account().cloned() {
+                this.friend_garth = Some(FriendGarth::open(&device, &account, &display));
+            }
+            cx.notify();
+        }))
 }
 
 /// A verdict beside its square, then its line: "Locked In · Fri 9 Jan", "The plan held."

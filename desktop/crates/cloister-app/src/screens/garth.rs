@@ -89,7 +89,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         })
 }
 
-fn label(p: &Palette, text: String) -> Div {
+pub(super) fn label(p: &Palette, text: String) -> Div {
     Type::Label
         .apply(div())
         .font_weight(FontWeight::NORMAL)
@@ -99,7 +99,7 @@ fn label(p: &Palette, text: String) -> Div {
 
 /// The courtyard: a band of sky (pale by Day, dark with a few stars at Night), then the pieces
 /// on the cloister's flagged ground, enclosed by its walk.
-fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
+pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
     let sky = div()
         .h(px(40.))
         .relative()

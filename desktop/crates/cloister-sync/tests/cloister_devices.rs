@@ -7,7 +7,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use cloister_core::Command;
-use cloister_sync::{CloisterCommand, CommandOutcome, Device, DeviceInfo, InvitePreview, Platform};
+use cloister_sync::{
+    CloisterCommand, CommandOutcome, Device, DeviceInfo, GarthCommand, GarthSharing, InvitePreview,
+    Platform,
+};
 
 fn signed_in(dir: &Path, name: &str) -> Device {
     let backend = common::backend();
@@ -164,4 +167,52 @@ fn a_device_reads_its_own_garth() {
     assert!(garth.pieces.is_empty() && garth.milestones.is_empty());
     assert!(garth.this_week.is_empty());
     assert_eq!(ben.garth().unwrap(), cloister_sync::Garth::default());
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn a_device_opens_a_friends_garth_only_while_they_share_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
+    ada.send_cloister(&CloisterCommand::StartCloister { display_name: None })
+        .unwrap();
+    ada.send_cloister(&CloisterCommand::CreateInvite).unwrap();
+    let token = ada.cloister().unwrap().cloister.unwrap().invites[0]
+        .token
+        .clone();
+    ben.send_cloister(&CloisterCommand::AcceptInvite {
+        token,
+        display_name: None,
+    })
+    .unwrap();
+    let ada_id = ada.cloister().unwrap().cloister.unwrap().friends[0]
+        .account
+        .clone();
+
+    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None, "off by default");
+    assert_eq!(ada.account_id(), Some(ada_id.clone()));
+    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
+
+    assert_eq!(
+        ada.send_garth(GarthCommand::ShareGarth).unwrap(),
+        CommandOutcome::Accepted
+    );
+    let ada_shares = GarthSharing {
+        you: true,
+        friends: vec![],
+    };
+    assert_eq!(ada.garth_sharing().unwrap(), ada_shares);
+    let ben_sees = GarthSharing {
+        you: false,
+        friends: vec![ada_id.clone()],
+    };
+    assert_eq!(ben.garth_sharing().unwrap(), ben_sees);
+    assert_eq!(
+        ben.friend_garth(&ada_id).unwrap(),
+        Some(ada.garth().unwrap())
+    );
+
+    ada.send_garth(GarthCommand::StopSharingGarth).unwrap();
+    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None);
+    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
 }

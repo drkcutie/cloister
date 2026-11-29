@@ -247,6 +247,7 @@ pub fn pending_changes(state: &State, now: DateTime<Utc>, zone: &Zone) -> Vec<St
 pub enum SettingsSection {
     Workday,
     Blocking,
+    Cloister,
     CatAndGarth,
     DevicesAndAccount,
 }
@@ -261,15 +262,18 @@ pub enum SettingsField {
     DeepHoursTarget,
     Blocklists,
     QuitSocialBlock,
+    Friends,
+    GarthSharing,
     CatName,
     Devices,
     SignIn,
 }
 
 impl SettingsSection {
-    pub const ALL: [SettingsSection; 4] = [
+    pub const ALL: [SettingsSection; 5] = [
         SettingsSection::Workday,
         SettingsSection::Blocking,
+        SettingsSection::Cloister,
         SettingsSection::CatAndGarth,
         SettingsSection::DevicesAndAccount,
     ];
@@ -278,6 +282,7 @@ impl SettingsSection {
         match self {
             SettingsSection::Workday => "Workday",
             SettingsSection::Blocking => "Blocking",
+            SettingsSection::Cloister => "Cloister",
             SettingsSection::CatAndGarth => "Cat & Garth",
             SettingsSection::DevicesAndAccount => "Devices & Account",
         }
@@ -291,6 +296,7 @@ impl SettingsSection {
             SettingsSection::Blocking => {
                 "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
             }
+            SettingsSection::Cloister => "Your Friends, and whether they can open your Garth.",
             SettingsSection::CatAndGarth => "Your Cat's name, kept on every Device.",
             SettingsSection::DevicesAndAccount => {
                 "The Devices that enforce your Blocks, and signing in on this one."
@@ -309,6 +315,7 @@ impl SettingsSection {
                 DeepHoursTarget,
             ],
             SettingsSection::Blocking => &[Blocklists, QuitSocialBlock],
+            SettingsSection::Cloister => &[Friends, GarthSharing],
             SettingsSection::CatAndGarth => &[CatName],
             SettingsSection::DevicesAndAccount => &[Devices, SignIn],
         }
