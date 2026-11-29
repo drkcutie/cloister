@@ -514,23 +514,84 @@ impl ScheduleForm {
             return notice;
         }
         let state = backend.state().unwrap_or_default();
+        // A day can't move to its own Schedule until the shared one has let go of it (the
+        // rules refuse overlapping Schedules), so a failure partway could leave a Workday with
+        // none: the week is then put back as it was.
+        let mut applied = vec![];
         for command in self.commands(&state, backend.server_time()) {
-            match backend.send(&command) {
-                Ok(None) => {}
-                Ok(Some(code)) => {
-                    *self = ScheduleForm::open(backend);
-                    return refusal(&code);
+            let (failed, refused) = match backend.send(&command) {
+                Ok(None) => {
+                    applied.push(command);
+                    continue;
                 }
-                Err(_) => {
-                    return Notice::what_is_so(
-                        "The Schedule wasn't saved: the backend can't be reached.",
-                    )
-                }
+                Ok(Some(code)) => (refusal(&code), true),
+                Err(_) => (
+                    Notice::what_is_so("The Schedule wasn't saved: the backend can't be reached."),
+                    false,
+                ),
+            };
+            let restored = put_back(&state, &applied, backend);
+            // Refused: the week as it is. Unreachable: the edits wait for another try, unless
+            // the week couldn't be put back; then the form shows what the backend has.
+            if refused || !restored {
+                *self = ScheduleForm::open(backend);
             }
+            return failed;
         }
         *self = ScheduleForm::open(backend);
         Notice::recorded("Schedule saved.")
     }
+}
+
+/// Undo the `applied` part of a save: Schedules it made let go of their days, then the ones it
+/// changed are put back as they were in `before`. False if the backend didn't take it all.
+fn put_back(before: &State, applied: &[Command], backend: &impl PlanBackend) -> bool {
+    let mut touched: Vec<&str> = vec![];
+    for command in applied {
+        if let Command::PutSchedule { schedule_id, .. } = command {
+            if !touched.contains(&schedule_id.as_str()) {
+                touched.push(schedule_id);
+            }
+        }
+    }
+    let original = |id: &str| before.schedules.iter().find(|s| s.id == id);
+    // Made by the save: emptied first, so the originals have their days free again.
+    let emptied = touched
+        .iter()
+        .filter(|id| original(id).is_none())
+        .filter_map(|id| {
+            applied.iter().rev().find_map(|c| match c {
+                Command::PutSchedule {
+                    schedule_id,
+                    time_zone,
+                    starts,
+                    ends,
+                    ..
+                } if schedule_id == id => Some(Command::PutSchedule {
+                    schedule_id: schedule_id.clone(),
+                    time_zone: time_zone.clone(),
+                    days: vec![],
+                    starts: starts.clone(),
+                    ends: ends.clone(),
+                    slots: vec![],
+                }),
+                _ => None,
+            })
+        });
+    let restored = touched
+        .iter()
+        .filter_map(|id| original(id))
+        .map(|s| Command::PutSchedule {
+            schedule_id: s.id.clone(),
+            time_zone: s.time_zone.clone(),
+            days: s.days.clone(),
+            starts: s.starts.clone(),
+            ends: s.ends.clone(),
+            slots: s.slots.clone(),
+        });
+    let undo: Vec<Command> = emptied.chain(restored).collect();
+    undo.iter()
+        .all(|command| matches!(backend.send(command), Ok(None)))
 }
 
 /// The Schedule covering `day`, if any.

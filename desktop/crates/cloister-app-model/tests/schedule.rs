@@ -16,6 +16,8 @@ struct Backend {
     state: RefCell<State>,
     now: RefCell<DateTime<Utc>>,
     sent: RefCell<Vec<Command>>,
+    /// Sends (counted from 0) that can't reach the backend, and apply nothing.
+    drops: RefCell<Vec<usize>>,
 }
 
 impl Backend {
@@ -25,6 +27,7 @@ impl Backend {
             state: RefCell::default(),
             now: RefCell::new("2026-01-01T12:00:00Z".parse().unwrap()),
             sent: RefCell::default(),
+            drops: RefCell::default(),
         };
         backend.run(Command::ChangeSettings {
             workdays: vec![1, 2, 3, 4, 5],
@@ -82,7 +85,11 @@ impl PlanBackend for Backend {
     }
 
     fn send(&self, command: &Command) -> Result<Option<String>, String> {
+        let n = self.sent.borrow().len();
         self.sent.borrow_mut().push(command.clone());
+        if self.drops.borrow().contains(&n) {
+            return Err("unreachable".into());
+        }
         let decision = decide(&self.state.borrow(), command, self.server_time());
         *self.state.borrow_mut() = decision.state;
         Ok(match decision.outcome {
@@ -298,4 +305,55 @@ fn nothing_changed_sends_nothing() {
     let mut form = ScheduleForm::open(&backend);
     assert_eq!(form.save(&backend).text, "Nothing to save.");
     assert!(backend.sent.borrow().is_empty());
+}
+
+/// Which Schedule covers each weekday, by id.
+fn covering(backend: &Backend) -> Vec<Option<String>> {
+    let state = backend.state().unwrap();
+    (1..=5u8)
+        .map(|d| {
+            state
+                .schedules
+                .iter()
+                .find(|s| s.days.contains(&d))
+                .map(|s| s.id.clone())
+        })
+        .collect()
+}
+
+#[test]
+fn a_save_that_fails_partway_puts_the_week_back_and_keeps_the_edits() {
+    let backend = Backend::at("2026-01-05T17:00:00Z").with_weekday_schedule();
+    let mut form = ScheduleForm::open(&backend);
+    form.resize_slot(3, 0, 60);
+    // The shared Schedule lets go of Wednesday; Wednesday's own Schedule is lost on the way.
+    backend.drops.borrow_mut().push(1);
+    let notice = form.save(&backend);
+    assert_eq!(notice.kind, NoticeKind::WhatIsSo);
+    assert_eq!(
+        covering(&backend),
+        vec![Some("weekdays".to_string()); 5],
+        "every Workday still has its Schedule"
+    );
+    assert_eq!(backend.deep_minutes_on("2026-01-07"), 180);
+    // The edits wait for another try, and it saves.
+    assert!(form.is_changed());
+    backend.sent.borrow_mut().clear();
+    backend.drops.borrow_mut().clear();
+    assert_eq!(form.save(&backend).kind, NoticeKind::Recorded);
+    assert_eq!(backend.deep_minutes_on("2026-01-07"), 240);
+}
+
+#[test]
+fn a_save_that_fails_partway_and_cant_be_put_back_reopens_on_what_the_backend_has() {
+    let backend = Backend::at("2026-01-05T17:00:00Z").with_weekday_schedule();
+    let mut form = ScheduleForm::open(&backend);
+    form.resize_slot(3, 0, 60);
+    // The backend goes away after the first command.
+    backend.drops.borrow_mut().extend(1..20);
+    assert_eq!(form.save(&backend).kind, NoticeKind::WhatIsSo);
+    assert_eq!(covering(&backend)[2], None, "Wednesday was let go of");
+    // The form shows the week as it now is, so the next save starts from the truth.
+    assert!(!form.is_changed());
+    assert_eq!(form.week(), ScheduleForm::open(&backend).week());
 }
