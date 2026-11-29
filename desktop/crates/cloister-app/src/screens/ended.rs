@@ -2,7 +2,7 @@
 //! the Night theme. It names the next Workday Start and links to tomorrow's Day Plan; there is
 //! nothing to begin (a Deep Session can't start now).
 
-use cloister_app_model::{View, WorkdayEnded};
+use cloister_app_model::{cat_view, CatScene, View, WorkdayEnded};
 use gpui_kit::*;
 
 use super::MainView;
@@ -17,6 +17,8 @@ pub fn render(
 ) -> Div {
     let p = cx.palette();
     let notice = this.cloister.read(cx).notice.clone();
+    // The Cat as the backend has it now: asleep in Evening Lockdown and on Rest Days.
+    let cat = cat_view(CatScene::Garth, &this.garth_screen.garth().cat);
     let content = div().size_full().flex().justify_center().child(
         div()
             .w_full()
@@ -26,6 +28,7 @@ pub fn render(
             .flex()
             .flex_col()
             .gap(space::S6)
+            .child(crate::cat::figure(&p, &cat, 88., "ended"))
             .child(if ended.rest_day {
                 div().flex().child(ui::tag(&p, "Rest Day"))
             } else {

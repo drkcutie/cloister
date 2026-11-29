@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,7 +96,7 @@ private fun editable(draft: DayPlan?, start: Instant, end: Instant): List<EditSl
 }
 
 @Composable
-fun RitualFlowScreen(device: Device, state: State, now: Instant, onDone: () -> Unit) {
+fun RitualFlowScreen(device: Device, state: State, now: Instant, onWeeklyReview: () -> Unit = {}, onDone: () -> Unit) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     val date = ritualDate(state, now)
@@ -108,6 +109,8 @@ fun RitualFlowScreen(device: Device, state: State, now: Instant, onDone: () -> U
     var target by rememberSaveable { mutableStateOf(summary.nextWeekTargetHours ?: summary.targetHours ?: 20) }
     var typed by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    // The Weekly Review looks over what the Garth gained this week (a celebration, once per week).
+    androidx.compose.runtime.LaunchedEffect(step) { if (step == RitualStep.WeeklyReview) onWeeklyReview() }
 
     fun holding(): String? {
         val cmd = Command.CompleteRitual(Rituals.SHUTDOWN_COMPLETE, target.takeIf { weekly })
@@ -389,6 +392,7 @@ private fun WeeklyReviewStep(summary: dev.cloister.core.WeekSummary, target: Int
         Eyebrow("Recorded", c.ink2)
         WeekRecords(summary)
     }
+    WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garth.collectAsState().value)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Eyebrow("Next week's target", c.ink2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

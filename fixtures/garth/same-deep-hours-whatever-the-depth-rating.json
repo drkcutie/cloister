@@ -1,0 +1,43 @@
+{
+  "name": "same-deep-hours-whatever-the-depth-rating",
+  "description": "Two accounts with the same Deep Sessions but different Depth Ratings (or none) have identical Garths: the Depth Rating is never an input.",
+  "accounts": [
+    {
+      "name": "ana",
+      "state": {
+        "blocks": [
+          { "id": "a1", "starts_at": "2026-03-02T09:00:00Z", "ends_at": "2026-03-02T10:00:00Z", "blocklists": ["social"], "deep": true, "intent": "Draft", "depth_rating": 1 },
+          { "id": "a2", "starts_at": "2026-03-02T13:00:00Z", "ends_at": "2026-03-02T14:30:00Z", "blocklists": ["social"], "deep": true, "intent": "Edit", "depth_rating": 2 }
+        ]
+      }
+    },
+    {
+      "name": "ben",
+      "state": {
+        "blocks": [
+          { "id": "b1", "starts_at": "2026-03-02T09:00:00Z", "ends_at": "2026-03-02T10:00:00Z", "blocklists": ["social"], "deep": true, "intent": "Draft", "depth_rating": 5 },
+          { "id": "b2", "starts_at": "2026-03-02T13:00:00Z", "ends_at": "2026-03-02T14:30:00Z", "blocklists": ["social"], "deep": true, "intent": "Edit" }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-03-02T18:00:00Z",
+      "expect": {
+        "ana": { "deep_minutes": 150,
+          "pieces": [
+            { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" },
+            { "id": "herb_bed_1", "earned_at": "2026-03-02T14:00:00Z" }
+          ],
+          "milestones": [], "this_week": ["flagstone_1", "herb_bed_1"] },
+        "ben": { "deep_minutes": 150,
+          "pieces": [
+            { "id": "flagstone_1", "earned_at": "2026-03-02T10:00:00Z" },
+            { "id": "herb_bed_1", "earned_at": "2026-03-02T14:00:00Z" }
+          ],
+          "milestones": [], "this_week": ["flagstone_1", "herb_bed_1"] }
+      }
+    }
+  ]
+}

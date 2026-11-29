@@ -63,8 +63,10 @@ pub struct Bell {
     pub rung_at: DateTime<Utc>,
 }
 
-/// What a Friend's Cat is doing, worked out by the backend (`fixtures/receipts/poses.json`).
-/// `Deep` is the only live signal and says nothing more about the session.
+/// What a Cat is doing, worked out by the backend in one derivation for a Friend's Cat in the
+/// cloister view and your own in `public.garth` (`fixtures/receipts/poses.json`), highest
+/// priority first. `Deep` is the only live signal and says nothing more about the session.
+/// None is negative: after a Fell Off day the Cat is simply away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum Pose {
@@ -72,10 +74,10 @@ pub enum Pose {
     Deep,
     /// A Friend rang their Bell recently.
     Belled,
+    /// Today's ritual is done, until local midnight.
+    Calm,
     /// A Rest Day, or Evening Lockdown.
     Asleep,
-    /// Today's ritual is done.
-    Calm,
     /// Their latest Receipt is Fell Off: the Cat is out of view.
     Away,
     #[default]
@@ -105,9 +107,6 @@ pub struct Friend {
     /// Consecutive Locked In Workdays up to their latest Receipt (theirs alone).
     #[serde(default)]
     pub streak: u32,
-    /// 0 to 9, from their Locked In days ever; it never goes down.
-    #[serde(default)]
-    pub decoration_level: u32,
     /// Their Receipts of the last 14 days that you may see, newest first.
     #[serde(default)]
     pub receipts: Vec<Receipt>,
@@ -119,6 +118,9 @@ pub struct Friend {
     /// The dates of their Receipts you rang the Bell on, newest first.
     #[serde(default)]
     pub you_rang: Vec<NaiveDate>,
+    /// Their Cat's name, None until they name it. Only their cloister sees it.
+    #[serde(default)]
+    pub cat_name: Option<String>,
 }
 
 /// One closed day of a Friend, as the cloister sees it (`fixtures/receipts`).
@@ -238,7 +240,7 @@ mod tests {
         let friend: Friend = serde_json::from_value(json!({
             "account": "a1", "display_name": "Ada", "host": true, "you": false,
             "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
-            "streak": 2, "decoration_level": 1,
+            "streak": 2,
             "receipts": [
                 {"date": "2026-01-10", "rest_day": true},
                 {"date": "2026-01-09", "rest_day": false, "verdict": "fell_off", "line": "fell_off_4",
@@ -270,13 +272,14 @@ mod tests {
             "cloister": {"id": "c1", "created_at": "2026-01-05T09:00:00Z", "invites": [],
               "friends": [{"account": "a1", "display_name": "Ada", "host": true, "you": false,
                 "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
-                "pose": "belled", "you_rang": ["2026-01-09"]}]},
+                "pose": "belled", "you_rang": ["2026-01-09"], "cat_name": "Pumpkin"}]},
             "bells": [{"by": "Ben", "date": "2026-01-08", "rung_at": "2026-01-09T10:00:00Z"}],
             "removed_at": null
         }))
         .unwrap();
         let ada = &view.cloister.unwrap().friends[0];
         assert_eq!(ada.pose, Pose::Belled);
+        assert_eq!(ada.cat_name.as_deref(), Some("Pumpkin"));
         assert_eq!(ada.you_rang, [NaiveDate::from_ymd_opt(2026, 1, 9).unwrap()]);
         assert_eq!(view.bells[0].by, "Ben");
     }

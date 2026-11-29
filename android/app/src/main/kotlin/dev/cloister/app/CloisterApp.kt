@@ -21,6 +21,9 @@ class CloisterApp : Application() {
         private set
     lateinit var enforcer: Enforcer
         private set
+    /** The Garth as last read, celebrations owed on this phone, and its sound. */
+    lateinit var rewards: Rewards
+        private set
     lateinit var cloister: CloisterFeed
         private set
     /** An invite opened before signing in (or before the cloister screen), until it is looked up. */
@@ -40,6 +43,7 @@ class CloisterApp : Application() {
         val key = BuildConfig.ANON_KEY.ifEmpty { "not-configured" }
         device = Device(Device.client(url, key, mirror), mirror, Build.MODEL ?: "Android phone")
         enforcer = Enforcer(this, device, scope)
+        rewards = Rewards(this, device)
         enforcer.start()
         cloister = CloisterFeed(this, device)
         cloister.start(scope)

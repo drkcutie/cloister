@@ -253,6 +253,13 @@ impl Device {
         self.session().ok().and_then(|s| s.email)
     }
 
+    /// The signed-in account's id, if signed in.
+    pub fn account_id(&self) -> Option<String> {
+        lock(&self.inner.session)
+            .as_ref()
+            .map(|s| s.user_id.clone())
+    }
+
     pub fn sign_out(&self) -> Result<()> {
         *lock(&self.inner.session) = None;
         lock(&self.inner.mirror).remove(SESSION_KEY)
@@ -349,6 +356,13 @@ impl Device {
                 .backend
                 .rest_post(&session, &format!("rpc/{name}"), body, None),
         )
+    }
+
+    /// Read `path_and_query` of the REST API as the signed-in account (online only):
+    /// row-level security decides which rows come back.
+    pub(crate) fn select(&self, path_and_query: &str) -> Result<serde_json::Value> {
+        let session = self.session()?;
+        self.online(self.inner.backend.rest_get(&session, path_and_query))
     }
 
     /// Re-read the account's Blocks into the mirror. Returns whether anything changed.

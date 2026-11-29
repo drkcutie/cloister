@@ -1,0 +1,14 @@
+Cloister's placeholder celebration sounds, one per sound id (cloister_app_model::Sound::id).
+
+All four were synthesised for this repository by generate.py in this directory (sine partials
+with exponential decay, plus seeded noise for the stone), using Python's standard library only.
+No recorded or third-party audio is involved. They are covered by the repository's MIT licence
+(LICENSE at the root). Regenerate with:  python3 generate.py
+
+  stone_settles.wav    Deep Session ended    a low knock settling, 0.5 s
+  shutdown_bell.wav    Shutdown complete     a single soft bell (D5), 1.6 s
+  look_back.wav        Weekly Review         three slow rising notes (G4 B4 D5), 1.5 s
+  milestone_chime.wav  Milestone reached     a four-note chime (C5 E5 G5 C6), 2.0 s
+
+Format: 16-bit PCM WAV, mono, 16 kHz. The designed set (#25) replaces these files by the
+same names.

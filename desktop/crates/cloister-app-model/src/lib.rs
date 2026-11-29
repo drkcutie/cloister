@@ -8,12 +8,16 @@
 mod begin;
 mod blocklists;
 mod cat;
+mod celebrations;
 mod cloister;
 mod day_plan;
 mod devices;
 mod enforcer;
 pub mod format;
+mod garth;
+mod garth_sharing;
 mod hold;
+mod installed_apps;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
@@ -21,14 +25,19 @@ mod receipts;
 mod ritual;
 mod scoreboard;
 mod settings;
+mod sound;
 mod today;
 
 pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
-    site_input, takes_effect, title, Blocklists, BlocklistsView, EntryView, ListView,
-    PendingChange, Rules, ServiceRules,
+    site_input, takes_effect, title, AppChoice, Blocklists, BlocklistsView, EntryView, ListView,
+    PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
-pub use cat::{cat, pose_words, CatRow};
+pub use cat::{
+    cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
+    CatView, CAT_NAME_MAX,
+};
+pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{
     cloister_refusal, parse_invite, BellLog, CloisterAccount, CloisterPage, CloisterScreen,
     FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
@@ -37,7 +46,12 @@ pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
 pub use enforcer::{Enforcer, SocketEnforcer};
 pub use format::Zone;
+pub use garth::{
+    piece_kind, week_growth, GarthAccount, GarthPage, GarthScreen, PieceTile, WeekGrowth,
+};
+pub use garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
 pub use hold::Hold;
+pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
@@ -52,5 +66,8 @@ pub use ritual::{
     DEFAULT_WEEKLY_TARGET,
 };
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
-pub use settings::{pending_changes, weekday_names, SettingsForm};
+pub use settings::{
+    loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
+};
+pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{ActiveSession, RatingPrompt, Summary, Today, View, WorkdayEnded};

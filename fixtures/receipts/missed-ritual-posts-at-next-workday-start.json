@@ -56,7 +56,6 @@
       "expect": {
         "ana": {
           "streak": 1,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-11", "rest_day": true },
             { "date": "2026-01-10", "rest_day": true },
@@ -72,7 +71,6 @@
       "expect": {
         "ana": {
           "streak": 0,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-11", "rest_day": true },
             { "date": "2026-01-10", "rest_day": true },

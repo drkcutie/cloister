@@ -6,7 +6,10 @@
 //! brass-numbered), with the Shutdown Delay at hand while one is left; the others say where the ritual is. Once a
 //! second it asks cloisterd whether the ritual is still due, and quits when it isn't
 //! (completed here or on another Device, or lapsed at Workday Start). Completing hands the
-//! account's records to cloisterd at once, so the window goes within a second.
+//! account's records to cloisterd at once. Then the Garth's lamps light and the Cat curls up
+//! ("Shutdown complete", ADR 0006; a Milestone reached today plays first), and the window goes
+//! once that is dismissed, with one click or one key. The Weekly Review step opens with its
+//! look over the week's new pieces.
 
 mod kiosk;
 
@@ -14,12 +17,13 @@ use std::time::{Duration, Instant};
 
 use cloister_app_model::format::hours;
 use cloister_app_model::{
-    scoreboard, shutdown_delay, use_shutdown_delay, Enforcer, Hold, Notice, NoticeKind,
-    PlanBackend, RitualFlow, RitualStep, SocketEnforcer, Zone,
+    cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatScene, Celebration,
+    CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend,
+    RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
 };
 use cloister_core::RitualScreen;
 use cloister_enforcer::ipc::{Request, Response};
-use cloister_sync::{Device, SyncHandle, SyncOptions};
+use cloister_sync::{Device, Garth, SyncHandle, SyncOptions};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -32,6 +36,9 @@ pub use kiosk::Kiosk;
 
 /// How often the window asks cloisterd whether the ritual is still due, and re-asserts the lock.
 const POLL: Duration = Duration::from_secs(1);
+
+/// The longest the window stays for "Shutdown complete" once the ritual is no longer due.
+const CELEBRATION_STAYS: Duration = Duration::from_secs(30);
 
 /// Open the ritual on every display and keep it there.
 pub fn run(cx: &mut App) {
@@ -126,6 +133,17 @@ pub struct RitualView {
     hold: Hold,
     hold_focus: FocusHandle,
     started: Instant,
+    /// This Device's celebrations, the one playing, and the Garth (with the Cat) it reads.
+    celebrations: Celebrations,
+    celebrating: Option<Celebration>,
+    celebration_focus: FocusHandle,
+    /// Whether celebrations sound on this Device.
+    sounds: Sounds,
+    garth: Garth,
+    /// The Garth was read from the backend (offline, the Weekly Review shows no growth).
+    garth_read: bool,
+    /// When the ritual was completed here: the window stays for its celebration.
+    completed: Option<Instant>,
     _sync: Option<SyncHandle>,
     _hold_task: Option<Task<()>>,
     _poll: Task<()>,
@@ -188,6 +206,13 @@ impl RitualView {
             hold: Hold::default(),
             hold_focus: cx.focus_handle(),
             started: Instant::now(),
+            celebrations: Celebrations::from_env(),
+            celebrating: None,
+            celebration_focus: cx.focus_handle(),
+            sounds: Sounds::from_env(),
+            garth: Garth::default(),
+            garth_read: false,
+            completed: None,
             _sync: sync,
             _hold_task: None,
             _poll: poll,
@@ -204,6 +229,17 @@ impl RitualView {
                 quit(cx);
                 return false;
             }
+        }
+        if let Some(completed) = self.completed {
+            // Celebrating "Shutdown complete": the ritual is done, so the lock is lifted, and
+            // the window goes when dismissed (or after a while, never lingering).
+            kiosk::unlock();
+            if self.celebrating.is_none() || completed.elapsed() >= CELEBRATION_STAYS {
+                quit(cx);
+                return false;
+            }
+            cx.notify();
+            return true;
         }
         match SocketEnforcer::from_env().send(&Request::Status) {
             Ok(Response::Status { enforcement, .. }) if enforcement.ritual != RitualScreen::Due => {
@@ -261,9 +297,89 @@ impl RitualView {
                 }
             }
             RitualStep::Commit => self.typed.update(cx, |s, cx| s.focus(window, cx)),
+            RitualStep::WeeklyReview => {
+                use chrono::Datelike;
+                let today = chrono::Local::now().date_naive();
+                let monday = today
+                    - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()));
+                self.celebrate(
+                    Moment {
+                        weekly_review: Some(monday),
+                        ..Moment::default()
+                    },
+                    window,
+                    cx,
+                );
+            }
             _ => {}
         }
         cx.notify();
+    }
+
+    /// Re-read the Garth and play what is owed at `moment`, if anything (the model decides).
+    fn celebrate(&mut self, moment: Moment, window: &mut Window, cx: &mut Cx) {
+        let Plans::Device(device) = &self.plans else {
+            return;
+        };
+        let Ok(garth) = device.garth() else {
+            // Offline: nothing is decided from a Garth that isn't current.
+            return;
+        };
+        self.garth = garth;
+        self.garth_read = true;
+        // A Block started before Shutdown Time may still run: nothing celebrates or sounds
+        // then, nor before its Depth Rating (the main window plays it afterwards).
+        let held = self
+            .plans
+            .state()
+            .map(|state| Moment::in_state(&state, self.plans.server_time()))
+            .unwrap_or_default();
+        let moment = Moment {
+            block_running: held.block_running,
+            rating_pending: held.rating_pending,
+            reduce_motion: crate::cat::reduce_motion(),
+            ..moment
+        };
+        self.celebrating = self.celebrations.owed(&moment, &self.garth);
+        if let Some(celebration) = &self.celebrating {
+            self.sounds
+                .play(celebration, &moment, &crate::sound::Speakers);
+            self.celebration_focus.focus(window, cx);
+        }
+    }
+
+    /// One click or one key. After "Shutdown complete" the window goes.
+    fn dismiss_celebration(&mut self, window: &mut Window, cx: &mut Cx) {
+        let Some(played) = self.celebrating.take() else {
+            return;
+        };
+        self.celebrations.played(&played);
+        if let Some(day) = self.completed.and(self.completed_date()) {
+            // A Milestone reached today plays before the lamps.
+            if played.kind != CelebrationKind::ShutdownComplete {
+                self.celebrate(
+                    Moment {
+                        ritual_completed: Some(day),
+                        ..Moment::default()
+                    },
+                    window,
+                    cx,
+                );
+            }
+            if self.celebrating.is_none() {
+                quit(cx);
+                return;
+            }
+        }
+        cx.notify();
+    }
+
+    /// The date of the ritual completed most recently.
+    fn completed_date(&self) -> Option<chrono::NaiveDate> {
+        self.plans
+            .state()
+            .ok()
+            .and_then(|s| s.rituals.iter().map(|r| r.date).max())
     }
 
     /// Use this week's Shutdown Delay from the ritual. cloisterd lifts the ritual on the hand-off.
@@ -293,10 +409,10 @@ impl RitualView {
             cx.background_executor()
                 .timer(Duration::from_millis(16))
                 .await;
-            let keep_going = this.update(cx, |this, cx| {
+            let keep_going = this.update_in(cx, |this, window, cx| {
                 let this = view(this);
                 if this.hold.poll(Instant::now()).is_some() {
-                    this.commit(cx);
+                    this.commit(window, cx);
                 }
                 cx.notify();
                 this.hold.is_holding()
@@ -314,13 +430,25 @@ impl RitualView {
         cx.notify();
     }
 
-    fn commit(&mut self, cx: &mut Cx) {
+    fn commit(&mut self, window: &mut Window, cx: &mut Cx) {
         match self.flow.complete(&self.plans) {
             Ok(done) => {
                 self.notice = Some(done);
                 // Hand the completion to cloisterd now, not at the next app sync.
                 if let Plans::Device(device) = &self.plans {
                     hand_off(device);
+                }
+                // The lamps light and the Cat settles; the window stays for it.
+                self.completed = Some(Instant::now());
+                if let Some(day) = self.completed_date() {
+                    self.celebrate(
+                        Moment {
+                            ritual_completed: Some(day),
+                            ..Moment::default()
+                        },
+                        window,
+                        cx,
+                    );
                 }
             }
             Err(notice) => self.notice = Some(notice),
@@ -330,6 +458,18 @@ impl RitualView {
 
     fn render(&mut self, _window: &mut Window, cx: &mut Cx) -> Stateful<Div> {
         let p = cx.palette();
+        let overlay = self.celebrating.clone().map(|c| {
+            // At "Shutdown complete" the Cat curls up for the night.
+            let cat = cat_view(CatScene::Kiosk, &self.garth.cat);
+            crate::celebration::layer(&p, true, &c, &cat)
+                .track_focus(&self.celebration_focus)
+                .on_click(
+                    cx.listener(|this, _, window, cx| view(this).dismiss_celebration(window, cx)),
+                )
+                .on_key_down(
+                    cx.listener(|this, _, window, cx| view(this).dismiss_celebration(window, cx)),
+                )
+        });
         let step = self.flow.step();
         let delay = shutdown_delay(
             &self.plans.state().unwrap_or_default(),
@@ -399,6 +539,8 @@ impl RitualView {
         div()
             .id("ritual")
             .size_full()
+            .relative()
+            .children(overlay)
             .when(cfg!(debug_assertions), |d| {
                 d.on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
                     if view(this).kiosk.is_escape(&e.keystroke) {
@@ -587,6 +729,9 @@ impl RitualView {
             .flex_col()
             .gap(space::S6)
             .child(crate::screens::weekly_review::scoreboard(p, &board))
+            .children(self.garth_read.then(|| {
+                crate::screens::garth::week_growth(p, true, &week_growth(&self.garth, &Zone::Local))
+            }))
             .child(ui::eyebrow(p, "Next week's target"))
             .child(
                 div()

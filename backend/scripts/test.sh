@@ -1,7 +1,8 @@
 #!/bin/sh
 # Run the backend tests against a local Supabase:
 #   - the shared rules fixtures through the Postgres triggers (Seam A), and the scoreboard
-#     fixtures (fixtures/review) through public.week_summary(),
+#     fixtures (fixtures/review) through public.week_summary(), the Receipts (fixtures/receipts)
+#     through public.cloister_view() and the Garth (fixtures/garth) through public.garth(),
 #   - sign-in (magic link via Mailpit) and sync between two simulated Devices,
 #   - the Android sync layer (android/sync, Kotlin) between two simulated phones (SKIP_ANDROID=1 skips it).
 # Starts the local stack if needed and resets the database to the migrations.

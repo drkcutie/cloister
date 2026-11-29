@@ -24,6 +24,8 @@ pub struct Blocklist {
 
 #[derive(Debug, Deserialize)]
 pub struct Catalog {
+    /// Where an entry added without a Blocklist goes: a Distraction List category.
+    pub default_blocklist: String,
     pub blocklists: Vec<Blocklist>,
     pub related_domains: BTreeMap<String, Vec<String>>,
 }
@@ -55,6 +57,11 @@ impl Catalog {
             .filter(|b| b.kind == BlocklistKind::Work)
             .map(|b| b.id.clone())
     }
+}
+
+/// The Blocklist an entry added without one goes to (Social).
+pub fn default_blocklist() -> String {
+    Catalog::builtin().default_blocklist.clone()
 }
 
 /// Domains that must be blocked together with `domain` (e.g. `youtube.com` -> `youtu.be`).

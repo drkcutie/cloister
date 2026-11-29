@@ -18,6 +18,9 @@ cloister-sync = { path = "../cloister-sync" }
 # Pin exactly: gpui-kit re-exports GPUI (gpui-pre) and moves fast. See desktop/README.md.
 gpui-kit = "=0.10.0"
 tray-icon = "0.26"
+# Celebration sounds through the system's default output (so the system volume and mute apply).
+# Playback and WAV only: no recording, no compressed formats.
+rodio = { version = "0.23", default-features = false, features = ["playback", "wav"] }
 
 # The Shutdown Ritual's kiosk: presentation options and window levels, which GPUI doesn't
 # expose. Same versions GPUI's macOS platform already uses.
@@ -29,3 +32,5 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 # Windows: the keyboard hook and topmost windows.
 [target.'cfg(windows)'.dependencies]
 cloister-kiosk = { path = "../cloister-kiosk" }
+# The system's "Show animations in Windows" setting (reduce-motion).
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }

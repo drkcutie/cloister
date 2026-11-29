@@ -3,7 +3,8 @@ package dev.cloister.core
 /**
  * First run on the phone (same model as the desktop's `cloister_app_model::Onboarding`): a short
  * philosophy, sign-in, the VPN, the app blocker (Accessibility) and Device Admin one at a time,
- * the same Workdays settings as the desktop, then the optional Hardcore Mode guide. Steps
+ * the same Workdays settings as the desktop, naming the Cat (skippable), then the optional Hardcore
+ * Mode guide. Steps
  * already done are skipped, so onboarding resumes where the user left (e.g. after a system screen).
  */
 sealed interface OnboardingStep {
@@ -13,6 +14,8 @@ sealed interface OnboardingStep {
     data object AppBlocker : OnboardingStep
     data object DeviceAdmin : OnboardingStep
     data object Workdays : OnboardingStep
+    /** Naming your Cat: optional, so it can be skipped. */
+    data object CatName : OnboardingStep
     /** Optional, and the last step. */
     data object Hardcore : OnboardingStep
 }
@@ -45,7 +48,8 @@ class Onboarding(start: OnboardingStep = OnboardingStep.Philosophy(0)) {
                 OnboardingStep.Vpn -> OnboardingStep.AppBlocker
                 OnboardingStep.AppBlocker -> OnboardingStep.DeviceAdmin
                 OnboardingStep.DeviceAdmin -> OnboardingStep.Workdays
-                OnboardingStep.Workdays -> OnboardingStep.Hardcore
+                OnboardingStep.Workdays -> OnboardingStep.CatName
+                OnboardingStep.CatName -> OnboardingStep.Hardcore
                 OnboardingStep.Hardcore -> return null
             }
             val done = when (candidate) {
@@ -55,6 +59,7 @@ class Onboarding(start: OnboardingStep = OnboardingStep.Philosophy(0)) {
                 OnboardingStep.DeviceAdmin -> p.adminActive
                 OnboardingStep.Workdays -> p.settingsSet
                 OnboardingStep.Hardcore -> p.deviceOwner
+                OnboardingStep.CatName -> false
                 is OnboardingStep.Philosophy -> false
             }
             if (!done) {
@@ -117,7 +122,26 @@ data class WorkdaysForm(
         return "$dayText, ${hhmm(s)} to ${hhmm(e)}. Evening Lockdown starts at ${hhmm(e)}."
     }
 
+    /** Whether this differs from what [open] would show now (the latest request). */
+    fun changed(state: State, now: java.time.Instant): Boolean {
+        val opened = open(state, now, timeZone)
+        return workdays != opened.workdays || workdayStart.trim() != opened.workdayStart || shutdownTime.trim() != opened.shutdownTime
+    }
+
     companion object {
+        /**
+         * The Workday page's form, opened on the latest request (a pending change included). The
+         * time zone is set once, with the first settings: before then it is [deviceZone].
+         */
+        fun open(state: State, now: java.time.Instant, deviceZone: String): WorkdaysForm {
+            val requested = state.pendingSettings?.takeIf { it.effectiveAt.isAfter(now) }?.settings
+                ?: WorkdaySettings.settingsAt(state, now)
+            val configured = state.settings != null || state.pendingSettings != null
+            val zone = if (configured) state.timeZone else deviceZone
+            return requested?.let { WorkdaysForm(it.workdays.toSet(), it.workdayStart, it.shutdownTime, zone) }
+                ?: WorkdaysForm(timeZone = zone)
+        }
+
         private val NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         fun dayName(day: Int) = NAMES[(day.coerceIn(1, 7)) - 1]
 

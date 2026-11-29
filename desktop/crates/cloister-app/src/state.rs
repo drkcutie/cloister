@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use chrono::Utc;
 use cloister_app_model::{
-    devices_view, open_account, shutdown_delay, AccountRules, BeginForm, BellLog, Blocklists,
-    BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules, SocketEnforcer,
-    Today, View,
+    devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, BellLog,
+    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
+    SocketEnforcer, Suggestion, SystemApps, Today, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{
@@ -53,6 +53,11 @@ pub struct Cloister {
     _settle: Option<Task<()>>,
 }
 
+/// `CLOISTER_NIGHT=on` wears Night whatever the hour, for screenshots and manual checks.
+fn night_forced() -> bool {
+    std::env::var("CLOISTER_NIGHT").as_deref() == Ok("on")
+}
+
 /// Global handle so the tray and any window can reach the one [`Cloister`].
 pub struct CloisterHandle(pub Entity<Cloister>);
 impl Global for CloisterHandle {}
@@ -62,7 +67,7 @@ impl Cloister {
         let mut today = Today::new(SocketEnforcer::from_env());
         today.refresh(Utc::now());
         // Opened at night: already Night, no settle.
-        let night = today.view(Utc::now()).night();
+        let night = today.view(Utc::now()).night() || night_forced();
         if night {
             crate::theme::use_palette(cx, crate::theme::Palette::night());
         }
@@ -73,7 +78,7 @@ impl Cloister {
             Some(device) => Box::new(AccountRules(device.clone())),
             None => Box::new(ServiceRules(SocketEnforcer::from_env())),
         };
-        let mut blocklists = Blocklists::new(rules);
+        let mut blocklists = Blocklists::new(rules).with_installed_apps(Box::new(SystemApps));
         blocklists.refresh();
         let sync_events = account.as_ref().map(Device::events);
         let sync = account
@@ -136,7 +141,7 @@ impl Cloister {
                         this.blocklists.refresh();
                     }
                     // Shutdown Time and Workday Start: settle into Night or back to Day.
-                    let night = this.today.view(now).night();
+                    let night = this.today.view(now).night() || night_forced();
                     if night != this.night {
                         this.night = night;
                         this._settle = Some(crate::theme::settle(cx, night));
@@ -197,6 +202,11 @@ impl Cloister {
 
     pub fn view(&self) -> View {
         self.today.view(Utc::now())
+    }
+
+    /// Whether the app wears Night (Evening Lockdown, Rest Days).
+    pub fn night(&self) -> bool {
+        self.night
     }
 
     pub fn today(&self) -> &Today<SocketEnforcer> {
@@ -261,8 +271,13 @@ impl Cloister {
         self.blocklists.view()
     }
 
-    /// This Device's account, when signed in.
-    pub fn account(&self) -> Option<&Device> {
+    /// When removals and switching a category off would take effect.
+    pub fn blocklists_loosening(&self) -> Option<String> {
+        self.blocklists.loosening_note()
+    }
+
+    /// This Device, while it is signed in to an account.
+    pub fn signed_in_device(&self) -> Option<&Device> {
         self.account.as_ref()
     }
 
@@ -292,15 +307,49 @@ impl Cloister {
         ok
     }
 
+    /// Add a site or app; without a list, to the default Blocklist.
     pub fn add_entry(
         &mut self,
-        list: &str,
+        list: Option<&str>,
         kind: EntryKind,
         input: &str,
         cx: &mut Context<Self>,
     ) -> bool {
         let result = self.blocklists.add(list, kind, input);
         self.blocklist_result(result, cx)
+    }
+
+    pub fn add_suggestion(&mut self, suggestion: &Suggestion, cx: &mut Context<Self>) {
+        let result = self.blocklists.add_suggestion(suggestion);
+        self.blocklist_result(result, cx);
+    }
+
+    /// Move an entry: on `to` now, off `from` tomorrow.
+    pub fn move_entry(
+        &mut self,
+        from: &str,
+        to: &str,
+        kind: EntryKind,
+        entry: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let result = self.blocklists.move_entry(from, to, kind, entry);
+        self.blocklist_result(result, cx);
+    }
+
+    /// List this Device's installed apps again, for the app picker.
+    pub fn load_installed_apps(&mut self, cx: &mut Context<Self>) {
+        self.blocklists.load_installed_apps();
+        cx.notify();
+    }
+
+    pub fn app_choices(&self, query: &str) -> Vec<AppChoice> {
+        self.blocklists.app_choices(query)
+    }
+
+    pub fn add_app(&mut self, app: &AppChoice, cx: &mut Context<Self>) {
+        let result = self.blocklists.add_app(app);
+        self.blocklist_result(result, cx);
     }
 
     pub fn remove_entry(

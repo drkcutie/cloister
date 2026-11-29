@@ -43,7 +43,6 @@
       "expect": {
         "ana": {
           "streak": 1,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-09", "rest_day": false, "verdict": "locked_in", "deep_minutes": 100, "planned_deep_minutes": 100, "ritual": "completed", "shutdown_delay": false },
             { "date": "2026-01-08", "rest_day": false, "verdict": "fell_off", "deep_minutes": 120, "planned_deep_minutes": 100, "ritual": "missed", "shutdown_delay": false },

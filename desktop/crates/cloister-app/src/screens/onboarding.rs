@@ -1,18 +1,20 @@
 //! First run: the philosophy (three screens), sign-in, installing the enforcement service with
-//! one administrator prompt, the Distraction List, Workdays and times, and the first Day Plan.
+//! one administrator prompt, the Distraction List, Workdays and times, naming your Cat (you can
+//! skip it) and the first Day Plan.
 //! What to show and what is allowed comes from `cloister_app_model::Onboarding`; this file only
 //! draws it and runs the slow parts (email, the admin prompt) in the background.
 //!
 //! Shown instead of the main window until it is finished once (`OnboardingMarker`).
 //! `CLOISTER_ONBOARDING=always` shows it again; `=off` skips it. Development aid:
-//! `CLOISTER_ONBOARDING_STEP=sign-in|service|distraction-list|workdays` opens on that step.
+//! `CLOISTER_ONBOARDING_STEP=sign-in|service|distraction-list|workdays|cat-name` opens on that
+//! step.
 
 use std::time::Duration;
 
 use cloister_app_model::{
-    day_name, distraction_list, install_service_command, open_account, Enforcer, Notice,
-    NoticeKind, Onboarding, OnboardingMarker, OnboardingStep, Progress, SettingsForm, SignInForm,
-    SocketEnforcer, WorkdaysForm, PHILOSOPHY,
+    cat_view, day_name, distraction_list, install_service_command, open_account, CatNameForm,
+    CatScene, Enforcer, Notice, NoticeKind, Onboarding, OnboardingMarker, OnboardingStep, Progress,
+    SettingsForm, SignInForm, SocketEnforcer, WorkdaysForm, PHILOSOPHY,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -52,6 +54,9 @@ pub struct OnboardingView {
     code: Entity<InputState>,
     start: Entity<InputState>,
     shutdown: Entity<InputState>,
+    /// Your Cat's name (optional).
+    cat: CatNameForm,
+    cat_name: Entity<InputState>,
     day_plan: Option<Entity<DayPlanView>>,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
@@ -73,7 +78,14 @@ impl OnboardingView {
             s.set_value(workdays.shutdown_time.clone(), window, cx);
             s
         });
+        let cat_name = cx.new(|cx| InputState::new(window, cx).placeholder("Pumpkin"));
         let subscriptions = vec![
+            cx.subscribe_in(&cat_name, window, |this, state, event, _, cx| {
+                if let InputEvent::Change = event {
+                    this.cat.name = state.read(cx).value().to_string();
+                    cx.notify();
+                }
+            }),
             cx.subscribe_in(&email, window, |this, state, event, _, cx| {
                 if let InputEvent::Change = event {
                     this.sign_in.email = state.read(cx).value().to_string();
@@ -106,6 +118,7 @@ impl OnboardingView {
                 OnboardingStep::Service => "service",
                 OnboardingStep::DistractionList => "distraction-list",
                 OnboardingStep::Workdays => "workdays",
+                OnboardingStep::CatName => "cat-name",
                 _ => "",
             };
             while name(flow.step()) != wanted {
@@ -128,6 +141,8 @@ impl OnboardingView {
             code,
             start,
             shutdown,
+            cat: CatNameForm::open(&cloister_sync::Cat::default()),
+            cat_name,
             day_plan: None,
             _task: None,
             _link: None,
@@ -152,6 +167,10 @@ impl OnboardingView {
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.notice = None;
         if self.flow.step() == OnboardingStep::Workdays && !self.save_settings() {
+            cx.notify();
+            return;
+        }
+        if self.flow.step() == OnboardingStep::CatName && !self.save_cat_name() {
             cx.notify();
             return;
         }
@@ -201,6 +220,44 @@ impl OnboardingView {
             self.notice = Some(notice);
         }
         saved
+    }
+
+    /// Name the Cat, if a name was typed (skipping leaves it unnamed). Whether onboarding may
+    /// go on: a refusal stays on this step; without an account or a backend it goes on, and
+    /// the Cat can be named later on the Cat & Garth page.
+    fn save_cat_name(&mut self) -> bool {
+        if self.cat.name.trim().is_empty() {
+            return true;
+        }
+        let Some(device) = self.device.as_ref().filter(|d| d.is_signed_in()) else {
+            return true;
+        };
+        let notice = self.cat.save(device);
+        let too_long =
+            notice.kind == NoticeKind::WhatIsSo && notice.text.starts_with("A Cat's name");
+        if too_long {
+            self.notice = Some(notice);
+        }
+        !too_long
+    }
+
+    fn render_cat_name(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let _ = cx;
+        let mut cat = cloister_sync::Cat::default();
+        let typed = self.cat.name.trim();
+        if !typed.is_empty() {
+            cat.name = Some(typed.to_string());
+        }
+        let view = cat_view(CatScene::Ended, &cat);
+        heading(
+            p,
+            "Your Cat",
+            "Name your Cat",
+            "Your Cat lives in your Garth, which grows with every Deep Hour. It keeps you \
+             company, and it never minds a bad day. You can skip this and name it later.",
+        )
+        .child(crate::cat::figure(p, &view, 96., "onboarding"))
+        .child(field(p, "Its name", &self.cat_name, 360.))
     }
 
     fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -486,6 +543,7 @@ impl Render for OnboardingView {
             OnboardingStep::Service => self.render_service(&p, cx),
             OnboardingStep::DistractionList => render_distraction_list(&p),
             OnboardingStep::Workdays => self.render_workdays(&p, cx),
+            OnboardingStep::CatName => self.render_cat_name(&p, cx),
             OnboardingStep::DayPlan => div(),
         };
         let first = step == OnboardingStep::Philosophy(0);
@@ -512,6 +570,7 @@ impl Render for OnboardingView {
                 "continue",
                 match step {
                     OnboardingStep::Service if !self.service_running => "Not now",
+                    OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
                     _ => "Continue",
                 },
                 can_continue,

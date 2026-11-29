@@ -212,7 +212,7 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 | `record_depth_rating` | `block_id`, `rating` | Records a Deep Session's Depth Rating (1 to 5), once, at or after its end. `block_id` may be a deep Slot's id. |
 | `write_day_plan` | `date`, `starts_at`, `ends_at`, `slots` (each `id`, `starts_at`, `ends_at`, `label`, `deep` (default `false`)) | Saves the Day Plan for `date`, replacing a saved one. Depth Ratings of unchanged Slots are kept. |
 | `put_schedule` | `schedule_id`, `time_zone`, `days`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
-| `add_blocklist_entry` | `blocklist`, `kind` (`domain` or `app`), `entry` | Adds to a Blocklist. Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. |
+| `add_blocklist_entry` | `blocklist` (optional), `kind` (`domain` or `app`), `entry` | Adds to a Blocklist; without `blocklist`, to the catalog's `default_blocklist` (Social). Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. There is no move: moving an entry is an addition to the new list (now) plus a removal from the old one (tomorrow). |
 | `remove_blocklist_entry` | `blocklist`, `kind`, `entry` | Stores a removal that takes effect at the next day boundary. Removing an entry whose removal is pending changes nothing (the date stays). |
 | `opt_out_of_blocklist` | `blocklist` | Distraction List categories only. From the next day boundary, new Blocks leave the category out. A running Block keeps it. |
 | `opt_in_to_blocklist` | `blocklist` | Drops an opt-out, pending or in force. Applies immediately, also to running Blocks. |
@@ -228,6 +228,11 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 `start_block` also takes `extra_domains` and `extra_apps` (default `[]`): sites and apps blocked for that Block only.
 Domains are trimmed, lower-cased and lose a trailing dot; they need two or more labels of `a-z`, `0-9` and inner `-`
 (at most 63 characters each, 253 in all). Apps are trimmed and 1 to 200 characters. Extras are deduplicated and sorted.
+
+A domain given to `add_blocklist_entry` or `remove_blocklist_entry` may be a pasted URL. After trimming, it loses a
+leading `scheme://` (a letter, then letters, digits, `+`, `-` or `.`), everything from the first `/`, `?` or `#`,
+credentials up to the last `@`, and a port (everything from the first `:`). It is then normalized as above, and a
+leading `www.` is dropped when what is left still has two labels (`www.com` stays). Block extras keep the form above.
 
 **Day boundary.** A loosening change made at server time `t` takes effect at the first local midnight after `t` in
 the state's `time_zone` (IANA, default `UTC`). A midnight skipped by a clock change maps to the first instant after it.
@@ -388,7 +393,7 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 ## Receipt scenarios (`fixtures/receipts`)
 
 `fixtures/receipts/*.json` pin what a cloister shows of each Friend's days (GLOSSARY "Accountability"):
-**Receipts**, **Streaks**, decoration levels and the weekly view. Receipts are derived by the backend from what it
+**Receipts**, **Streaks** and the weekly view. Receipts are derived by the backend from what it
 has recorded (ADR 0004), so there is one implementation and one runner:
 
 | Implementation | Runner |
@@ -397,11 +402,12 @@ has recorded (ADR 0004), so there is one implementation and one runner:
 
 ```jsonc
 {
-  "name": "streak-and-decorations",        // unique, matches the file name
+  "name": "streak",                        // unique, matches the file name
   "description": "One sentence: the rule this scenario pins down.",
   "friends": [                              // everyone in one cloister, in join order
     { "name": "ana",                        // also the Friend's display name
       "joined_at": "2026-01-05T00:00:00Z",
+      "cat_name": "Pumpkin",                // optional: named by their own set_cat_name before the first step
       "state": { ... } }                    // that account's records, in the State form above
   ],
   "steps": [
@@ -413,7 +419,7 @@ has recorded (ADR 0004), so there is one implementation and one runner:
         { "by": "ben", "friend": "ana", "date": "2026-01-12", "reason": null } ],   // read; reason: the refusal, or null
       "bells": [ ... ],                     // optional: the Bells on the viewer's own Receipts, compared exactly
       "expect": {                           // every Friend in the cloister, by name
-        "ana": { "streak": 6, "decoration_level": 2, "receipts": [ ... ], "week": { ... },
+        "ana": { "cat_name": "Pumpkin", "streak": 6, "receipts": [ ... ], "week": { ... },
                  "pose": "away", "you_rang": ["2026-01-12"] }
       } }
   ]
@@ -448,9 +454,8 @@ stand for planned deep time that wasn't done).
   viewer and step while the verdict stays.
 
 **Streak**: the consecutive Locked In Workday Receipts ending at the latest one; Rest Days are skipped and a Fell
-Off day resets it to 0. **decoration_level**: how many of 1, 3, 7, 14, 30, 60, 100, 200, 365 the Friend's total
-Locked In days ever reach (0 to 9), counted over every ritual the Friend ever completed, so it never goes down.
-Neither depends on the cloister or on join dates.
+Off day resets it to 0. It doesn't depend on the cloister or on join dates. (There is no decoration level: the
+**Garth** replaced it, `fixtures/garth`.)
 
 **week**: the Friend's ISO week (local) holding server time:
 
@@ -461,17 +466,22 @@ Neither depends on the cloister or on join dates.
 `workdays` counts the week's Workdays that have a ritual (future ones too); `missed_rituals`, `shutdown_delays` and
 `breaches` count as in `fixtures/review`. Breaches appear only as this count.
 
-**pose**: what the Friend's Cat is doing at server time, the first that holds of (`poses.json` pins each and the
-order between them):
+**cat_name**: the Friend's Cat's name, or null while it has none. Only their cloister sees it (and the account
+itself, in `public.garth()`).
+
+**pose**: what the Friend's Cat is doing at server time, the first that holds of the list below. This is the one
+pose derivation (`cloister.pose`): `public.garth()`'s `cat.pose` is the same, for the account's own Cat and its own
+latest Receipt. `poses.json` pins each pose and the order between them, and the runner checks that the viewer's own
+pose in the view is their `public.garth()` Cat's pose. The Cat never looks disappointed (ADR 0006).
 
 1. `deep`: in a Deep Session now, a deep Block or a deep Slot of the saved Day Plan or Schedule. The only live signal,
    and it says nothing more: no Intent, no timer, no end time.
 2. `belled`: a Friend rang their Bell within the last 2 hours (rung at or before server time, and more than 2 hours
    before it is too late).
-3. `asleep`: a Rest Day, or Evening Lockdown while today's (local) ritual isn't completed. Evening Lockdown always
-   covers a completed ritual, so it gives way to `calm` from the ritual's completion until local midnight.
-4. `calm`: today's (local) ritual is completed.
-5. `away`: their latest Receipt the viewer sees is Fell Off. The Cat is out of view; the Receipt says Fell Off in words.
+3. `calm`: today's (local) ritual is completed, from its completion until local midnight, Evening Lockdown or not.
+4. `asleep`: a Rest Day, or Evening Lockdown (after midnight, or before the ritual is completed).
+5. `away`: their latest Receipt the viewer sees is Fell Off. The Cat is simply out of view, never anything worse; the
+   Receipt says Fell Off in words.
 6. `idle`: otherwise.
 
 **you_rang**: the dates of this Friend's Receipts the viewer rang the Bell on (from the later join date), newest first.
@@ -484,12 +494,151 @@ their Receipts of the last 14 days by Friends in their cloister now, newest firs
 `{ "by": "ben", "date": "2026-01-05", "rung_at": "2026-01-05T18:00:00Z" }` (`by` is the display name).
 
 **Who sees what.** A viewer sees a Friend's Receipts and weekly figures only for that Friend's local dates on or
-after the later of their two `joined_at` (their own from their own). Streak and decoration level are always whole.
+after the later of their two `joined_at` (their own from their own). The Streak is always whole.
 The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
 `text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does, and
-that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `streak`,
-`decoration_level`, `receipts`, `week`, `pose` and `you_rang`.
+that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `cat_name`,
+`streak`, `receipts`, `week`, `pose` and `you_rang`.
+
+## Garth scenarios (`fixtures/garth`)
+
+`fixtures/garth/*.json` pin the signed-in account's own **Garth** (GLOSSARY "Reward", ADR 0006). Like a Receipt, the
+Garth is derived by the backend from what it has recorded (ADR 0004), so there is one implementation and one runner:
+
+| Implementation | Runner |
+| --- | --- |
+| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker), through `public.garth()` |
+
+```jsonc
+{
+  "name": "growth-with-deep-hours",          // unique, matches the file name
+  "description": "One sentence: the rule this scenario pins down.",
+  "accounts": [ { "name": "ana", "state": { ... } } ],   // State form above; each its own account
+  "steps": [
+    { "at": "2026-03-04T12:00:00Z",          // server time
+      "records": { "ana": { ... } },          // optional: records reaching the backend now (e.g. a late Deep Session)
+      "expect": {                             // by account; only the keys present are checked, exactly
+        "ana": { "deep_minutes": 255, "pieces": [ ... ], "milestones": [ ... ], "this_week": [ ... ] } } }
+  ]
+}
+```
+
+On every step the runner reads every account's Garth, signed in as that account, and fails if any piece an
+account held at an earlier step is gone: the Garth never shrinks.
+
+```json
+{ "deep_minutes": 540,
+  "pieces": [ { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+              { "id": "milestone_7", "earned_at": "2026-01-13T17:10:00Z" } ],
+  "milestones": [ { "streak": 7, "piece": "milestone_7", "date": "2026-01-13", "earned_at": "2026-01-13T17:10:00Z" } ],
+  "this_week": ["milestone_7"] }
+```
+
+- `deep_minutes`: every deep minute ever up to server time, counted as in `fixtures/review` (deep Blocks and deep
+  Slots of saved or Schedule-filled plans, never plain Blocks; a session over midnight split by local day; the
+  Depth Rating never counts), from the account's first Block, Day Plan, settings or creation.
+- **Growth pieces**: one for every whole 60 of those minutes, in a fixed app-owned order: the kit `flagstone`,
+  `herb_bed`, `bench`, `lantern`, `climbing_rose`, `birdbath`, `lemon_tree`, `sundial`, `archway`, `well`,
+  `olive_tree`, `fountain`, repeated, piece n being `<kind>_<lap>` (`flagstone_1` ... `fountain_1`, `flagstone_2`).
+  Taking the Deep Sessions in order of start, piece n is earned the moment the running total reaches n hours. A
+  late record (a Deep Session synced from an offline Device) is counted in its place in time.
+- **Milestones**: walking the account's Workday Receipts in date order (as `fixtures/receipts` derives them), the
+  first date the Streak reaches 7, 30 or 100 adds `milestone_7`, `milestone_30` or `milestone_100`, earned when that
+  day's ritual was completed. A later Streak reset never removes it.
+- **Kept**: a piece or Milestone, once the Garth has shown it, is kept as it was earned, whatever is later recorded
+  or edited. A past day without a saved Day Plan counts its deep Slots from the Schedule as it is now, so a later
+  Schedule edit can lower `deep_minutes`, but never removes a piece or Milestone
+  (`kept-after-a-schedule-edit.json`).
+- `pieces`: growth and Milestone pieces together, by `earned_at` then id. `this_week`: the ids of those earned in
+  the account's local ISO week holding server time, in the same order.
+
+**Sharing with the cloister.** A Garth is hidden from everyone else until its owner shares it (off by default).
+A scenario may put accounts in one cloister and have them share, and ask what each sees of another's Garth:
+
+```jsonc
+{
+  "accounts": [
+    { "name": "ana", "joined_at": "2026-01-05T00:00:00Z",  // optional: in the scenario's one cloister from then
+      "shares_garth": true,                                // optional: shares from the start (its own share_garth)
+      "state": { ... } }
+  ],
+  "steps": [
+    { "at": "2026-01-06T09:00:00Z",
+      "commands": { "ana": [{ "type": "stop_sharing_garth" }] },  // optional: sent now, each must be accepted
+      "seen_by": {                                          // viewer -> account -> what the viewer reads
+        "ben": { "ana": null,                               // null: hidden
+                 "cy": { "deep_minutes": 60 } } } }         // shown: only the keys present are checked
+  ]
+}
+```
+
+- The commands are `share_garth` and `stop_sharing_garth` (no other keys). Both apply at once and repeating either
+  changes nothing.
+- A viewer reads another account's Garth through `public.friend_garth(account)`. It is shown only while that account
+  is a Friend in the viewer's cloister (a membership past its leave isn't) and shares it; then it is exactly the
+  Garth its owner reads, which the runner checks. Anyone outside the cloister reads null, shared or not.
+- The cloister view (`public.cloister_view()`, so every Receipt scenario) never carries a Garth; the runner checks
+  it holds no `pieces` for each viewer.
+
+## Celebration scenarios (`fixtures/celebrations`)
+
+`fixtures/celebrations/*.json` pin which celebration (ADR 0006) a Device owes at a moment, from the Garth the
+backend gives and what that Device has already celebrated, and the words it plays with. The backend keeps no
+celebration state, so this is the clients' rule, written twice:
+
+| Implementation | Runner |
+| --- | --- |
+| Rust (`desktop/crates/cloister-app-model`, `Celebrations`) | `desktop/crates/cloister-app-model/tests/celebration_fixtures.rs` (`cargo test -p cloister-app-model`) |
+| Kotlin (`android/core`, `Celebrations`) | `android/core/src/test/kotlin/dev/cloister/core/CelebrationFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
+
+```jsonc
+{
+  "name": "once-per-device",               // unique, matches the file name
+  "description": "One sentence: the rule this scenario pins down.",
+  "steps": [
+    { "device": "laptop",                  // optional (default "this"): each named Device keeps its own record
+      "reopen": true,                      // optional: the app opens afresh on that Device (its record is kept)
+      "moment": {                          // optional, every key optional: what is on screen
+        "block_running": false, "rating_pending": false,
+        "ritual_completed": "2026-01-05",  // the ritual of this date was just completed, here or elsewhere
+        "weekly_review": "2026-01-05",     // the Weekly Review of the week from this Monday is open
+        "reduce_motion": false },
+      "garth": { ... },                    // optional: public.garth()'s form; a step without one reads the last
+      "owed": {                            // null: nothing is owed now
+        "kind": "deep_session_ended",      // or "shutdown_complete", "weekly_review", "milestone_reached"
+        "pieces": ["herb_bed_1"],          // the ids it reveals, in order (always checked)
+        "day": null,                       // optional from here on, checked when present
+        "motion": "full",                  // or "fade"
+        "headline": "A herb bed settles into your Garth.",
+        "words": "Good, deep work.",
+        "announcement": "Deep Session ended. A herb bed was added to your Garth." },
+      "play": true }                       // optional (default true): what is owed is played, then never owed again
+  ]
+}
+```
+
+- **The first read counts as celebrated.** The first Garth a Device reads is its starting point: nothing is owed
+  then, whatever the moment, and what grew before it never plays.
+- **Once per Device.** A piece, a ritual date's Shutdown complete or a week's Weekly Review plays at most once on each
+  Device, across restarts. One owed by work on another Device plays on this one the next time it reads the Garth.
+- **Never during a Block or before the Depth Rating.** With `block_running` or `rating_pending` nothing is owed; it
+  waits.
+- **Highest first**: a Milestone reached (only the Milestone pieces), then a Deep Session ended (the new growth
+  pieces), then Shutdown complete (`day`: the ritual's date), then the Weekly Review (`day`: its Monday; the Garth's
+  `this_week`, and nothing when it is empty).
+- `motion` is `fade` when the system asks for reduced motion.
+- **Copy.** A piece's label is its kind with `_` as a space, capitalised ("Olive tree"), a Milestone's "A Streak of
+  7"; in a sentence it takes "a" or "an" ("an olive tree", "a Streak of 7"), and several are listed "a, b and c".
+  - Deep Session ended: "\<A piece\> settles into your Garth." (more than one: "\<n\> new pieces settle into your
+    Garth."), "Good, deep work.", "Deep Session ended. \<Pieces\> was (were) added to your Garth."
+  - Milestone reached: "\<A Streak of 7\>.", "A rare piece joins your Garth, and it stays for good.", "Milestone
+    reached: \<a Streak of 7\>. A rare piece was added to your Garth."
+  - Shutdown complete: "Shutdown complete. The lamps are lit.", "\<Cat\> settles in for the night. Well done today.",
+    "Shutdown complete. The lamps in your Garth are lit and \<Cat\> settles in." (\<Cat\>: its name, else "Your
+    Cat" / "your Cat").
+  - Weekly Review: "Your Garth grew by \<n\> piece(s) this week.", "A week of deep work, and every piece of it
+    stays.", "Weekly Review. This week your Garth gained \<pieces\>."
 
 ## Adding a scenario
 

@@ -1,0 +1,50 @@
+{
+  "name": "never-shrinks",
+  "description": "A Fell Off day, a Missed Ritual, a Shutdown Delay and a Breach never take a piece out of the Garth.",
+  "accounts": [
+    {
+      "name": "ana",
+      "state": {
+        "blocks": [],
+        "schedules": [
+          { "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [
+              { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
+              { "starts": "10:00", "ends": "17:00", "label": "Shallow work", "deep": false }
+            ] }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "rituals": [
+          { "date": "2026-01-05", "completed_at": "2026-01-05T17:10:00Z" }
+        ],
+        "shutdown_delays": [{ "date": "2026-01-06", "used_at": "2026-01-06T16:00:00Z" }],
+        "breaches": [{ "id": "p1", "kind": "vpn_turned_off", "occurred_at": "2026-01-06T11:00:00Z" }]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-05T18:00:00Z",
+      "expect": { "ana": { "deep_minutes": 60,
+        "pieces": [ { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" } ] } }
+    },
+    {
+      "at": "2026-01-06T18:30:00Z",
+      "expect": { "ana": { "deep_minutes": 120,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" }
+        ] } }
+    },
+    {
+      "at": "2026-01-07T09:30:00Z",
+      "expect": { "ana": { "deep_minutes": 150,
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" }
+        ],
+        "milestones": [] } }
+    }
+  ]
+}

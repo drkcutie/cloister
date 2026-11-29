@@ -1,6 +1,8 @@
 //! Design tokens, defined once. Every colour, size, radius and duration on screen comes from
 //! here (spec #1, "UI and design system"). Corners are cut, not round; enclosure is drawn with
-//! tone and a 1px line: no shadows, blur or gradients, and no red anywhere.
+//! tone and a 1px line: no shadows, blur or gradients, and no red anywhere. Tonal gradients
+//! and grain are allowed only on illustrated surfaces (the Garth, the Cat, the celebration
+//! layer; ADR 0006), never on controls.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -29,6 +31,29 @@ pub struct Palette {
     pub brass_on_deep: Hsla,
     /// Text on Depth 3 to 5.
     pub on_deep: Hsla,
+    /// The illustrated surfaces' colours.
+    pub art: Art,
+}
+
+/// The colours of the illustrated surfaces only (the Cat, the Garth's pieces and sky, the
+/// celebration layer; ADR 0006), by Day and Night. Never on controls.
+#[derive(Clone, Copy)]
+pub struct Art {
+    /// The Cat's coat, and its darker markings.
+    pub fur: Hsla,
+    pub fur_shade: Hsla,
+    /// What the Cat sleeps on.
+    pub cushion: Hsla,
+    /// The band of sky over the courtyard.
+    pub sky: Hsla,
+    pub stone: Hsla,
+    pub wood: Hsla,
+    pub leaf: Hsla,
+    pub water: Hsla,
+    /// A lantern's flame.
+    pub flame: Hsla,
+    /// The celebration's lamp posts.
+    pub lamp_post: Hsla,
 }
 
 impl Global for Palette {}
@@ -52,6 +77,18 @@ impl Palette {
             brass_tint: hex(0xEFE7D3),
             brass_on_deep: hex(0xC9A968),
             on_deep: hex(0xF7F8F6),
+            art: Art {
+                fur: hex(0xB4824E),
+                fur_shade: hex(0x6E4A2A),
+                cushion: hex(0xE3E6E3),
+                sky: depth(1),
+                stone: hex(0xB9B3A6),
+                wood: hex(0x8A6A44),
+                leaf: depth(2),
+                water: depth(1),
+                flame: hex(0xEFE7D3),
+                lamp_post: hex(0x5E6B68),
+            },
         }
     }
 
@@ -70,6 +107,18 @@ impl Palette {
             brass_tint: hex(0x2B3B39),
             brass_on_deep: hex(0xC9A968),
             on_deep: hex(0xE4EAE7),
+            art: Art {
+                fur: hex(0xC7A27A),
+                fur_shade: hex(0x7A5A3C),
+                cushion: hex(0x2C3C3A),
+                sky: hex(0x0A1211),
+                stone: hex(0x5E6B68),
+                wood: hex(0x5A4630),
+                leaf: depth(3),
+                water: depth(4),
+                flame: hex(0xC9A968),
+                lamp_post: hex(0x5E6B68),
+            },
         }
     }
 }
@@ -101,6 +150,18 @@ impl Palette {
             brass_tint: lerp(from.brass_tint, to.brass_tint),
             brass_on_deep: lerp(from.brass_on_deep, to.brass_on_deep),
             on_deep: lerp(from.on_deep, to.on_deep),
+            art: Art {
+                fur: lerp(from.art.fur, to.art.fur),
+                fur_shade: lerp(from.art.fur_shade, to.art.fur_shade),
+                cushion: lerp(from.art.cushion, to.art.cushion),
+                sky: lerp(from.art.sky, to.art.sky),
+                stone: lerp(from.art.stone, to.art.stone),
+                wood: lerp(from.art.wood, to.art.wood),
+                leaf: lerp(from.art.leaf, to.art.leaf),
+                water: lerp(from.art.water, to.art.water),
+                flame: lerp(from.art.flame, to.art.flame),
+                lamp_post: lerp(from.art.lamp_post, to.art.lamp_post),
+            },
         }
     }
 }
@@ -154,9 +215,23 @@ pub mod radius {
     pub const CARD: Pixels = px(4.);
 }
 
-/// Motion. Nothing bounces or celebrates; timers tick with no animation.
+/// Motion. Timers tick with no animation, and controls never move for show. The four
+/// celebrations (ADR 0006) are the exception, on illustrated surfaces only; under the system's
+/// reduce-motion setting each becomes a plain [`FADE`].
 pub mod motion {
     use super::Duration;
+    /// A new piece settling into the Garth (a Deep Session ended), ease-out.
+    pub const PIECE_SETTLES: Duration = Duration::from_millis(1400);
+    /// The Garth's lamps lighting one after another at "Shutdown complete", each.
+    pub const LAMP_LIGHTS: Duration = Duration::from_millis(700);
+    /// The gap between one lamp and the next.
+    pub const LAMP_STAGGER: Duration = Duration::from_millis(350);
+    /// The Weekly Review's look over the week's pieces, per piece.
+    pub const LOOK_BACK: Duration = Duration::from_millis(500);
+    /// A Milestone: larger and slower than a piece settling.
+    pub const MILESTONE: Duration = Duration::from_millis(2400);
+    /// The Cat's slow breathing loop while it sleeps (one breath).
+    pub const BREATH: Duration = Duration::from_millis(4200);
     /// State and screen changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
     /// Hold to commit, linear. Mirrors `cloister_app_model::Hold::DURATION`, which drives it.

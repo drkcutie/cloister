@@ -1,10 +1,9 @@
 {
-  "name": "decorations-never-go-down",
-  "description": "The decoration level counts every Locked In day the account ever had, however long ago and whatever came between, so it never goes down; the Streak starts again after the Missed Rituals in between.",
-  "friends": [
+  "name": "milestone-from-long-ago",
+  "description": "A Milestone reached long ago stays in the Garth however much time and how many Missed Rituals come between: the Garth counts every record the account ever had, so it never goes down.",
+  "accounts": [
     {
       "name": "ana",
-      "joined_at": "2026-01-05T00:00:00Z",
       "state": {
         "blocks": [],
         "schedules": [
@@ -15,12 +14,15 @@
             ] }
         ],
         "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2024-11-04T00:00:00Z",
         "rituals": [
           { "date": "2024-11-04", "completed_at": "2024-11-04T17:10:00Z" },
           { "date": "2024-11-05", "completed_at": "2024-11-05T17:10:00Z" },
           { "date": "2024-11-06", "completed_at": "2024-11-06T17:10:00Z" },
           { "date": "2024-11-07", "completed_at": "2024-11-07T17:10:00Z" },
           { "date": "2024-11-08", "completed_at": "2024-11-08T17:10:00Z" },
+          { "date": "2024-11-11", "completed_at": "2024-11-11T17:10:00Z" },
+          { "date": "2024-11-12", "completed_at": "2024-11-12T17:10:00Z" },
           { "date": "2026-01-12", "completed_at": "2026-01-12T17:10:00Z" }
         ]
       }
@@ -29,13 +31,10 @@
   "steps": [
     {
       "at": "2026-01-12T18:00:00Z",
-      "viewer": "ana",
-      "expect": {
-        "ana": {
-          "streak": 1,
-          "decoration_level": 2
-        }
-      }
+      "expect": { "ana": {
+        "milestones": [
+          { "streak": 7, "piece": "milestone_7", "date": "2024-11-12", "earned_at": "2024-11-12T17:10:00Z" }
+        ] } }
     }
   ]
 }

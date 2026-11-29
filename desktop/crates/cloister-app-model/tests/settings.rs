@@ -4,7 +4,9 @@
 use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
-use cloister_app_model::{NoticeKind, PlanBackend, SettingsForm, Zone};
+use cloister_app_model::{
+    loosening_note, NoticeKind, PlanBackend, SettingsField, SettingsForm, SettingsSection, Zone,
+};
 use cloister_core::{decide, Command, Outcome, State};
 
 struct Backend {
@@ -112,4 +114,87 @@ fn invalid_settings_are_refused_calmly() {
     assert_eq!(refused.kind, NoticeKind::WhatIsSo);
     assert_eq!(refused.text, "Workday Start comes before Shutdown Time.");
     assert!(backend.state().unwrap().settings.is_none());
+}
+
+#[test]
+fn settings_come_in_sections_each_with_a_heading_a_line_and_its_own_fields() {
+    use SettingsField::*;
+    let sections: Vec<_> = SettingsSection::ALL
+        .iter()
+        .map(|s| (s.title(), s.fields().to_vec()))
+        .collect();
+    assert_eq!(
+        sections,
+        [
+            (
+                "Workday",
+                vec![
+                    Workdays,
+                    WorkdayStart,
+                    ShutdownTime,
+                    TimeZone,
+                    DeepHoursTarget
+                ]
+            ),
+            ("Blocking", vec![Blocklists, QuitSocialBlock]),
+            ("Cloister", vec![Friends, GarthSharing]),
+            ("Cat & Garth", vec![CatName, Sound]),
+            ("Devices & Account", vec![Devices, SignIn]),
+        ]
+    );
+    assert_eq!(
+        SettingsSection::Workday.line(),
+        "The shape of your day: your Workdays, when they start and end, and your weekly Deep Hours."
+    );
+    for section in SettingsSection::ALL {
+        let line = section.line();
+        assert!(
+            line.ends_with('.') && !line.contains(". "),
+            "one sentence: {line}"
+        );
+    }
+}
+
+#[test]
+fn next_to_every_loosening_change_the_page_says_exactly_when_it_takes_effect() {
+    use SettingsField::*;
+    // Wednesday. Before any settings, everything applies at once: nothing to say.
+    let backend = Backend::at("2026-01-07T10:00:00Z");
+    let note = |field| {
+        loosening_note(
+            field,
+            &backend.state().unwrap(),
+            backend.server_time(),
+            &Zone::Utc,
+        )
+    };
+    assert_eq!(note(Workdays), None);
+    assert_eq!(note(DeepHoursTarget), None);
+
+    let mut form = SettingsForm::open(&backend);
+    form.set_weekly_target(20);
+    form.save(&backend);
+    assert_eq!(
+        note(Workdays).as_deref(),
+        Some("More Workdays take effect tomorrow at 00:00.")
+    );
+    assert_eq!(
+        note(WorkdayStart).as_deref(),
+        Some("An earlier Workday Start takes effect tomorrow at 00:00.")
+    );
+    assert_eq!(
+        note(ShutdownTime).as_deref(),
+        Some("A later Shutdown Time takes effect tomorrow at 00:00.")
+    );
+    assert_eq!(
+        note(DeepHoursTarget).as_deref(),
+        Some("A lower target takes effect on Mon 12 Jan at 00:00.")
+    );
+    assert_eq!(
+        note(Blocklists).as_deref(),
+        Some("Removals and switching a category off take effect tomorrow at 00:00.")
+    );
+    for field in [TimeZone, QuitSocialBlock, Devices, SignIn] {
+        assert_eq!(note(field), None, "{field:?}");
+    }
 }

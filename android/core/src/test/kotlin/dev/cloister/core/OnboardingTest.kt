@@ -20,7 +20,7 @@ class OnboardingTest {
             listOf(
                 OnboardingStep.Philosophy(0), OnboardingStep.Philosophy(1), OnboardingStep.Philosophy(2),
                 OnboardingStep.SignIn, OnboardingStep.Vpn, OnboardingStep.AppBlocker, OnboardingStep.DeviceAdmin,
-                OnboardingStep.Workdays, OnboardingStep.Hardcore,
+                OnboardingStep.Workdays, OnboardingStep.CatName, OnboardingStep.Hardcore,
             ),
             walk(Onboarding(), PhoneProgress()),
         )
@@ -30,7 +30,7 @@ class OnboardingTest {
     fun grantsAlreadyGivenAreSkipped() {
         val p = PhoneProgress(signedIn = true, vpnOn = true, appBlockerOn = true, adminActive = true, settingsSet = true)
         assertEquals(
-            listOf(OnboardingStep.Philosophy(0), OnboardingStep.Philosophy(1), OnboardingStep.Philosophy(2), OnboardingStep.Hardcore),
+            listOf(OnboardingStep.Philosophy(0), OnboardingStep.Philosophy(1), OnboardingStep.Philosophy(2), OnboardingStep.CatName, OnboardingStep.Hardcore),
             walk(Onboarding(), p),
         )
     }
@@ -38,7 +38,7 @@ class OnboardingTest {
     @Test
     fun hardcoreModeIsSkippedWhenAlreadyOn() {
         val p = PhoneProgress(signedIn = true, vpnOn = true, appBlockerOn = true, adminActive = true, settingsSet = true, deviceOwner = true)
-        assertEquals(OnboardingStep.Philosophy(2), walk(Onboarding(), p).last())
+        assertEquals("naming the Cat is offered, and can be skipped", OnboardingStep.CatName, walk(Onboarding(), p).last())
     }
 
     @Test

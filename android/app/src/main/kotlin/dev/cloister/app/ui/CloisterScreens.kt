@@ -3,6 +3,7 @@ package dev.cloister.app.ui
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,16 +52,42 @@ import dev.cloister.app.cloister.ReceiptVerdict
 import dev.cloister.app.cloister.asCloisterAccount
 import dev.cloister.sync.Device
 import dev.cloister.sync.Pose
+import dev.cloister.sync.garthSharing
 import kotlinx.coroutines.launch
 
 /**
  * The cloister: start one or join with an invite (who's in and what Friends see first), each
- * Friend's Cat, Streak, decorations and latest Receipt, the week, the Receipts with the Bell, the
+ * Friend's Cat, Streak and latest Receipt, the week, the Receipts with the Bell, the
  * invite to share, and leaving. Everything shown is the backend's; nothing is worked out here.
  */
 @Composable
-fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold) {
+fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold, openGarth: (FriendRow) -> Unit) {
     val c = LocalColors.current
+    Page {
+        Masthead("Cloister")
+        Text("Your cloister", style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
+        Text(
+            "Up to 8 Friends who see each other's days. Nobody watches without being watched.",
+            style = Type.body, color = c.ink2,
+        )
+        CloisterBody(device, feed, hold, friendsOnly = false, openGarth = openGarth)
+    }
+}
+
+/**
+ * The cloister as the backend has it: starting or joining outside one; inside, its Friends (the
+ * Host can remove), the invite and leaving, and unless [friendsOnly] the week and the Receipts with
+ * the Bell. Settings' Cloister page shows it with [friendsOnly]. Another Friend who shares their
+ * Garth has their name open it through [openGarth] (the model decides: [FriendRow.opensGarth]).
+ */
+@Composable
+fun CloisterBody(
+    device: Device,
+    feed: CloisterFeed,
+    hold: InviteHold,
+    friendsOnly: Boolean,
+    openGarth: (FriendRow) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val account = remember(device) { device.asCloisterAccount() }
     val model = remember { CloisterScreen() }
@@ -94,6 +122,13 @@ fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold) {
             }
         }
     }
+    // Who shares their Garth with you; offline, no name opens one.
+    LaunchedEffect(Unit) {
+        runCatching { device.garthSharing() }.onSuccess {
+            model.setSharing(it.friends.toSet())
+            rev++
+        }
+    }
     LaunchedEffect(fed) {
         val v = fed ?: return@LaunchedEffect
         if (!busy && v != model.view) {
@@ -104,19 +139,11 @@ fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold) {
 
     val page = remember(rev) { model.page() }
     val notice = remember(rev) { model.notice }
-    Page {
-        Masthead("Cloister")
-        Text("Your cloister", style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
-        Text(
-            "Up to 8 Friends who see each other's days. Nobody watches without being watched.",
-            style = Type.body, color = c.ink2,
-        )
-        notice?.let { CloisterNoticeView(it) }
-        when (page) {
-            is CloisterPage.Outside -> Outside(page, busy, ::act, model, account)
-            is CloisterPage.Preview -> Preview(page, busy, ::act, model, account)
-            is CloisterPage.Inside -> Inside(page, busy, ::act, model, account)
-        }
+    notice?.let { CloisterNoticeView(it) }
+    when (page) {
+        is CloisterPage.Outside -> Outside(page, busy, ::act, model, account)
+        is CloisterPage.Preview -> Preview(page, busy, ::act, model, account)
+        is CloisterPage.Inside -> Inside(page, busy, ::act, model, account, friendsOnly, openGarth)
     }
 }
 
@@ -210,17 +237,44 @@ private fun Inside(
     act: Act,
     model: CloisterScreen,
     account: dev.cloister.app.cloister.CloisterAccount,
+    friendsOnly: Boolean,
+    openGarth: (FriendRow) -> Unit,
 ) {
     val c = LocalColors.current
     Section("Friends") {
         Text(page.count, style = Type.label, color = c.ink2)
         Column {
             for (f in page.friends) {
-                FriendLine(f, busy) { act { model.remove(account, f.account) } }
+                FriendLine(f, busy, open = { openGarth(f) }) { act { model.remove(account, f.account) } }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             }
         }
     }
+    if (!friendsOnly) {
+        WeekAndReceipts(page, busy, act, model, account)
+    }
+    Section("Bring a Friend in") {
+        InviteSection(page.invite, busy) { act { model.createInvite(account) } }
+    }
+    Section("Leave") {
+        Text(
+            if (page.youAreHost) "Leaving takes effect at your next Workday Start. Then the longest-standing Friend becomes Host."
+            else "Leaving takes effect at your next Workday Start. Until then you're a full Friend.",
+            style = Type.detail, color = c.ink2,
+        )
+        QuietButton("Leave this cloister", Modifier.fillMaxWidth(), enabled = !busy) { act { model.leave(account) } }
+    }
+}
+
+@Composable
+private fun WeekAndReceipts(
+    page: CloisterPage.Inside,
+    busy: Boolean,
+    act: Act,
+    model: CloisterScreen,
+    account: dev.cloister.app.cloister.CloisterAccount,
+) {
+    val c = LocalColors.current
     Section("This week") {
         for (f in page.friends) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -245,22 +299,11 @@ private fun Inside(
             }
         }
     }
-    Section("Bring a Friend in") {
-        InviteSection(page.invite, busy) { act { model.createInvite(account) } }
-    }
-    Section("Leave") {
-        Text(
-            if (page.youAreHost) "Leaving takes effect at your next Workday Start. Then the longest-standing Friend becomes Host."
-            else "Leaving takes effect at your next Workday Start. Until then you're a full Friend.",
-            style = Type.detail, color = c.ink2,
-        )
-        QuietButton("Leave this cloister", Modifier.fillMaxWidth(), enabled = !busy) { act { model.leave(account) } }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FriendLine(f: FriendRow, busy: Boolean, remove: () -> Unit) {
+private fun FriendLine(f: FriendRow, busy: Boolean, open: () -> Unit, remove: () -> Unit) {
     val c = LocalColors.current
     Row(
         Modifier.fillMaxWidth().padding(vertical = 12.dp),
@@ -270,19 +313,22 @@ private fun FriendLine(f: FriendRow, busy: Boolean, remove: () -> Unit) {
         CatArt(f.cat)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(f.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
+                Text(
+                    f.name,
+                    style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                    color = c.ink,
+                    modifier = if (f.opensGarth) Modifier.clickable(role = Role.Button, onClickLabel = "Open their Garth", onClick = open) else Modifier,
+                )
                 for (t in f.tags) Tag(t)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(f.streak, style = Type.label, color = c.ink2)
-                Decorations(f.decorationLevel)
-            }
+            Text(f.streak, style = Type.label, color = c.ink2)
             Text(f.cat.caption, style = Type.label, color = c.ink2)
             f.latest?.let { r ->
                 Status("${r.verdict.label} · ${r.date}", on = r.verdict == ReceiptVerdict.LockedIn)
                 r.line?.let { Text(it, style = Type.label, color = c.ink2) }
             }
             f.leaving?.let { Text(it, style = Type.label, color = c.ink) }
+            if (f.opensGarth) TextAction("Open their Garth", onClick = open)
             if (f.removable) QuietButton("Remove", enabled = !busy, onClick = remove)
         }
     }
@@ -321,19 +367,6 @@ fun CatArt(cat: CatRow) {
         ) {
             Text(mark, style = Type.body, color = c.ink)
         }
-    }
-}
-
-/** Placeholder art for a Friend's corner: one brass square per decoration level (0 to 9). */
-@Composable
-fun Decorations(level: Int) {
-    val c = LocalColors.current
-    if (level <= 0) return
-    Row(
-        Modifier.clearAndSetSemantics { contentDescription = "$level decorations" },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        repeat(level.coerceAtMost(9)) { Box(Modifier.size(8.dp).background(c.brassTint).border(1.dp, c.brass)) }
     }
 }
 

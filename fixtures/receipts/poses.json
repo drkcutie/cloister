@@ -1,10 +1,11 @@
 {
   "name": "poses",
-  "description": "A Friend's Cat takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), asleep (a Rest Day, or Evening Lockdown while today's ritual isn't completed), calm (today's ritual completed), away (the latest Receipt is Fell Off) and idle.",
+  "description": "A Friend's Cat shows with its name (null while unnamed) and takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), calm (today's ritual completed, from then until local midnight, Evening Lockdown or not), asleep (a Rest Day, or Evening Lockdown after midnight or before the ritual), away (the latest Receipt is Fell Off) and idle; the viewer's own Cat in public.garth() takes the same pose.",
   "friends": [
     {
       "name": "ana",
       "joined_at": "2026-01-05T00:00:00Z",
+      "cat_name": "Pumpkin",
       "state": {
         "blocks": [
           { "id": "novel-block", "starts_at": "2026-01-05T11:15:00Z", "ends_at": "2026-01-05T12:15:00Z", "blocklists": ["social"], "deep": true,
@@ -30,13 +31,22 @@
       }
     },
     { "name": "ben", "joined_at": "2026-01-05T00:00:00Z", "state": { "blocks": [] } },
-    { "name": "cid", "joined_at": "2026-01-05T00:00:00Z", "state": { "blocks": [] } }
+    {
+      "name": "cid",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "rituals": [{ "date": "2026-01-06", "completed_at": "2026-01-06T18:00:00Z" }]
+      }
+    }
   ],
   "steps": [
     {
       "at": "2026-01-05T08:00:00Z",
       "viewer": "ben",
-      "expect": { "ana": { "pose": "asleep", "receipts": [] }, "ben": { "pose": "idle" }, "cid": {} }
+      "expect": { "ana": { "cat_name": "Pumpkin", "pose": "asleep", "receipts": [] }, "ben": { "cat_name": null, "pose": "idle" }, "cid": {} }
     },
     {
       "at": "2026-01-05T09:30:00Z",
@@ -82,7 +92,7 @@
       "at": "2026-01-05T19:59:00Z",
       "viewer": "cid",
       "ring": [{ "by": "ben", "friend": "ana", "date": "2026-01-05", "reason": "bell_already_rung" }],
-      "expect": { "ana": { "pose": "belled", "you_rang": [] }, "ben": {}, "cid": {} }
+      "expect": { "ana": { "cat_name": "Pumpkin", "pose": "belled", "you_rang": [] }, "ben": {}, "cid": {} }
     },
     {
       "at": "2026-01-05T20:00:00Z",
@@ -123,6 +133,21 @@
         { "by": "ben", "date": "2026-01-05", "rung_at": "2026-01-05T18:00:00Z" }
       ],
       "expect": { "ana": { "pose": "away", "you_rang": [] }, "ben": {}, "cid": {} }
+    },
+    {
+      "at": "2026-01-06T17:30:00Z",
+      "viewer": "cid",
+      "expect": { "ana": {}, "ben": {}, "cid": { "pose": "asleep" } }
+    },
+    {
+      "at": "2026-01-06T21:00:00Z",
+      "viewer": "cid",
+      "expect": { "ana": {}, "ben": {}, "cid": { "pose": "calm" } }
+    },
+    {
+      "at": "2026-01-07T01:00:00Z",
+      "viewer": "cid",
+      "expect": { "ana": {}, "ben": {}, "cid": { "pose": "asleep" } }
     },
     {
       "at": "2026-01-10T12:00:00Z",

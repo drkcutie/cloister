@@ -108,7 +108,7 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
         Masthead(if (deep) "Begin a Deep Session" else "Begin a Block")
         if (!now.vpnRunning || !now.appBlockerOn) {
             Notice("Enforcement isn't fully set up on this phone.")
-            TextAction("Open Setup", onClick = openSetup)
+            TextAction("Open Settings", onClick = openSetup)
         }
         if (deep) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,7 +199,7 @@ fun LockdownScreen(now: EnforcementNow, openTomorrow: () -> Unit, beginBlock: ()
 // --- Deep Session in progress --------------------------------------------------------------
 
 @Composable
-fun ActiveScreen(block: Block, enforcing: Boolean, openSetup: () -> Unit) {
+fun ActiveScreen(block: Block, enforcing: Boolean, cat: dev.cloister.core.Cat, openSetup: () -> Unit) {
     val c = LocalColors.current
     val now = rememberNow()
     val total = Duration.between(block.startsAt, block.endsAt).seconds.coerceAtLeast(1)
@@ -222,9 +222,13 @@ fun ActiveScreen(block: Block, enforcing: Boolean, openSetup: () -> Unit) {
                 Text("Ends at ${Copy.clock(block.endsAt)}", style = Type.detail, color = c.ink2)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!enforcing) TextAction("Enforcement isn't fully set up. Open Setup.", onClick = openSetup)
-            Text("This Block can't be cancelled.", style = Type.detail, color = c.ink3)
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!enforcing) TextAction("Enforcement isn't fully set up. Open Settings.", onClick = openSetup)
+                Text("This Block can't be cancelled.", style = Type.detail, color = c.ink3)
+            }
+            // During a Deep Session the Cat sleeps in a corner and doesn't react.
+            if (block.deep) CatFigure(dev.cloister.core.CatView.of(dev.cloister.core.CatScene.DeepSession, cat), size = 64.dp)
         }
     }
 }
@@ -232,13 +236,17 @@ fun ActiveScreen(block: Block, enforcing: Boolean, openSetup: () -> Unit) {
 // --- Depth Rating --------------------------------------------------------------------------
 
 @Composable
-fun DepthRatingScreen(device: Device, block: Block, later: () -> Unit) {
+fun DepthRatingScreen(device: Device, block: Block, cat: dev.cloister.core.Cat, later: () -> Unit) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     var chosen by remember { mutableStateOf<Int?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     Page {
-        Masthead("Depth Rating")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Masthead("Depth Rating") }
+            // The Block has ended: the Cat wakes and comes over.
+            CatFigure(dev.cloister.core.CatView.of(dev.cloister.core.CatScene.Ended, cat), size = 64.dp)
+        }
         Text("How deep was it?", style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
         block.intent?.let { Text(it, style = Type.intent.copy(fontSize = Type.intent.fontSize * 0.8f), color = c.ink2) }
         Text("${Copy.clock(block.startsAt)} to ${Copy.clock(block.endsAt)}", style = Type.figure, color = c.ink2)
@@ -315,15 +323,14 @@ fun DayPlanScreen(plan: DayPlan?, saved: Boolean, now: Instant, tomorrow: Boolea
     }
 }
 
-// --- Setup ---------------------------------------------------------------------------------
+// --- This phone's enforcement and the account (the Devices & Account page) ----------------
 
 @Composable
-fun SetupScreen(device: Device, now: EnforcementNow, actions: Actions) {
+fun EnforcementSetup(device: Device, now: EnforcementNow, actions: Actions) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
-    Page {
-        Eyebrow("Setup")
-        Text("Enforcement on this phone", style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
+    run {
+        Text("Enforcement on this phone", style = Type.heading, color = c.ink, modifier = Modifier.semantics { heading() })
         Step("01", "VPN filter", "Blocked sites don't load in any app.", now.vpnRunning, "Turn on", actions::turnOnVpn)
         Step("02", "App blocker", "Blocked apps are covered by an overlay with your Intent. In Accessibility, choose Cloister app blocker.", now.appBlockerOn, "Open Accessibility", actions::openAccessibilitySettings)
         Step("03", "Device Admin", "Cloister can't be uninstalled during a Block.", now.adminActive, "Turn on", actions::turnOnDeviceAdmin)

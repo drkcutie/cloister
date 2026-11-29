@@ -24,7 +24,7 @@ import kotlinx.coroutines.CancellationException
 
 // The cloister screens: start a cloister (becoming its Host), the invite to share, joining from a
 // link or pasted code with who's in and what Friends see first, each Friend's Cat, Receipts,
-// Streak and decorations, the week, the Bell, leaving and removal. The backend decides all of
+// Streak, the week, the Bell, leaving and removal. The backend decides all of
 // it; this turns its view into what the screens show and its refusals into calm copy (the same
 // copy as the desktop app's).
 
@@ -32,8 +32,8 @@ import kotlinx.coroutines.CancellationException
 val FRIENDS_SEE = listOf(
     "Your display name, and that you're in this cloister.",
     "Each day's Receipt once that day closes: whether your Shutdown Ritual was done, deep minutes done against planned, whether you used a Shutdown Delay, or that it was a Rest Day.",
-    "Your Streak and decorations, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
-    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), asleep on a Rest Day or in Evening Lockdown, calm once your ritual is done, ears up when a Friend rang your Bell.",
+    "Your Streak, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
+    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), calm once your ritual is done, asleep on a Rest Day or in Evening Lockdown, ears up when a Friend rang your Bell.",
 )
 
 /** What a Friend never sees. */
@@ -83,8 +83,10 @@ data class CatRow(
     val pose: Pose,
     /** `cat-deep`, `cat-belled`, `cat-asleep`, `cat-calm`, `cat-away`, `cat-idle`. */
     val art: String,
-    /** "Ada's Cat: in a Deep Session" */
+    /** "Ada's Cat, Pumpkin: in a Deep Session"; "Ada's Cat: in a Deep Session" while unnamed. */
     val caption: String,
+    /** The Cat's name, or null while it has none. */
+    val name: String? = null,
 )
 
 /** What a pose says, in a few words. [Pose.Deep] says nothing more about the session. */
@@ -97,7 +99,8 @@ fun poseWords(pose: Pose): String = when (pose) {
     Pose.Idle -> "around"
 }
 
-fun cat(name: String, pose: Pose) = CatRow(pose, "cat-${pose.key}", "$name's Cat: ${poseWords(pose)}")
+fun cat(name: String, pose: Pose, catName: String? = null) =
+    CatRow(pose, "cat-${pose.key}", "$name's Cat${catName?.let { ", $it" } ?: ""}: ${poseWords(pose)}", catName)
 
 // --- Receipts -----------------------------------------------------------------------------
 
@@ -261,10 +264,10 @@ data class FriendRow(
     val leaving: String?,
     /** The Host may remove this Friend. */
     val removable: Boolean,
+    /** Their name opens their Garth: another Friend who shares it with you. */
+    val opensGarth: Boolean = false,
     /** "Streak 3": consecutive Locked In Workdays, theirs alone. */
     val streak: String,
-    /** 0 to 9, for the decorations in their corner; it never goes down. */
-    val decorationLevel: Int,
     val latest: ReceiptRow?,
     /** Their recent Receipts, newest first. */
     val history: List<ReceiptRow>,
@@ -338,6 +341,14 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
         this.view = view
     }
 
+    /** The account ids whose Garth you can open (`garth_shares`, as row-level security shows it). */
+    private var sharing: Set<String> = emptySet()
+
+    /** Take who shares their Garth with you, read elsewhere. */
+    fun setSharing(accounts: Set<String>) {
+        sharing = accounts
+    }
+
     private suspend fun <T> online(call: suspend () -> T): T? = try {
         call()
     } catch (e: Exception) {
@@ -360,15 +371,15 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
                     FriendRow(
                         account = f.account,
                         name = f.displayName,
-                        cat = cat(f.displayName, f.pose),
+                        cat = cat(f.displayName, f.pose, f.catName),
                         tags = listOfNotNull("Host".takeIf { f.host }, "You".takeIf { f.you }),
                         leaving = f.leavingAt?.let { t ->
                             val who = if (f.you) "You're" else "${f.displayName} is"
                             "$who leaving. It takes effect ${at(t, zone)}."
                         },
                         removable = host && !f.you,
+                        opensGarth = !f.you && f.account in sharing,
                         streak = "Streak ${f.streak}",
-                        decorationLevel = f.decorationLevel,
                         latest = f.receipts.firstOrNull()?.let { friendReceipt(f, it) },
                         history = f.receipts.map { friendReceipt(f, it) },
                         week = f.week?.let(::weekRow),

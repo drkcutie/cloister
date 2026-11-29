@@ -15,7 +15,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 // The signed-in account's cloister: its Friends, its Host, your open invites, each Friend's
-// Receipts, Streak, decorations, week and Cat pose, and the Bells rung on your Receipts.
+// Receipts, Streak, week and Cat pose, and the Bells rung on your Receipts.
 // Everything is decided by the backend (`public.command`, `public.cloister_view`,
 // `public.invite_preview`); nothing here works offline, and nothing is mirrored.
 
@@ -114,27 +114,10 @@ data class Bell(
 }
 
 /**
- * What a Friend's Cat is doing, worked out by the backend (`fixtures/receipts/poses.json`).
- * [Deep] is the only live signal and says nothing more about the session.
+ * What a Friend's Cat is doing: the one pose the backend works out, the same type as your own
+ * Cat's in the Garth (`fixtures/receipts/poses.json`). An unknown pose shows as idle.
  */
-enum class Pose(val key: String) {
-    /** In a Deep Session now. */
-    Deep("deep"),
-    /** A Friend rang their Bell recently. */
-    Belled("belled"),
-    /** A Rest Day, or Evening Lockdown. */
-    Asleep("asleep"),
-    /** Today's ritual is done. */
-    Calm("calm"),
-    /** Their latest Receipt is Fell Off: the Cat is out of view. */
-    Away("away"),
-    Idle("idle");
-
-    companion object {
-        /** An unknown pose (a newer backend) shows as [Idle]. */
-        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Idle
-    }
-}
+typealias Pose = dev.cloister.core.CatPose
 
 data class CloisterInfo(
     val id: String,
@@ -165,10 +148,10 @@ data class Friend(
     val joinedAt: Instant,
     /** Set once they chose to leave: when it takes effect. */
     val leavingAt: Instant? = null,
+    /** Their Cat's name, or null while it has none. Only their cloister sees it. */
+    val catName: String? = null,
     /** Consecutive Locked In Workdays up to their latest Receipt (theirs alone). */
     val streak: Int = 0,
-    /** 0 to 9, from their Locked In days ever; it never goes down. */
-    val decorationLevel: Int = 0,
     /** Their Receipts of the last 14 days that you may see, newest first. */
     val receipts: List<Receipt> = emptyList(),
     /** Their week so far, counting only what you may see. */
@@ -186,8 +169,8 @@ data class Friend(
                 you = o.bool("you"),
                 joinedAt = o.instant("joined_at")!!,
                 leavingAt = o.instant("leaving_at"),
+                catName = o.string("cat_name"),
                 streak = o.int("streak") ?: 0,
-                decorationLevel = o.int("decoration_level") ?: 0,
                 receipts = o.list("receipts").map(Receipt::fromJson),
                 week = o.nonNull("week")?.let(WeekFigures::fromJson),
                 pose = Pose.of(o.string("pose")),

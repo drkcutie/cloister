@@ -33,7 +33,7 @@ class CloisterScreenTest {
     private fun friend(name: String, you: Boolean = false, host: Boolean = false, vararg receipts: Receipt, youRang: List<LocalDate> = emptyList()) =
         Friend(
             account = "id-$name", displayName = name, host = host, you = you, joinedAt = t,
-            streak = 3, decorationLevel = 2, receipts = receipts.toList(), pose = Pose.Belled, youRang = youRang,
+            streak = 3, receipts = receipts.toList(), pose = Pose.Belled, youRang = youRang,
             week = WeekFigures(LocalDate.parse("2026-01-05"), 2, 5, 1, 0, 3),
         )
 
@@ -89,7 +89,6 @@ class CloisterScreenTest {
         assertEquals(false, ada.removable)
         assertEquals(true, ben.removable)
         assertEquals("Streak 3", ben.streak)
-        assertEquals(2, ben.decorationLevel)
         assertEquals("cat-belled", ben.cat.art)
         assertEquals("Ben's Cat: ears up, someone rang the Bell", ben.cat.caption)
         assertNull(ada.latest)
@@ -99,6 +98,31 @@ class CloisterScreenTest {
         assertEquals(2, ben.history.size)
         assertEquals("cloister://join/$token", page.invite?.link)
         assertEquals("Open until Mon 12 Jan at 09:00.", page.invite?.expires)
+    }
+
+    @Test
+    fun aFriendsCatShowsByItsName() = runBlocking {
+        val screen = CloisterScreen(utc)
+        screen.refresh(Fake(inside(friend("Ada", you = true), friend("Ben").copy(catName = "Pumpkin"))))
+        val (ada, ben) = (screen.page() as CloisterPage.Inside).friends
+        assertEquals("Pumpkin", ben.cat.name)
+        assertEquals("Ben's Cat, Pumpkin: ears up, someone rang the Bell", ben.cat.caption)
+        assertNull("unnamed", ada.cat.name)
+        assertEquals("Ada's Cat: ears up, someone rang the Bell", ada.cat.caption)
+    }
+
+    @Test
+    fun aFriendsNameOpensTheirGarthOnlyWhileTheyShareIt() = runBlocking {
+        val screen = CloisterScreen(utc)
+        screen.refresh(Fake(inside(friend("Ada", you = true), friend("Ben"), friend("Cy"))))
+        // Ada shares too, but her own name never opens a Friend's Garth.
+        screen.setSharing(setOf("id-Ada", "id-Ben"))
+        val (ada, ben, cy) = (screen.page() as CloisterPage.Inside).friends
+        assertEquals(false, ada.opensGarth)
+        assertEquals(true, ben.opensGarth)
+        assertEquals(false, cy.opensGarth)
+        screen.setSharing(emptySet())
+        assertEquals(false, (screen.page() as CloisterPage.Inside).friends[1].opensGarth)
     }
 
     @Test

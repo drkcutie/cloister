@@ -42,7 +42,13 @@ import dev.cloister.app.cloister.InviteHold
 import dev.cloister.app.enforce.Enforcer
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.cloister.core.Block
+import dev.cloister.core.CatScene
+import dev.cloister.core.CatView
+import dev.cloister.core.Celebration
+import dev.cloister.core.CelebrationKind
+import dev.cloister.core.Celebrations
 import dev.cloister.core.DayPlans
+import dev.cloister.core.Moment
 import dev.cloister.sync.Device
 import java.time.Duration
 import java.time.Instant
@@ -59,7 +65,9 @@ interface Actions {
     suspend fun signInWithGoogle()
 }
 
-enum class Tab(val label: String) { Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Setup("Setup") }
+enum class Tab(val label: String) {
+    Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Garth("Garth"), Settings("Settings"),
+}
 
 /** The cloister's parts of the process: the followed view, a held invite, and "show the cloister". */
 class CloisterParts(val feed: CloisterFeed, val hold: InviteHold, val open: MutableStateFlow<Boolean>)
@@ -101,6 +109,11 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
             LaunchedEffect(now.lockdown, now.block) {
                 if (now.lockdown == null || now.block != null) beginInLockdown = false
             }
+            var friendGarth by remember { mutableStateOf<dev.cloister.sync.CloisterFriend?>(null) }
+            // The celebration moment: a ritual just completed here or on another Device (the synced
+            // state), or its Weekly Review open.
+            var completedRitual by remember { mutableStateOf<LocalDate?>(null) }
+            var weeklyReview by remember { mutableStateOf<LocalDate?>(null) }
             // An invite link or a Bell notification opened the app: show the cloister once signed in.
             LaunchedEffect(openCloister, signedIn) {
                 if (openCloister && signedIn) {
@@ -114,8 +127,11 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                 ritualDue && !ritualDone -> "ritual"
                 now.block != null -> "active"
                 unrated != null && tab == Tab.Today -> "rating"
+                friendGarth != null && (tab == Tab.Settings || tab == Tab.Cloister) -> "friend-garth"
                 else -> tab.name
             }
+            val rewards = dev.cloister.app.CloisterApp.instance.rewards
+            val cat = rewards.garth.collectAsState().value?.cat ?: dev.cloister.core.Cat()
             Crossfade(screen, animationSpec = tween(240, easing = FastOutSlowInEasing), label = "screen") { s ->
                 when (s) {
                     "onboarding" -> OnboardingScreen(device, now, version, configured, actions) {
@@ -123,9 +139,17 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                         onboarded = true
                     }
                     "sign-in" -> SignInScreen(device, configured, actions, inviteHeld = openCloister || cloister.hold.held() != null)
-                    "ritual" -> RitualFlowScreen(device, state, serverNow) { ritualDone = true }
-                    "active" -> ActiveScreen(now.block!!, now.vpnRunning && now.appBlockerOn) { tab = Tab.Setup }
-                    "rating" -> DepthRatingScreen(device, unrated!!) { ratingLater = ratingLater + unrated.id }
+                    "ritual" -> RitualFlowScreen(
+                        device, state, serverNow,
+                        onWeeklyReview = { weeklyReview = dev.cloister.core.Review.weekStart(LocalDate.now(ZoneId.systemDefault())) },
+                    ) {
+                        weeklyReview = null
+                        completedRitual = device.state().rituals.maxOfOrNull { it.date }
+                        ritualDone = true
+                    }
+                    "active" -> ActiveScreen(now.block!!, now.vpnRunning && now.appBlockerOn, cat) { tab = Tab.Settings }
+                    "rating" -> DepthRatingScreen(device, unrated!!, cat) { ratingLater = ratingLater + unrated.id }
+                    "friend-garth" -> friendGarth?.let { f -> FriendGarthScreen(device, f.account, f.displayName) { friendGarth = null } }
                     else -> Column(Modifier.fillMaxSize()) {
                         TabRow(tab) { tab = it }
                         when (tab) {
@@ -138,7 +162,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                             } else {
                                 BeginScreen(
                                     device, now, status.label,
-                                    openSetup = { tab = Tab.Setup },
+                                    openSetup = { tab = Tab.Settings },
                                     back = if (now.lockdown != null) ({ beginInLockdown = false }) else null,
                                 )
                             }
@@ -147,13 +171,61 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                                 tomorrow = tomorrow, onToggleDay = { tomorrow = !tomorrow },
                             )
                             Tab.Week -> ScoreboardScreen(state, serverNow)
-                            Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold)
-                            Tab.Setup -> SetupScreen(device, now, actions)
+                            Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold) { f ->
+                                friendGarth = dev.cloister.sync.CloisterFriend(f.account, f.name, you = false)
+                            }
+                            Tab.Garth -> GarthScreen(rewards, version)
+                            Tab.Settings -> SettingsScreen(device, now, version, actions, rewards, cloister) { friendGarth = it }
                         }
                     }
                 }
             }
+            if (onboarded && signedIn) {
+                CelebrationHost(
+                    rewards, version,
+                    Moment(
+                        blockRunning = now.block != null,
+                        ratingPending = unrated != null,
+                        ritualCompleted = completedRitual
+                            ?: remember(version, serverNow.epochSecond / 60) { Celebrations.ritualCompletedToday(state, serverNow) },
+                        weeklyReview = weeklyReview,
+                    ),
+                    onShutdownPlayed = { completedRitual = null },
+                )
+            }
         }
+    }
+}
+
+/**
+ * Plays what is owed now, if anything, over every screen (the model decides: [Rewards]): re-reads
+ * the Garth when the account changes or the moment does, plays one celebration and its sound,
+ * and once it is dismissed looks again (a Milestone plays before the Deep Session it came with,
+ * and both before the lamps).
+ */
+@Composable
+private fun CelebrationHost(rewards: dev.cloister.app.Rewards, version: Long, moment: Moment, onShutdownPlayed: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var playing by remember { mutableStateOf<Celebration?>(null) }
+    var dismissed by remember { mutableStateOf(0) }
+    val garth by rewards.garth.collectAsState()
+    LaunchedEffect(version, moment, dismissed) {
+        if (playing != null) return@LaunchedEffect
+        val g = rewards.refresh() ?: return@LaunchedEffect // offline: nothing decided from a stale Garth
+        val m = moment.copy(reduceMotion = reduceMotion(context))
+        playing = rewards.celebrations.owed(m, g)?.also { rewards.sounds.play(it, m, rewards.speaker) }
+    }
+    val p = playing ?: return
+    val scene = when (p.kind) {
+        CelebrationKind.ShutdownComplete -> CatScene.Ritual
+        CelebrationKind.DeepSessionEnded -> CatScene.Ended
+        else -> CatScene.Garth
+    }
+    CelebrationLayer(p, CatView.of(scene, garth?.cat ?: dev.cloister.core.Cat())) {
+        rewards.celebrations.played(p)
+        if (p.kind == CelebrationKind.ShutdownComplete) onShutdownPlayed()
+        playing = null
+        dismissed++
     }
 }
 

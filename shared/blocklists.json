@@ -1,5 +1,6 @@
 {
-  "$comment": "Built-in Blocklists and the related-domain map. Shared data: the Rust and Kotlin rules engines and the backend seed read this file. A blocked domain always covers all of its subdomains. Apps are macOS bundle ids or Android package names (an app name also matches on desktops).",
+  "$comment": "Built-in Blocklists and the related-domain map. Shared data: the Rust and Kotlin rules engines and the backend seed read this file. A blocked domain always covers all of its subdomains. Apps are macOS bundle ids or Android package names (an app name also matches on desktops). default_blocklist is where an entry added without a Blocklist goes.",
+  "default_blocklist": "social",
   "blocklists": [
     {
       "id": "social",

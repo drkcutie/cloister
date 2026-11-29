@@ -1,8 +1,8 @@
-//! Devices: every Device on the account with whether it is enforcing (a word beside a
-//! square), and this Device's own state, "Offline, still enforcing" when it can't reach
-//! the backend.
+//! The Devices & Account settings page: every Device on the account with whether it is
+//! enforcing (a word beside a square), this Device's own state ("Offline, still enforcing"
+//! when it can't reach the backend), and who this Device is signed in as.
 
-use cloister_app_model::Notice;
+use cloister_app_model::{Notice, SettingsSection};
 use gpui_kit::*;
 
 use super::MainView;
@@ -12,32 +12,27 @@ use crate::ui;
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let devices = this.cloister.read(cx).devices();
-    let head = div()
-        .flex()
-        .flex_col()
-        .gap(space::S2)
-        .child(ui::eyebrow(&p, "Devices"))
-        .child(
-            Type::Display
+    let email = this
+        .cloister
+        .read(cx)
+        .signed_in_device()
+        .and_then(|device| device.email());
+    let column = super::settings::page(&p, SettingsSection::DevicesAndAccount).child(
+        ui::card(&p, "", "Sign-in").child(
+            Type::Body
                 .apply(div())
-                .text_size(px(48.))
-                .line_height(px(52.))
-                .child("Where Blocks are enforced"),
-        );
-    let column = div()
-        .px(space::S12)
-        .py(px(44.))
-        .max_w(px(960.))
-        .flex()
-        .flex_col()
-        .gap(px(28.))
-        .child(head);
+                .text_color(p.ink_2)
+                .child(match (&devices, email) {
+                    (Some(_), Some(email)) => format!("This Device is signed in as {email}."),
+                    (Some(_), None) => "This Device is signed in.".to_string(),
+                    (None, _) => "This Device isn't signed in. Adding to Blocklists works without it; sign in with cloister-device sign-in, then reopen Cloister, for everything else.".to_string(),
+                }),
+        ),
+    );
     let Some(view) = devices else {
         return column.child(ui::notice(
             &p,
-            &Notice::what_is_so(
-                "This Device isn't signed in. Sign in with cloister-device sign-in, then reopen Cloister.",
-            ),
+            &Notice::what_is_so("Devices are listed once this Device is signed in."),
         ));
     };
     let rows = view.rows.iter().map(|row| {

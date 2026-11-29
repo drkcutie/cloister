@@ -51,6 +51,8 @@ pub enum OnboardingStep {
     DistractionList,
     /// Workdays, Workday Start, Shutdown Time.
     Workdays,
+    /// Naming your Cat: optional, so it can be skipped.
+    CatName,
     /// The first Day Plan; the last step.
     DayPlan,
 }
@@ -100,7 +102,8 @@ impl Onboarding {
                 SignIn => Service,
                 Service => DistractionList,
                 DistractionList => Workdays,
-                Workdays => DayPlan,
+                Workdays => CatName,
+                CatName => DayPlan,
                 DayPlan => return None,
             };
             let done = match candidate {

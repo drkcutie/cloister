@@ -24,8 +24,28 @@ abstract class CopyFonts : DefaultTask() {
 val copyFonts = tasks.register<CopyFonts>("copyFonts") {
     source.set(rootDir.resolve("../desktop/crates/cloister-app/assets/fonts"))
 }
+// The celebration sounds live once in the repo too (desktop assets, placeholders keyed by sound id
+// until the designed set, #25); they are copied in as raw resources.
+abstract class CopySounds : DefaultTask() {
+    @get:InputDirectory abstract val source: DirectoryProperty
+    @get:OutputDirectory abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val rawDir = output.get().asFile.resolve("raw").apply { deleteRecursively(); mkdirs() }
+        source.get().asFile.listFiles { f -> f.extension == "wav" }.orEmpty().forEach { f ->
+            f.copyTo(rawDir.resolve(f.name), overwrite = true)
+        }
+    }
+}
+val copySounds = tasks.register<CopySounds>("copySounds") {
+    source.set(rootDir.resolve("../desktop/crates/cloister-app/assets/sounds"))
+}
 androidComponents {
-    onVariants { variant -> variant.sources.res?.addGeneratedSourceDirectory(copyFonts, CopyFonts::output) }
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(copyFonts, CopyFonts::output)
+        variant.sources.res?.addGeneratedSourceDirectory(copySounds, CopySounds::output)
+    }
 }
 
 android {

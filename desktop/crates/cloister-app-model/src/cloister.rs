@@ -11,8 +11,9 @@ use cloister_sync::{
     Verdict,
 };
 
-use crate::cat::{cat, CatRow};
+use crate::cat::{named_cat, CatRow};
 use crate::format::{clock, day, Zone};
+use crate::garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
 use crate::notice::Notice;
 use crate::receipts::{receipt_row, week_row, BellState, ReceiptRow, WeekRow};
 
@@ -20,8 +21,8 @@ use crate::receipts::{receipt_row, week_row, BellState, ReceiptRow, WeekRow};
 pub const FRIENDS_SEE: &[&str] = &[
     "Your display name, and that you're in this cloister.",
     "Each day's Receipt once that day closes: whether your Shutdown Ritual was done, deep minutes done against planned, whether you used a Shutdown Delay, or that it was a Rest Day.",
-    "Your Streak and decorations, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
-    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), asleep on a Rest Day or in Evening Lockdown, calm once your ritual is done, ears up when a Friend rang your Bell.",
+    "Your Streak, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
+    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), calm once your ritual is done, asleep on a Rest Day or in Evening Lockdown, ears up when a Friend rang your Bell.",
 ];
 
 /// What a Friend never sees.
@@ -96,6 +97,10 @@ pub struct FriendRow {
     pub name: String,
     /// Their Cat, in the backend's pose.
     pub cat: CatRow,
+    /// Their Cat's name, once they named it.
+    pub cat_name: Option<String>,
+    /// Their name opens their Garth: a Friend other than you who shares it with you.
+    pub opens_garth: bool,
     /// "Host", "You".
     pub tags: Vec<&'static str>,
     /// "Ben is leaving. It takes effect Mon 12 Jan at 09:00."
@@ -104,8 +109,6 @@ pub struct FriendRow {
     pub removable: bool,
     /// "Streak 3": consecutive Locked In Workdays, theirs alone.
     pub streak: String,
-    /// 0 to 9, for the decorations in their corner; it never goes down.
-    pub decoration_level: u32,
     /// Their latest Receipt, once a day of theirs has closed.
     pub latest: Option<ReceiptRow>,
     /// Their recent Receipts, newest first.
@@ -129,6 +132,11 @@ pub struct CloisterScreen {
     view: CloisterView,
     looking_at: Option<(String, InvitePreview)>,
     pub notice: Option<Notice>,
+}
+
+/// A Friend's name opens their Garth when they aren't you and share it with you.
+fn opens_garth(f: &Friend, sharing: &CloisterSettings) -> bool {
+    !f.you && sharing.can_open(&f.account)
 }
 
 fn when(t: DateTime<Utc>, zone: &Zone) -> String {
@@ -253,7 +261,26 @@ impl CloisterScreen {
         &self.view
     }
 
-    pub fn page(&self, zone: &Zone) -> CloisterPage {
+    /// Open the Garth of Friend `friend` from their name, alone and only to look at (ADR 0006):
+    /// None unless their name opens it.
+    pub fn open_garth(
+        &self,
+        account: &impl GarthSharingAccount,
+        sharing: &CloisterSettings,
+        friend: &str,
+    ) -> Option<FriendGarth> {
+        let f = self
+            .view
+            .cloister
+            .as_ref()?
+            .friends
+            .iter()
+            .find(|f| f.account == friend && opens_garth(f, sharing))?;
+        Some(FriendGarth::open(account, &f.account, &f.display_name))
+    }
+
+    /// The page, with whose names open a Garth as `sharing` last read it.
+    pub fn page(&self, zone: &Zone, sharing: &CloisterSettings) -> CloisterPage {
         if let Some(c) = &self.view.cloister {
             let you_are_host = c.friends.iter().any(|f| f.you && f.host);
             return CloisterPage::Inside {
@@ -265,7 +292,9 @@ impl CloisterScreen {
                     .map(|f| FriendRow {
                         account: f.account.clone(),
                         name: f.display_name.clone(),
-                        cat: cat(&f.display_name, f.pose),
+                        cat: named_cat(&f.display_name, f.cat_name.as_deref(), f.pose),
+                        cat_name: f.cat_name.clone(),
+                        opens_garth: opens_garth(f, sharing),
                         tags: [(f.host, "Host"), (f.you, "You")]
                             .into_iter()
                             .filter_map(|(on, tag)| on.then_some(tag))
@@ -280,7 +309,6 @@ impl CloisterScreen {
                         }),
                         removable: you_are_host && !f.you,
                         streak: format!("Streak {}", f.streak),
-                        decoration_level: f.decoration_level,
                         latest: f.receipts.first().map(|r| friend_receipt(f, r)),
                         history: f.receipts.iter().map(|r| friend_receipt(f, r)).collect(),
                         week: f.week.as_ref().map(week_row),

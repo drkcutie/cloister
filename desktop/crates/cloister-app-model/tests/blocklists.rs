@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, Utc};
 use cloister_app_model::{
-    devices_view, BeginForm, Blocklists, Length, NoticeKind, Rules, ServiceRules, SocketEnforcer,
-    Today, Zone,
+    devices_view, BeginForm, Blocklists, InstalledApp, InstalledApps, Length, NoticeKind, Rules,
+    ServiceRules, SocketEnforcer, Today, Zone,
 };
 use cloister_core::{decide, Command, Enforcement, EntryKind, Outcome, State};
 use cloister_enforcer::ipc;
@@ -210,10 +210,12 @@ fn a_removal_shows_a_badge_and_is_listed_as_pending_until_tomorrow() {
     let notice = screen
         .remove("forums", EntryKind::Domain, "reddit.com")
         .unwrap();
-    assert_eq!(notice.text, "Removals take effect tomorrow.");
+    assert_eq!(
+        notice.text,
+        "reddit.com leaves Forums. Takes effect tomorrow at 00:00."
+    );
     assert_eq!(notice.kind, NoticeKind::WhatIsSo);
-    let notice = screen.opt_out("news").unwrap();
-    assert_eq!(notice.text, "News is switched off from tomorrow.");
+    screen.opt_out("news").unwrap();
 
     let view = screen.view();
     let forums = view.distraction.iter().find(|l| l.id == "forums").unwrap();
@@ -257,6 +259,186 @@ fn a_removal_shows_a_badge_and_is_listed_as_pending_until_tomorrow() {
             .unwrap()
             .on
     );
+}
+
+#[test]
+fn an_entry_added_without_choosing_a_list_goes_to_the_default_list_as_its_bare_domain() {
+    let engine = Engine::at("2026-01-05T09:00:00Z");
+    let mut screen = Blocklists::new(&engine).in_zone(Zone::Utc);
+    screen.refresh();
+
+    let notice = screen
+        .add(
+            None,
+            EntryKind::Domain,
+            "https://user@www.ESPN.com:443/nba?x=1#top",
+        )
+        .unwrap();
+    assert_eq!(notice.kind, NoticeKind::Recorded);
+    assert_eq!(notice.text, "espn.com is in Social from now.");
+    let view = screen.view();
+    let social = view.distraction.iter().find(|l| l.id == "social").unwrap();
+    assert!(entries(social).contains(&("espn.com", None)));
+
+    let refused = screen
+        .add(None, EntryKind::Domain, "https://localhost:3000/")
+        .unwrap_err();
+    assert_eq!(refused.kind, NoticeKind::WhatIsSo);
+    assert_eq!(
+        refused.text,
+        "Enter a domain, like example.com, or an app name."
+    );
+}
+
+#[test]
+fn moving_an_entry_adds_it_to_the_new_list_now_and_takes_it_off_the_old_one_tomorrow() {
+    let engine = Engine::at("2026-01-05T09:00:00Z");
+    let mut screen = Blocklists::new(&engine).in_zone(Zone::Utc);
+    screen.refresh();
+    screen.add(None, EntryKind::Domain, "espn.com").unwrap();
+
+    let notice = screen
+        .move_entry("social", "work", EntryKind::Domain, "espn.com")
+        .unwrap();
+    assert_eq!(
+        notice.text,
+        "espn.com is in Work List from now. It leaves Social tomorrow at 00:00."
+    );
+    let view = screen.view();
+    assert!(entries(&view.work).contains(&("espn.com", None)));
+    let social = view.distraction.iter().find(|l| l.id == "social").unwrap();
+    assert!(entries(social).contains(&("espn.com", Some("Takes effect tomorrow"))));
+    let pending: Vec<_> = view
+        .pending
+        .iter()
+        .map(|p| (p.what.as_str(), p.when.as_str()))
+        .collect();
+    assert_eq!(
+        pending,
+        [("espn.com leaves Social.", "Takes effect tomorrow at 00:00.")]
+    );
+
+    // Moving onto a list it is already on is just the removal; to the same list, nothing.
+    let refused = screen
+        .move_entry("work", "work", EntryKind::Domain, "espn.com")
+        .unwrap_err();
+    assert_eq!(refused.text, "espn.com is already in Work List.");
+}
+
+#[test]
+fn asking_to_remove_or_switch_off_says_exactly_when_it_takes_effect() {
+    let engine = Engine::at("2026-01-05T09:00:00Z");
+    let mut screen = Blocklists::new(&engine).in_zone(Zone::Utc);
+    screen.refresh();
+    let notice = screen
+        .remove("forums", EntryKind::Domain, "reddit.com")
+        .unwrap();
+    assert_eq!(
+        notice.text,
+        "reddit.com leaves Forums. Takes effect tomorrow at 00:00."
+    );
+    let notice = screen.opt_out("news").unwrap();
+    assert_eq!(
+        notice.text,
+        "News is switched off. Takes effect tomorrow at 00:00."
+    );
+}
+
+#[test]
+fn suggestions_are_common_distractions_not_already_in_force_and_add_in_one_tap() {
+    let engine = Engine::at("2026-01-05T09:00:00Z");
+    let mut screen = Blocklists::new(&engine).in_zone(Zone::Utc);
+    screen.refresh();
+    let suggested = |screen: &Blocklists<&Engine>| -> Vec<String> {
+        screen
+            .view()
+            .suggestions
+            .iter()
+            .map(|s| s.entry.clone())
+            .collect()
+    };
+    let first = suggested(&screen);
+    assert!(first.contains(&"linkedin.com".to_string()), "{first:?}");
+    assert!(first.contains(&"espn.com".to_string()), "{first:?}");
+    // Nothing the built-in lists already block is suggested.
+    for builtin in ["youtube.com", "reddit.com", "x.com", "com.discord"] {
+        assert!(!first.contains(&builtin.to_string()), "{builtin}");
+    }
+
+    let espn = screen
+        .view()
+        .suggestions
+        .into_iter()
+        .find(|s| s.entry == "espn.com")
+        .unwrap();
+    let notice = screen.add_suggestion(&espn).unwrap();
+    assert_eq!(notice.kind, NoticeKind::Recorded);
+    assert!(!suggested(&screen).contains(&"espn.com".to_string()));
+
+    // Added by hand to any list, it is in force: not suggested.
+    screen
+        .add("work", EntryKind::Domain, "https://www.linkedin.com/feed")
+        .unwrap();
+    assert!(!suggested(&screen).contains(&"linkedin.com".to_string()));
+}
+
+/// The installed apps a Device reports, as given.
+struct FakeApps(Vec<InstalledApp>);
+
+impl InstalledApps for FakeApps {
+    fn installed(&self) -> Vec<InstalledApp> {
+        self.0.clone()
+    }
+}
+
+fn app(name: &str, id: &str) -> InstalledApp {
+    InstalledApp {
+        name: name.into(),
+        id: id.into(),
+    }
+}
+
+#[test]
+fn the_app_picker_lists_installed_apps_by_name_and_adds_the_one_chosen() {
+    let engine = Engine::at("2026-01-05T09:00:00Z");
+    let apps = FakeApps(vec![
+        app("Steam", "Steam"),
+        app("Discord", "com.hnc.Discord"),
+        app("figma", "Figma"),
+        app("Steam", "Steam"),
+    ]);
+    let mut screen = Blocklists::new(&engine)
+        .in_zone(Zone::Utc)
+        .with_installed_apps(Box::new(apps));
+    screen.refresh();
+    screen.load_installed_apps();
+
+    let all: Vec<_> = screen
+        .app_choices("")
+        .into_iter()
+        .map(|c| (c.name, c.blocked))
+        .collect();
+    assert_eq!(
+        all,
+        [
+            ("Discord".to_string(), true),
+            ("figma".to_string(), false),
+            ("Steam".to_string(), false),
+        ]
+    );
+    let found: Vec<_> = screen
+        .app_choices(" STE ")
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    assert_eq!(found, ["Steam"]);
+
+    let steam = screen.app_choices("steam").remove(0);
+    let notice = screen.add_app(&steam).unwrap();
+    assert_eq!(notice.text, "Steam is in Social from now.");
+    assert!(screen.app_choices("steam")[0].blocked);
+    let social = screen.view().distraction.remove(0);
+    assert!(social.apps.iter().any(|e| e.entry == "Steam"));
 }
 
 #[test]
