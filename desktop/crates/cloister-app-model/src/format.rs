@@ -1,7 +1,7 @@
 //! How times and lengths are written on screen. Figures are set in Source Code Pro, so
 //! every digit has the same width and the countdown never shifts.
 
-use chrono::{DateTime, Datelike, Duration, Local, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
 
 /// The timezone the app shows times in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,6 +26,27 @@ impl Zone {
         match self {
             Zone::Local => monday(&Local, t),
             Zone::Utc => monday(&Utc, t),
+        }
+    }
+
+    /// The date of `t` in this zone.
+    pub fn date(&self, t: DateTime<Utc>) -> NaiveDate {
+        match self {
+            Zone::Local => t.with_timezone(&Local).date_naive(),
+            Zone::Utc => t.date_naive(),
+        }
+    }
+
+    /// The start (00:00) of the day containing `t`, in this zone.
+    pub fn day_start(&self, t: DateTime<Utc>) -> DateTime<Utc> {
+        let midnight = self.date(t).and_time(NaiveTime::MIN);
+        match self {
+            Zone::Local => Local
+                .from_local_datetime(&midnight)
+                .earliest()
+                .map(|d| d.with_timezone(&Utc))
+                .unwrap_or(t),
+            Zone::Utc => midnight.and_utc(),
         }
     }
 }
