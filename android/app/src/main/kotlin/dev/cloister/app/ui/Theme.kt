@@ -35,12 +35,12 @@ data class CloisterColors(
     val brass: Color,
     val brassTint: Color,
     val night: Boolean,
-    /** The Cat's and the Garth's illustration colours. */
+    /** The Cat's and the Garden's illustration colours. */
     val art: ArtColors,
 )
 
 /**
- * The illustration palette (the Cat, the Garth's pieces), in Day and Night: only illustrated
+ * The illustration palette (the Cat, the Garden's pieces), in Day and Night: only illustrated
  * surfaces use it, never controls (ADR 0006).
  */
 @Immutable

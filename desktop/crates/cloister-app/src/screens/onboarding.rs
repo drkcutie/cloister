@@ -332,7 +332,7 @@ impl OnboardingView {
 
     /// Name the Cat, if a name was typed (skipping leaves it unnamed). Whether onboarding may
     /// go on: a refusal stays on this step; without an account or a backend it goes on, and
-    /// the Cat can be named later on the Cat & Garth page.
+    /// the Cat can be named later on the Cat & Garden page.
     fn save_cat_name(&mut self) -> bool {
         if self.cat.name.trim().is_empty() {
             return true;
@@ -361,7 +361,7 @@ impl OnboardingView {
             p,
             "Your Cat",
             "Name your Cat",
-            "Your Cat lives in your Garth, which grows with every Deep Hour. It keeps you \
+            "Your Cat lives in your Garden, which grows with every Deep Hour. It keeps you \
              company, and it never minds a bad day. You can skip this and name it later.",
         )
         .child(crate::cat::figure(p, &view, 96., "onboarding"))

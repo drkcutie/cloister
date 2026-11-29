@@ -6,6 +6,7 @@
 
 mod cat;
 mod celebration;
+mod icons;
 mod quick_add;
 mod ritual;
 mod screens;
@@ -31,7 +32,8 @@ fn main() {
         });
         return;
     }
-    let app = gpui_kit::application();
+    // The sidebar's Phosphor icons.
+    let app = gpui_kit::application().with_assets(icons::Assets);
     // Clicking the Dock icon with no window open brings the main window back.
     app.on_reopen(screens::open_main_window);
     app.run(|cx| {

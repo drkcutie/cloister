@@ -12,7 +12,7 @@ pub fn card(this: &mut MainView, prompt: &RatingPrompt, cx: &mut Context<MainVie
     let p = cx.palette();
     let zone = this.cloister.read(cx).today().zone();
     // The Block has ended: the Cat wakes and comes over.
-    let cat = cat_view(CatScene::Ended, &this.garth_screen.garth().cat);
+    let cat = cat_view(CatScene::Ended, &this.garden_screen.garden().cat);
     let squares = (1u8..=5).map(|level| {
         let block_id = prompt.block_id.clone();
         Type::Figure(20.)

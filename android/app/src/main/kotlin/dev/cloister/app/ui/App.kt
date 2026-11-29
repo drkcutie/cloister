@@ -66,7 +66,7 @@ interface Actions {
 }
 
 enum class Tab(val label: String) {
-    Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Garth("Garth"), Settings("Settings"),
+    Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Garden("Garden"), Settings("Settings"),
 }
 
 /** The cloister's parts of the process: the followed view, a held invite, and "show the cloister". */
@@ -109,7 +109,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
             LaunchedEffect(now.lockdown, now.block) {
                 if (now.lockdown == null || now.block != null) beginInLockdown = false
             }
-            var friendGarth by remember { mutableStateOf<dev.cloister.sync.CloisterFriend?>(null) }
+            var friendGarden by remember { mutableStateOf<dev.cloister.sync.CloisterFriend?>(null) }
             // The celebration moment: a ritual just completed here or on another Device (the synced
             // state), or its Weekly Review open.
             var completedRitual by remember { mutableStateOf<LocalDate?>(null) }
@@ -127,11 +127,11 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                 ritualDue && !ritualDone -> "ritual"
                 now.block != null -> "active"
                 unrated != null && tab == Tab.Today -> "rating"
-                friendGarth != null && (tab == Tab.Settings || tab == Tab.Cloister) -> "friend-garth"
+                friendGarden != null && (tab == Tab.Settings || tab == Tab.Cloister) -> "friend-garden"
                 else -> tab.name
             }
             val rewards = dev.cloister.app.CloisterApp.instance.rewards
-            val cat = rewards.garth.collectAsState().value?.cat ?: dev.cloister.core.Cat()
+            val cat = rewards.garden.collectAsState().value?.cat ?: dev.cloister.core.Cat()
             Crossfade(screen, animationSpec = tween(240, easing = FastOutSlowInEasing), label = "screen") { s ->
                 when (s) {
                     "onboarding" -> OnboardingScreen(device, now, version, configured, actions) {
@@ -149,7 +149,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                     }
                     "active" -> ActiveScreen(now.block!!, now.vpnRunning && now.appBlockerOn, cat) { tab = Tab.Settings }
                     "rating" -> DepthRatingScreen(device, unrated!!, cat) { ratingLater = ratingLater + unrated.id }
-                    "friend-garth" -> friendGarth?.let { f -> FriendGarthScreen(device, f.account, f.displayName) { friendGarth = null } }
+                    "friend-garden" -> friendGarden?.let { f -> FriendGardenScreen(device, f.account, f.displayName) { friendGarden = null } }
                     else -> Column(Modifier.fillMaxSize()) {
                         TabRow(tab) { tab = it }
                         when (tab) {
@@ -172,10 +172,10 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                             )
                             Tab.Week -> ScoreboardScreen(state, serverNow)
                             Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold) { f ->
-                                friendGarth = dev.cloister.sync.CloisterFriend(f.account, f.name, you = false)
+                                friendGarden = dev.cloister.sync.CloisterFriend(f.account, f.name, you = false)
                             }
-                            Tab.Garth -> GarthScreen(rewards, version)
-                            Tab.Settings -> SettingsScreen(device, now, version, actions, rewards, cloister) { friendGarth = it }
+                            Tab.Garden -> GardenScreen(rewards, version)
+                            Tab.Settings -> SettingsScreen(device, now, version, actions, rewards, cloister) { friendGarden = it }
                         }
                     }
                 }
@@ -199,7 +199,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
 
 /**
  * Plays what is owed now, if anything, over every screen (the model decides: [Rewards]): re-reads
- * the Garth when the account changes or the moment does, plays one celebration and its sound,
+ * the Garden when the account changes or the moment does, plays one celebration and its sound,
  * and once it is dismissed looks again (a Milestone plays before the Deep Session it came with,
  * and both before the lamps).
  */
@@ -208,10 +208,10 @@ private fun CelebrationHost(rewards: dev.cloister.app.Rewards, version: Long, mo
     val context = androidx.compose.ui.platform.LocalContext.current
     var playing by remember { mutableStateOf<Celebration?>(null) }
     var dismissed by remember { mutableStateOf(0) }
-    val garth by rewards.garth.collectAsState()
+    val garden by rewards.garden.collectAsState()
     LaunchedEffect(version, moment, dismissed) {
         if (playing != null) return@LaunchedEffect
-        val g = rewards.refresh() ?: return@LaunchedEffect // offline: nothing decided from a stale Garth
+        val g = rewards.refresh() ?: return@LaunchedEffect // offline: nothing decided from a stale Garden
         val m = moment.copy(reduceMotion = reduceMotion(context))
         playing = rewards.celebrations.owed(m, g)?.also { rewards.sounds.play(it, m, rewards.speaker) }
     }
@@ -219,9 +219,9 @@ private fun CelebrationHost(rewards: dev.cloister.app.Rewards, version: Long, mo
     val scene = when (p.kind) {
         CelebrationKind.ShutdownComplete -> CatScene.Ritual
         CelebrationKind.DeepSessionEnded -> CatScene.Ended
-        else -> CatScene.Garth
+        else -> CatScene.Garden
     }
-    CelebrationLayer(p, CatView.of(scene, garth?.cat ?: dev.cloister.core.Cat())) {
+    CelebrationLayer(p, CatView.of(scene, garden?.cat ?: dev.cloister.core.Cat())) {
         rewards.celebrations.played(p)
         if (p.kind == CelebrationKind.ShutdownComplete) onShutdownPlayed()
         playing = null

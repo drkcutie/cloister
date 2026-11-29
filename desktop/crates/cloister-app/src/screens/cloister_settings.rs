@@ -1,10 +1,10 @@
 //! The Cloister settings page: your Friends (their names, with the Cloister screen for the
-//! rest) and the switch that lets them open your Garth. Off by default; either way it applies
+//! rest) and the switch that lets them open your Garden. Off by default; either way it applies
 //! at once (ADR 0006). The page logic is in cloister-app-model ([`CloisterSettings`]).
 //!
 //! [`CloisterSettings`]: cloister_app_model::CloisterSettings
 
-use cloister_app_model::{CloisterPage, Notice, SettingsSection};
+use cloister_app_model::{CloisterPage, Notice};
 use gpui_kit::*;
 
 use super::{MainView, Screen};
@@ -13,7 +13,7 @@ use crate::ui;
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let column = super::settings::page(&p, SettingsSection::Cloister);
+    let column = super::settings::page();
     if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(ui::notice(
             &p,
@@ -73,10 +73,10 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 ),
         )
         .child(
-            ui::card(&p, "", "Your Garth")
+            ui::card(&p, "", "Your Garden")
                 .child(
                     div()
-                        .id("share-garth")
+                        .id("share-garden")
                         .min_h(space::TARGET)
                         .flex()
                         .items_center()
@@ -86,7 +86,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .child(
                             Type::Body
                                 .apply(div())
-                                .child("Let my Friends open my Garth"),
+                                .child("Let my Friends open my Garden"),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(device) = this.cloister.read(cx).signed_in_device().cloned()

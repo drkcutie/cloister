@@ -64,7 +64,7 @@ pub struct Bell {
 }
 
 /// What a Cat is doing, worked out by the backend in one derivation for a Friend's Cat in the
-/// cloister view and your own in `public.garth` (`fixtures/receipts/poses.json`), highest
+/// cloister view and your own in `public.garden` (`fixtures/receipts/poses.json`), highest
 /// priority first. `Deep` is the only live signal and says nothing more about the session.
 /// None is negative: after a Fell Off day the Cat is simply away.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Default)]

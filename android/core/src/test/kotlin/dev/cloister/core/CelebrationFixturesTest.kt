@@ -75,14 +75,14 @@ class CelebrationFixturesTest {
         val name = scenario.getValue("name").jsonPrimitive.content
         val dir = Files.createTempDirectory("celebrations").toFile()
         val devices = mutableMapOf<String, Celebrations>()
-        var garth: Garth? = null
+        var garden: Garden? = null
         (scenario.getValue("steps") as JsonArray).forEachIndexed { i, el ->
             val step = el.jsonObject
             fun at(msg: String) = "$name step $i: $msg"
-            val stepUnknown = step.keys - setOf("device", "reopen", "moment", "garth", "owed", "play")
+            val stepUnknown = step.keys - setOf("device", "reopen", "moment", "garden", "owed", "play")
             if (stepUnknown.isNotEmpty()) return at("unknown keys $stepUnknown")
-            step["garth"]?.let { garth = Garth.fromJson(it) }
-            val g = garth ?: return at("no Garth read yet")
+            step["garden"]?.let { garden = Garden.fromJson(it) }
+            val g = garden ?: return at("no Garden read yet")
             val device = step["device"]?.jsonPrimitive?.content ?: "this"
             if (step.flag("reopen")) devices.remove(device)
             val celebrations = devices.getOrPut(device) { Celebrations(File(dir, "$device.json")) }

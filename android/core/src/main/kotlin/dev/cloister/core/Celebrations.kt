@@ -15,7 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /**
  * Celebrations (ADR 0006; the twin of `cloister_app_model::celebrations`): which one, if any,
  * should play now. Four moments earn one: a Deep Session ended (its new piece settles into the
- * Garth), Shutdown complete (the lamps light and the Cat settles), the Weekly Review (a look
+ * Garden), Shutdown complete (the lamps light and the Cat settles), the Weekly Review (a look
  * over the week's new pieces) and a Milestone reached. Each plays at most once on each Device,
  * never while a Block runs, and one owed by work on another Device plays the next time this one
  * opens.
@@ -32,7 +32,7 @@ enum class Motion { Full, Fade }
 /** A piece a celebration reveals. */
 data class RevealedPiece(
     val id: String,
-    /** The art key ([GarthPage.pieceKind]). */
+    /** The art key ([GardenPage.pieceKind]). */
     val kind: String,
     /** "Climbing rose", "A Streak of 7". */
     val label: String,
@@ -45,7 +45,7 @@ data class Celebration(
     /** Shutdown complete: the ritual's date. Weekly Review: the Monday of its week. */
     val day: LocalDate?,
     val motion: Motion,
-    /** "A herb bed settles into your Garth." */
+    /** "A herb bed settles into your Garden." */
     val headline: String,
     /** The warm line under it: "Good, deep work." */
     val words: String,
@@ -76,30 +76,30 @@ class Celebrations(private val file: File) {
         val weeks: Set<LocalDate> = emptySet(),
     )
 
-    /** None until this Device first sees a Garth. */
+    /** None until this Device first sees a Garden. */
     private var celebrated: Celebrated? = read()
 
     /**
      * The celebration owed now, if any, highest first: a Milestone reached, a Deep Session ended,
-     * Shutdown complete, the Weekly Review. The first Garth this Device sees is its starting
+     * Shutdown complete, the Weekly Review. The first Garden this Device sees is its starting
      * point: what grew before is not replayed.
      */
     @Synchronized
-    fun owed(moment: Moment, garth: Garth): Celebration? {
+    fun owed(moment: Moment, garden: Garden): Celebration? {
         // The app and the ritual overlay may each hold one of these: what either played is in the file.
         celebrated = read() ?: celebrated
         val seen = celebrated ?: run {
-            celebrated = Celebrated(pieces = garth.pieces.map { it.id }.toSet())
+            celebrated = Celebrated(pieces = garden.pieces.map { it.id }.toSet())
             save()
             return null
         }
         if (moment.blockRunning || moment.ratingPending) return null
-        val (milestones, growth) = garth.pieces.filter { it.id !in seen.pieces }
-            .map { reveal(it.id, garth) }
-            .partition { garth.isMilestone(it.id) }
+        val (milestones, growth) = garden.pieces.filter { it.id !in seen.pieces }
+            .map { reveal(it.id, garden) }
+            .partition { garden.isMilestone(it.id) }
         val motion = if (moment.reduceMotion) Motion.Fade else Motion.Full
         fun celebration(kind: CelebrationKind, pieces: List<RevealedPiece>, day: LocalDate?): Celebration {
-            val (headline, words, announcement) = words(kind, pieces, garth)
+            val (headline, words, announcement) = words(kind, pieces, garden)
             return Celebration(kind, pieces, day, motion, headline, words, announcement)
         }
         // A Milestone outranks a Deep Session ended; the new growth pieces play after it.
@@ -108,8 +108,8 @@ class Celebrations(private val file: File) {
         moment.ritualCompleted?.takeIf { it !in seen.shutdowns }?.let {
             return celebration(CelebrationKind.ShutdownComplete, emptyList(), it)
         }
-        moment.weeklyReview?.takeIf { it !in seen.weeks && garth.thisWeek.isNotEmpty() }?.let { monday ->
-            return celebration(CelebrationKind.WeeklyReview, garth.thisWeek.map { reveal(it, garth) }, monday)
+        moment.weeklyReview?.takeIf { it !in seen.weeks && garden.thisWeek.isNotEmpty() }?.let { monday ->
+            return celebration(CelebrationKind.WeeklyReview, garden.thisWeek.map { reveal(it, garden) }, monday)
         }
         return null
     }
@@ -165,7 +165,7 @@ class Celebrations(private val file: File) {
                 .maxOfOrNull { it.date }
         }
 
-        private fun reveal(id: String, garth: Garth) = RevealedPiece(id, GarthPage.pieceKind(id), GarthPage.label(id, garth))
+        private fun reveal(id: String, garden: Garden) = RevealedPiece(id, GardenPage.pieceKind(id), GardenPage.label(id, garden))
 
         /** "a herb bed", "an olive tree", "a Streak of 7". */
         private fun withArticle(label: String): String {
@@ -187,29 +187,29 @@ class Celebrations(private val file: File) {
 
         private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
 
-        private fun words(kind: CelebrationKind, pieces: List<RevealedPiece>, garth: Garth): Triple<String, String, String> {
-            val cat = garth.cat.name
+        private fun words(kind: CelebrationKind, pieces: List<RevealedPiece>, garden: Garden): Triple<String, String, String> {
+            val cat = garden.cat.name
             val n = pieces.size
             return when (kind) {
                 CelebrationKind.DeepSessionEnded -> Triple(
-                    if (n == 1) "${cap(listed(pieces))} settles into your Garth." else "$n new pieces settle into your Garth.",
+                    if (n == 1) "${cap(listed(pieces))} settles into your Garden." else "$n new pieces settle into your Garden.",
                     "Good, deep work.",
-                    "Deep Session ended. ${cap(listed(pieces))} ${if (n == 1) "was" else "were"} added to your Garth.",
+                    "Deep Session ended. ${cap(listed(pieces))} ${if (n == 1) "was" else "were"} added to your Garden.",
                 )
                 CelebrationKind.MilestoneReached -> Triple(
                     "${cap(listed(pieces))}.",
-                    "A rare piece joins your Garth, and it stays for good.",
-                    "Milestone reached: ${listed(pieces)}. A rare piece was added to your Garth.",
+                    "A rare piece joins your Garden, and it stays for good.",
+                    "Milestone reached: ${listed(pieces)}. A rare piece was added to your Garden.",
                 )
                 CelebrationKind.ShutdownComplete -> Triple(
                     "Shutdown complete. The lamps are lit.",
                     "${cat ?: "Your Cat"} settles in for the night. Well done today.",
-                    "Shutdown complete. The lamps in your Garth are lit and ${cat ?: "your Cat"} settles in.",
+                    "Shutdown complete. The lamps in your Garden are lit and ${cat ?: "your Cat"} settles in.",
                 )
                 CelebrationKind.WeeklyReview -> Triple(
-                    if (n == 1) "Your Garth grew by 1 piece this week." else "Your Garth grew by $n pieces this week.",
+                    if (n == 1) "Your Garden grew by 1 piece this week." else "Your Garden grew by $n pieces this week.",
                     "A week of deep work, and every piece of it stays.",
-                    "Weekly Review. This week your Garth gained ${listed(pieces)}.",
+                    "Weekly Review. This week your Garden gained ${listed(pieces)}.",
                 )
             }
         }

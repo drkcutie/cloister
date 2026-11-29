@@ -167,9 +167,9 @@ fn an_unreadable_setting_falls_back_to_sound_on() {
 }
 
 #[test]
-fn the_cat_and_garth_page_holds_the_sound_switch() {
+fn the_cat_and_garden_page_holds_the_sound_switch() {
     assert_eq!(
-        SettingsSection::CatAndGarth.fields(),
+        SettingsSection::CatAndGarden.fields(),
         [SettingsField::CatName, SettingsField::Sound]
     );
 }

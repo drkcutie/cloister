@@ -31,7 +31,7 @@ import dev.cloister.core.CatArt
 import dev.cloister.core.CatView
 
 /**
- * Placeholder art, as on the desktop (`cloister-app/src/cat.rs`, `screens/garth.rs`): flat shapes
+ * Placeholder art, as on the desktop (`cloister-app/src/cat.rs`, `screens/garden.rs`): flat shapes
  * in the theme's illustration palette ([ArtColors], Day and Night) in a 96 by 96 box, keyed by [CatArt.key] and piece kind, so the
  * commissioned art (#25) replaces [catParts] and [pieceParts] without touching the screens.
  */
@@ -163,7 +163,7 @@ private fun pieceParts(kind: String, a: ArtColors): List<Part> {
     }
 }
 
-/** A Garth piece's placeholder art by its kind. Decorative: its label says what it is. */
+/** A Garden piece's placeholder art by its kind. Decorative: its label says what it is. */
 @Composable
 fun PieceArt(kind: String, size: Dp = 64.dp, modifier: Modifier = Modifier) {
     val c = LocalColors.current

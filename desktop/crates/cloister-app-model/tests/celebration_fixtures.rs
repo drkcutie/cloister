@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::NaiveDate;
 use cloister_app_model::{Celebration, CelebrationKind, Celebrations, Moment, Motion};
-use cloister_sync::Garth;
+use cloister_sync::Garden;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -29,7 +29,10 @@ struct Step {
     reopen: bool,
     #[serde(default)]
     moment: FixtureMoment,
-    garth: Option<Value>,
+    // The shared fixtures still spell this step key the old way: Android's
+    // CelebrationFixturesTest reads it too, and its switch-over renames both.
+    #[serde(rename = "garden")]
+    garden: Option<Value>,
     owed: Option<Owed>,
     #[serde(default = "yes")]
     play: bool,
@@ -127,15 +130,16 @@ fn run(path: &Path) -> Result<(), String> {
     let scenario: Scenario = serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
     let dir = tempfile::tempdir().unwrap();
     let mut devices: BTreeMap<String, Celebrations> = BTreeMap::new();
-    let mut garth: Option<Garth> = None;
+    let mut garden: Option<Garden> = None;
     for (i, step) in scenario.steps.iter().enumerate() {
         let at = |msg: String| format!("{} step {i}: {msg}", scenario.name);
-        if let Some(g) = &step.garth {
-            garth = Some(serde_json::from_value(g.clone()).map_err(|e| at(format!("garth: {e}")))?);
+        if let Some(g) = &step.garden {
+            garden =
+                Some(serde_json::from_value(g.clone()).map_err(|e| at(format!("garden: {e}")))?);
         }
-        let garth = garth
+        let garden = garden
             .as_ref()
-            .ok_or_else(|| at("no Garth read yet".into()))?;
+            .ok_or_else(|| at("no Garden read yet".into()))?;
         let file = dir.path().join(format!("{}.json", step.device));
         if step.reopen {
             devices.remove(&step.device);
@@ -151,7 +155,7 @@ fn run(path: &Path) -> Result<(), String> {
             weekly_review: m.weekly_review,
             reduce_motion: m.reduce_motion,
         };
-        let got = device.owed(&moment, garth);
+        let got = device.owed(&moment, garden);
         match (&step.owed, &got) {
             (None, None) => {}
             (None, Some(got)) => return Err(at(format!("want nothing, got {got:?}"))),
