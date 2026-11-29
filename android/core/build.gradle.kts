@@ -20,5 +20,7 @@ tasks.test {
     inputs.dir(rootDir.resolve("../fixtures/rules"))
     systemProperty("cloister.reviewFixtures", rootDir.resolve("../fixtures/review").absolutePath)
     inputs.dir(rootDir.resolve("../fixtures/review"))
+    systemProperty("cloister.celebrationFixtures", rootDir.resolve("../fixtures/celebrations").absolutePath)
+    inputs.dir(rootDir.resolve("../fixtures/celebrations"))
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
