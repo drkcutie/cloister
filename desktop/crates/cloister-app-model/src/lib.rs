@@ -30,6 +30,7 @@ mod scoreboard;
 mod settings;
 mod sound;
 mod today;
+mod try_it;
 
 pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
@@ -84,3 +85,4 @@ pub use today::{
     AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,
     SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
 };
+pub use try_it::{TryIt, TryItPhase, TryItWords};

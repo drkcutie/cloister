@@ -5,8 +5,9 @@
 //!   Workdays and times, and naming your Cat (optional). Only the Cat's name can be passed
 //!   without doing it ([`Onboarding::can_continue`]); sign-in and the Service move on by
 //!   themselves once done ([`Onboarding::advance_when_done`], [`ServiceWatch`]).
-//! - **Try it**: for now the first Day Plan, as before. #54 replaces it with a real 1-minute
-//!   Block, and the Day Plan moves to Today's "Plan today".
+//! - **Try it**: a real 1-minute Block in which one of your ticked sites fails to load
+//!   ([`TryIt`](crate::TryIt)), then "Well done!" and Today. The first Day Plan is written from
+//!   Today's "Plan today", not here.
 //!
 //! There is no skip. Set-up steps already done (signed in, service running, settings set) are
 //! skipped as you walk, and finished steps are kept in an [`OnboardingJournal`], so quitting and
@@ -116,8 +117,10 @@ pub enum OnboardingStep {
     Workdays,
     /// Naming your Cat: optional, so it can be skipped.
     CatName,
-    /// The first Day Plan; the last step, standing in for Try it until #54.
-    DayPlan,
+    /// Try it: a real 1-minute Block, then "Well done!". The last step. (Journals from
+    /// before #54 named the last step `day-plan`.)
+    #[serde(alias = "day-plan")]
+    TryIt,
 }
 
 impl OnboardingStep {
@@ -132,7 +135,7 @@ impl OnboardingStep {
         OnboardingStep::Service,
         OnboardingStep::Workdays,
         OnboardingStep::CatName,
-        OnboardingStep::DayPlan,
+        OnboardingStep::TryIt,
     ];
 
     pub fn stage(self) -> Stage {
@@ -140,7 +143,7 @@ impl OnboardingStep {
         match self {
             Opener | Learn(_) => Stage::Learn,
             SignIn | Service | Workdays | CatName => Stage::SetUp,
-            DayPlan => Stage::TryIt,
+            TryIt => Stage::TryIt,
         }
     }
 
@@ -307,6 +310,10 @@ pub struct OnboardingJournal {
     /// Whether those answers have reached the account.
     #[serde(default)]
     pub pulls_applied: bool,
+    /// The 1-minute Block Try it started, so reopening mid-minute resumes it rather than
+    /// starting another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub try_block: Option<String>,
 }
 
 impl OnboardingJournal {
