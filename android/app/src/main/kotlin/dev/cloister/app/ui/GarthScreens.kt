@@ -51,7 +51,7 @@ fun FriendGarthScreen(device: Device, account: String, name: String, back: () ->
     var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(account) {
         runCatching { device.friendGarth(account) }.fold(
-            { garth = it; notice = if (it == null) "$name isn't sharing their Garth." else null },
+            { garth = it; notice = if (it == null) "$name's Garth is private." else null },
             { notice = "Offline, still enforcing. A Friend's Garth needs a connection." },
         )
     }
