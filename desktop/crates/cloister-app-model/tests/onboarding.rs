@@ -195,7 +195,11 @@ fn resuming_after_learning_lands_on_the_first_set_up_step_not_done() {
     };
     let mut o = Onboarding::resume(&p);
     assert_eq!(o.step(), Step::Service);
-    assert_eq!(o.back(), Step::Learn(3), "finished steps are still behind Back");
+    assert_eq!(
+        o.back(),
+        Step::Learn(3),
+        "finished steps are still behind Back"
+    );
 }
 
 #[test]
