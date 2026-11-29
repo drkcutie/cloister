@@ -47,9 +47,13 @@ pub fn install(cx: &mut App) {
         ])
         .map_err(|e| e.to_string())
         .and_then(|_| {
-            TrayIconBuilder::new()
-                .with_tooltip("Cloister")
-                .with_icon_templated(arch_icon())
+            let builder = TrayIconBuilder::new().with_tooltip("Cloister");
+            // A template icon (drawn in the menu bar's own colour) only exists on macOS.
+            #[cfg(target_os = "macos")]
+            let builder = builder.with_icon_templated(arch_icon());
+            #[cfg(not(target_os = "macos"))]
+            let builder = builder.with_icon(arch_icon());
+            builder
                 .with_menu(Box::new(menu))
                 .build()
                 .map_err(|e| e.to_string())
