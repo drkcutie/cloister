@@ -25,7 +25,7 @@ object DayPlans {
     /** The plan [date] gets from the Schedule covering its weekday. Slot ids: `<schedule>-<date>-<n>`. */
     fun schedulePlan(state: State, date: LocalDate): DayPlan? {
         val weekday = date.dayOfWeek.value
-        val schedule = state.schedules.firstOrNull { weekday in it.weekdays } ?: return null
+        val schedule = state.schedules.firstOrNull { weekday in it.days } ?: return null
         return schedulePlanOf(schedule, date)
     }
 
@@ -68,7 +68,7 @@ object DayPlans {
      */
     private fun planInForce(state: State, date: LocalDate, now: Instant): DayPlan? {
         saved(state, date)?.let { return it }
-        val schedule = state.schedules.firstOrNull { date.dayOfWeek.value in it.weekdays } ?: return null
+        val schedule = state.schedules.firstOrNull { date.dayOfWeek.value in it.days } ?: return null
         val zone = Blocklists.zone(schedule.timeZone) ?: return null
         return if (!now.atZone(zone).toLocalDate().isBefore(date)) schedulePlanOf(schedule, date) else null
     }
@@ -154,10 +154,10 @@ object DayPlans {
 
     internal fun putSchedule(state: State, cmd: Command.PutSchedule, now: Instant): State {
         Blocklists.zone(cmd.timeZone) ?: throw Rejection(Reason.UnknownTimeZone)
-        val days = cmd.weekdays.toSortedSet()
+        val days = cmd.days.toSortedSet()
         val dayStarts = parseHhmm(cmd.starts)
         val dayEnds = parseHhmm(cmd.ends)
-        if (dayStarts == null || dayEnds == null || days.size != cmd.weekdays.size ||
+        if (dayStarts == null || dayEnds == null || days.size != cmd.days.size ||
             days.any { it !in 1..7 } || !dayEnds.isAfter(dayStarts)
         ) throw Rejection(Reason.InvalidSchedule)
         val slots = cmd.slots.map { s ->
@@ -171,13 +171,13 @@ object DayPlans {
         if (slots.zipWithNext().any { (x, y) -> y.first.isBefore(parseHhmm(x.second.ends)) }) {
             throw Rejection(Reason.SlotsOverlap)
         }
-        if (state.schedules.any { it.id != cmd.scheduleId && it.weekdays.any(days::contains) }) {
+        if (state.schedules.any { it.id != cmd.scheduleId && it.days.any(days::contains) }) {
             throw Rejection(Reason.SchedulesOverlap)
         }
         val schedule = Schedule(
             id = cmd.scheduleId,
             timeZone = cmd.timeZone,
-            weekdays = days.toList(),
+            days = days.toList(),
             starts = cmd.starts,
             ends = cmd.ends,
             slots = slots.map { (_, s) -> ScheduleSlot(s.starts, s.ends, s.label.trim(), s.deep) },
@@ -190,9 +190,9 @@ object DayPlans {
             val zone = Blocklists.zone(old.timeZone) ?: return@let
             val today = now.atZone(zone).toLocalDate()
             val weekday = today.dayOfWeek.value
-            if (weekday !in old.weekdays || saved(state, today) != null) return@let
+            if (weekday !in old.days || saved(state, today) != null) return@let
             val plan = schedulePlanOf(old, today) ?: return@let
-            val newMinutes = (if (weekday in schedule.weekdays) schedulePlanOf(schedule, today) else null)
+            val newMinutes = (if (weekday in schedule.days) schedulePlanOf(schedule, today) else null)
                 ?.plannedDeepMinutes ?: 0
             val running = !plan.startsAt.isAfter(now)
             val cut = newMinutes < plan.plannedDeepMinutes

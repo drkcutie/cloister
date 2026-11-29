@@ -286,7 +286,9 @@ pub enum Command {
     PutSchedule {
         schedule_id: String,
         time_zone: String,
-        weekdays: Vec<u8>,
+        /// ISO days. Clients from before the rename send `weekdays`, which still reads.
+        #[serde(alias = "weekdays")]
+        days: Vec<u8>,
         starts: String,
         ends: String,
         slots: Vec<ScheduleSlot>,
@@ -659,7 +661,7 @@ fn apply(state: &State, command: &Command, now: DateTime<Utc>) -> Result<State, 
         Command::PutSchedule {
             schedule_id,
             time_zone,
-            weekdays,
+            days,
             starts,
             ends,
             slots,
@@ -667,7 +669,7 @@ fn apply(state: &State, command: &Command, now: DateTime<Utc>) -> Result<State, 
             &mut next,
             schedule_id,
             time_zone,
-            weekdays,
+            days,
             starts,
             ends,
             slots,

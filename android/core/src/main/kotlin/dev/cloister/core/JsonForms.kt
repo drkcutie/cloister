@@ -33,6 +33,9 @@ internal class Fields(private val obj: JsonObject, private val what: String) {
 
     private fun need(key: String) = raw(key) ?: throw JsonFormException("$what: missing `$key`")
 
+    /** [key], or [old] when only the field's name from before a rename is there. */
+    fun renamed(key: String, old: String) = if (key !in obj && old in obj) old else key
+
     fun string(key: String) = need(key).asString(key)
     fun stringOrNull(key: String) = raw(key)?.asString(key)
     fun long(key: String) = need(key).asLong(key)

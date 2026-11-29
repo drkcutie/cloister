@@ -335,7 +335,7 @@ pub fn merge_planning(state: &mut State, planning: &Planning, now: DateTime<Utc>
         let command = Command::PutSchedule {
             schedule_id: schedule.id.clone(),
             time_zone: schedule.time_zone.clone(),
-            weekdays: schedule.weekdays.clone(),
+            days: schedule.days.clone(),
             starts: schedule.starts.clone(),
             ends: schedule.ends.clone(),
             slots: schedule.slots.clone(),

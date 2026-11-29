@@ -30,7 +30,7 @@ impl Backend {
         let cmd = Command::PutSchedule {
             schedule_id: "weekdays".into(),
             time_zone: "UTC".into(),
-            weekdays: vec![1, 2, 3, 4, 5],
+            days: vec![1, 2, 3, 4, 5],
             starts: "08:00".into(),
             ends: "17:00".into(),
             slots: vec![ScheduleSlot {

@@ -32,7 +32,7 @@ impl Backend {
             Command::PutSchedule {
                 schedule_id: "weekdays".into(),
                 time_zone: "UTC".into(),
-                weekdays: vec![1, 2, 3, 4, 5],
+                days: vec![1, 2, 3, 4, 5],
                 starts: "09:00".into(),
                 ends: "17:00".into(),
                 slots: vec![
