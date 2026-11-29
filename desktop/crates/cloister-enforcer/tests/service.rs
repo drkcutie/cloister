@@ -18,7 +18,7 @@ use cloister_enforcer::store::StateStore;
 use cloister_enforcer::{Clock, Platform, Service};
 
 #[derive(Clone, Default)]
-struct Recorder(Arc<Mutex<Vec<Enforcement>>>);
+struct Recorder(Arc<Mutex<Vec<Enforcement>>>, Arc<Mutex<Vec<String>>>);
 
 impl Recorder {
     fn last(&self) -> Enforcement {
@@ -34,6 +34,11 @@ impl Recorder {
 impl Platform for Recorder {
     fn apply(&mut self, e: &Enforcement) -> io::Result<()> {
         self.0.lock().unwrap().push(e.clone());
+        Ok(())
+    }
+
+    fn show_warning(&mut self, warning: &cloister_core::ShutdownWarning) -> io::Result<()> {
+        self.1.lock().unwrap().push(warning.to_line());
         Ok(())
     }
 }
@@ -1042,4 +1047,68 @@ fn nothing_over_ipc_can_complete_or_delay_the_ritual() {
             }
         );
     }
+}
+
+// Shutdown Time warnings: from the service, so they come with the app closed --------------------
+
+fn start_with_warnings(dir: &tempfile::TempDir, clock: &FakeClock) -> Running {
+    let r = start(dir, clock);
+    r.service
+        .lock()
+        .unwrap()
+        .set_warning_file(Some(dir.path().join("shutdown-warning")));
+    r.service.lock().unwrap().tick();
+    r
+}
+
+fn shown(r: &Running) -> Vec<String> {
+    r.platform.1.lock().unwrap().clone()
+}
+
+#[test]
+fn the_service_hands_over_each_shutdown_warning_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let clock = FakeClock::at("2026-01-05T16:40:00Z");
+    let r = start_with_warnings(&dir, &clock);
+    sync_planning(
+        &r,
+        Planning {
+            settings: Some(weekdays_9_to_5()),
+            ..Planning::default()
+        },
+    );
+    let tick = |r: &Running| {
+        r.service.lock().unwrap().tick();
+    };
+    tick(&r);
+    assert!(shown(&r).is_empty(), "20 minutes before: nothing yet");
+
+    clock.advance(Duration::minutes(5));
+    tick(&r);
+    tick(&r);
+    assert_eq!(
+        shown(&r),
+        ["15 2026-01-05T17:00:00Z"],
+        "once, however often it ticks"
+    );
+
+    clock.advance(Duration::minutes(10));
+    tick(&r);
+    assert_eq!(
+        shown(&r),
+        ["15 2026-01-05T17:00:00Z", "5 2026-01-05T17:00:00Z"]
+    );
+    drop(r);
+
+    // A restart inside the warning doesn't show it again: the file already holds it.
+    clock.advance(Duration::minutes(1));
+    let r = start_with_warnings(&dir, &clock);
+    assert!(shown(&r).is_empty());
+
+    clock.advance(Duration::minutes(4));
+    tick(&r);
+    assert!(
+        shown(&r).is_empty(),
+        "at Shutdown Time the ritual takes over"
+    );
 }

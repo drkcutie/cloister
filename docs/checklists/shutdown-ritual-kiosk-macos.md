@@ -28,6 +28,7 @@ on a test Mac, or on your own with a **way out ready first**.
 ## Warnings and the Shutdown Delay
 
 - [ ] At T−15 and T−5 minutes a notification says "Shutdown Time in 15 minutes, at HH:MM." (and 5).
+- [ ] Quit the app before T−15: the warnings still come (the service sends them), once each.
 - [ ] The menu-bar menu shows "1 Shutdown Delay left this week." Use it: the notice says
       "Shutdown delayed to HH:MM. Logged." and the warnings move 30 minutes later.
 - [ ] The menu now says "No Shutdown Delay left this week." and the item is disabled. Trying it

@@ -176,6 +176,15 @@ mod platform {
     }
 
     impl Platform for WindowsPlatform {
+        /// A toast in the console session's user, started from the service.
+        fn show_warning(&mut self, warning: &cloister_core::ShutdownWarning) -> io::Result<()> {
+            use crate::notify::{
+                notification_command, warning_text, windows_command_line, DesktopOs,
+            };
+            let command = notification_command(DesktopOs::Windows, &warning_text(warning));
+            session::spawn_in_console_session(&windows_command_line(&command)).map(|_| ())
+        }
+
         fn apply(&mut self, enforcement: &Enforcement) -> io::Result<()> {
             let domains = DomainSet::new(&enforcement.blocked_domains);
             let changed = self.last_domains.as_ref() != Some(&domains);

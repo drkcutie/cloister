@@ -22,6 +22,11 @@ you can also KDE Plasma and an X11 session). Run `scripts/linux/smoke-test.sh` f
 3. Log out and back in once, so your user manager picks up the globally enabled path unit.
 4. Sign in and set settings so Shutdown Time is a few minutes away (as on macOS).
 
+## Warnings
+
+- [ ] Quit the app. At T−15 and T−5 a notification still says "Shutdown Time in 15 minutes, at
+      HH:MM." (and 5), once each: the service sends it on your session bus.
+
 ## The window at Shutdown Time
 
 - [ ] Within about 5 s of Shutdown Time `/run/cloister-ritual-due` exists and the ritual window

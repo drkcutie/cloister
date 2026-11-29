@@ -162,6 +162,8 @@ fn run(o: Options, stop: &AtomicBool) -> Result<(), String> {
             "cloisterd: no backend configured: rituals, Shutdown Delays and loosening changes won't reach this Device"
         ),
     }
+    // Shutdown Time warnings, shown by the service itself; the last one is kept beside the state.
+    service.set_warning_file(Some(o.state.with_file_name("shutdown-warning")));
     service.set_ritual_flag(
         o.ritual_flag
             .clone()
@@ -398,6 +400,14 @@ struct LogPlatform {
 }
 
 impl Platform for LogPlatform {
+    fn show_warning(&mut self, warning: &cloister_core::ShutdownWarning) -> io::Result<()> {
+        eprintln!(
+            "cloisterd (dry run): {}",
+            cloister_enforcer::notify::warning_text(warning)
+        );
+        Ok(())
+    }
+
     fn apply(&mut self, e: &Enforcement) -> io::Result<()> {
         if self.last.as_ref() != Some(e) {
             eprintln!(

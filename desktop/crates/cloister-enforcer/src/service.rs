@@ -2,14 +2,14 @@
 //! tick, asks the rules engine for the current Enforcement and applies it.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 use cloister_core::{
     decide, enforcement, lockdown, next_workday_start, settings_at, shutdown_delays_left,
-    shutdown_ritual_at, Block, BlocklistEdits, Command, Enforcement, Outcome, Reason, Refusal,
-    RitualScreen, State, MAX_BLOCK, QUIT_SOCIAL_BLOCK,
+    shutdown_ritual_at, shutdown_warning, Block, BlocklistEdits, Command, Enforcement, Outcome,
+    Reason, Refusal, RitualScreen, ShutdownWarning, State, MAX_BLOCK, QUIT_SOCIAL_BLOCK,
 };
 
 use crate::account::{AccountLink, Fetched};
@@ -22,11 +22,21 @@ use crate::store::StateStore;
 /// tick, so implementations must be idempotent and re-assert anything that was undone.
 pub trait Platform: Send {
     fn apply(&mut self, enforcement: &Enforcement) -> io::Result<()>;
+
+    /// Show a Shutdown Time warning as a notification in the logged-in user's session (the
+    /// service runs outside it). Called once per warning.
+    fn show_warning(&mut self, _warning: &ShutdownWarning) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 impl<P: Platform + ?Sized> Platform for Box<P> {
     fn apply(&mut self, enforcement: &Enforcement) -> io::Result<()> {
         (**self).apply(enforcement)
+    }
+
+    fn show_warning(&mut self, warning: &ShutdownWarning) -> io::Result<()> {
+        (**self).show_warning(warning)
     }
 }
 
@@ -58,6 +68,7 @@ pub struct Service<P, C> {
     clock: C,
     domains: SharedDomains,
     ritual_flag: Option<PathBuf>,
+    warning_file: Option<PathBuf>,
     account: Option<AccountLink>,
 }
 
@@ -77,6 +88,7 @@ impl<P: Platform, C: Clock> Service<P, C> {
             clock,
             domains,
             ritual_flag: None,
+            warning_file: None,
             account: None,
         };
         service.tick();
@@ -88,6 +100,13 @@ impl<P: Platform, C: Clock> Service<P, C> {
     /// shown at login and relaunched within a second if it is killed.
     pub fn set_ritual_flag(&mut self, path: Option<PathBuf>) {
         self.ritual_flag = path;
+    }
+
+    /// Show each Shutdown Time warning (15 and 5 minutes before) as it falls due, so warnings
+    /// come with the app closed or signed out. The last one shown is kept at `path`, so each is
+    /// shown once, across restarts too. Without a path, no warnings.
+    pub fn set_warning_file(&mut self, path: Option<PathBuf>) {
+        self.warning_file = path;
     }
 
     /// Fetch the account from the backend when a Device hands over its access token. Without
@@ -125,6 +144,18 @@ impl<P: Platform, C: Clock> Service<P, C> {
         if let Some(path) = &self.ritual_flag {
             if let Err(e) = set_flag(path, current.ritual == RitualScreen::Due) {
                 eprintln!("cloisterd: ritual flag {}: {e}", path.display());
+            }
+        }
+        if let Some(path) = &self.warning_file {
+            let warning = shutdown_warning(&self.state, self.clock.now());
+            match (warning, write_warning(path, warning)) {
+                (Some(warning), Ok(true)) => {
+                    if let Err(e) = self.platform.show_warning(&warning) {
+                        eprintln!("cloisterd: showing the shutdown warning: {e}");
+                    }
+                }
+                (_, Err(e)) => eprintln!("cloisterd: shutdown warning {}: {e}", path.display()),
+                _ => {}
             }
         }
         current
@@ -374,6 +405,20 @@ fn set_flag(path: &std::path::Path, due: bool) -> io::Result<()> {
             _ => Ok(()),
         }
     }
+}
+
+/// Write `warning` to `path` unless it is already there. True when it was written (a new
+/// warning to show).
+fn write_warning(path: &Path, warning: Option<ShutdownWarning>) -> io::Result<bool> {
+    let Some(warning) = warning else {
+        return Ok(false);
+    };
+    let line = format!("{}\n", warning.to_line());
+    if std::fs::read_to_string(path).is_ok_and(|old| old == line) {
+        return Ok(false);
+    }
+    std::fs::write(path, line)?;
+    Ok(true)
 }
 
 /// A shared, empty domain set to hand to [`Service::open`] and the DNS filter.
