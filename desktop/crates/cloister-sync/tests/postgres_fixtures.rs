@@ -834,6 +834,7 @@ struct ExpectGarth {
     pieces: Option<Value>,
     milestones: Option<Value>,
     this_week: Option<Value>,
+    cat: Option<Value>,
 }
 
 fn piece_ids(garth: &Value) -> Vec<String> {
@@ -902,6 +903,7 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 ("pieces", &want.pieces),
                 ("milestones", &want.milestones),
                 ("this_week", &want.this_week),
+                ("cat", &want.cat),
             ] {
                 if let Some(want) = want {
                     if &garth[key] != want {

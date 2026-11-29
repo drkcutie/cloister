@@ -48,3 +48,50 @@ fn the_garth_read_is_always_your_own() {
         );
     }
 }
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
+    db.at("2026-03-02T12:00:00Z");
+    db.act_as(&ada);
+    assert_eq!(db.garth()["cat"], json!({"name": null, "pose": "idle"}));
+
+    db.expect(json!({"type": "set_cat_name", "name": "  Pumpkin "}), None);
+    // Read back as any of Ada's Devices would: the name is the account's.
+    assert_eq!(db.garth()["cat"]["name"], "Pumpkin");
+
+    db.expect(
+        json!({"type": "set_cat_name", "name": "x".repeat(41)}),
+        Some("invalid_cat_name"),
+    );
+    db.expect(
+        json!({"type": "set_cat_name", "name": 7}),
+        Some("invalid_command"),
+    );
+    db.expect(json!({"type": "set_cat_name"}), Some("invalid_command"));
+    assert_eq!(
+        db.garth()["cat"]["name"],
+        "Pumpkin",
+        "a refusal changes nothing"
+    );
+
+    let token = db.start_with_invite(&ada);
+    db.join(&ben, &token);
+    db.act_as(&ben);
+    assert_eq!(db.garth()["cat"]["name"], json!(null), "Ben's Cat is his own");
+    let view = db.view().to_string();
+    assert!(
+        !view.contains("Pumpkin"),
+        "Ada's Cat name in Ben's view: {view}"
+    );
+
+    db.act_as(&ada);
+    db.expect(json!({"type": "set_cat_name", "name": "   "}), None);
+    assert_eq!(db.garth()["cat"]["name"], json!(null), "a blank name clears it");
+    db.expect(json!({"type": "set_cat_name", "name": "Pumpkin"}), None);
+    db.expect(json!({"type": "set_cat_name", "name": null}), None);
+    assert_eq!(db.garth()["cat"]["name"], json!(null));
+}
