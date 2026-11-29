@@ -7,8 +7,8 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
-    bell_notifications, cat, parse_invite, verdict_line, BellState, CloisterAccount, CloisterPage,
-    CloisterScreen, FriendRow, InviteHold, NoticeKind, ReceiptVerdict, Zone, FRIENDS_SEE,
+    cat, parse_invite, BellLog, BellState, CloisterAccount, CloisterPage, CloisterScreen,
+    FriendRow, InviteHold, NoticeKind, ReceiptVerdict, VerdictLine, Zone, FRIENDS_SEE,
     NEVER_SHARED,
 };
 use cloister_sync::{
@@ -51,7 +51,7 @@ fn workday(
         date: date.parse().unwrap(),
         rest_day: false,
         verdict: Some(verdict),
-        line: line.into(),
+        line: Some(line.into()),
         deep_minutes: Some(minutes.0),
         planned_deep_minutes: Some(minutes.1),
         ritual: Some(ritual),
@@ -59,12 +59,12 @@ fn workday(
     }
 }
 
-fn rest_day(date: &str, line: &str) -> Receipt {
+fn rest_day(date: &str) -> Receipt {
     Receipt {
         date: date.parse().unwrap(),
         rest_day: true,
         verdict: None,
-        line: line.into(),
+        line: None,
         deep_minutes: None,
         planned_deep_minutes: None,
         ritual: None,
@@ -131,7 +131,6 @@ impl CloisterAccount for Fake {
                     },
                 ],
                 expires_at: t("2026-01-12T09:00:00Z"),
-                your_display_name: "cy".into(),
             }
         } else {
             InvitePreview::Refused {
@@ -177,18 +176,36 @@ fn outside_a_cloister_you_can_start_one_and_become_host() {
     assert_eq!(
         fake.sent.borrow().as_slice(),
         [CloisterCommand::StartCloister {
-            display_name: Some("Ada".into())
+            display_name: "Ada".into()
         }]
     );
     let notice = screen.notice.clone().unwrap();
     assert_eq!(notice.kind, NoticeKind::Recorded);
     assert!(notice.text.contains("Host"), "{}", notice.text);
-    // A blank name means the default one.
-    screen.start(&fake, "");
-    assert_eq!(
-        fake.sent.borrow()[1],
-        CloisterCommand::StartCloister { display_name: None }
-    );
+}
+
+#[test]
+fn starting_or_joining_asks_for_the_name_friends_will_see() {
+    let fake = Fake::default();
+    let mut screen = CloisterScreen::default();
+    screen.refresh(&fake);
+    screen.start(&fake, "   ");
+    assert!(fake.sent.borrow().is_empty(), "nothing sent without a name");
+    let notice = screen.notice.clone().unwrap();
+    assert_eq!(notice.kind, NoticeKind::WhatIsSo);
+    assert!(notice.text.contains("name"), "{}", notice.text);
+
+    screen.look_up(&fake, CODE);
+    assert!(!screen.join(&fake, ""));
+    assert!(fake.sent.borrow().is_empty(), "nothing sent without a name");
+    assert!(screen.looking(), "the invite stays open to try again");
+    assert!(screen.notice.clone().unwrap().text.contains("name"));
+
+    // The backend's own refusal reads the same way.
+    *fake.refuse.borrow_mut() = Some("display_name_required".into());
+    screen.join(&fake, "Cy");
+    let text = screen.notice.clone().unwrap().text;
+    assert!(text.contains("name") && !text.contains('_'), "{text}");
 }
 
 #[test]
@@ -283,7 +300,6 @@ fn joining_shows_whos_in_and_what_friends_see_before_accepting() {
     let CloisterPage::Preview {
         friends,
         expires,
-        your_name,
         friends_see,
         never_shared,
     } = screen.page(&Zone::Utc)
@@ -292,7 +308,6 @@ fn joining_shows_whos_in_and_what_friends_see_before_accepting() {
     };
     assert_eq!(friends, ["Ada (Host)", "Ben"]);
     assert_eq!(expires, "Open until Mon 12 Jan at 09:00.");
-    assert_eq!(your_name, "cy");
     assert_eq!(friends_see, FRIENDS_SEE);
     assert_eq!(never_shared, NEVER_SHARED);
     assert!(NEVER_SHARED.contains("Intents"));
@@ -303,7 +318,7 @@ fn joining_shows_whos_in_and_what_friends_see_before_accepting() {
         fake.sent.borrow().as_slice(),
         [CloisterCommand::AcceptInvite {
             token: CODE.into(),
-            display_name: Some("Cy".into())
+            display_name: "Cy".into()
         }]
     );
     assert_eq!(screen.notice.clone().unwrap().kind, NoticeKind::Recorded);
@@ -329,7 +344,7 @@ fn refusals_read_as_calm_copy() {
 
     screen.look_up(&fake, CODE);
     *fake.refuse.borrow_mut() = Some("cloister_full".into());
-    screen.join(&fake, "");
+    screen.join(&fake, "Cy");
     let text = screen.notice.clone().unwrap().text;
     assert!(text.contains("8 Friends"), "{text}");
     for code in [
@@ -409,9 +424,13 @@ fn inside_friends(fake: &Fake) -> Vec<cloister_app_model::FriendRow> {
 
 #[test]
 fn every_line_the_backend_picks_has_copy_about_the_day() {
-    for (kind, n) in [("locked_in", 6), ("fell_off", 6), ("rest_day", 4)] {
-        let lines: Vec<&str> = (1..=n)
-            .map(|i| verdict_line(&format!("{kind}_{i}")))
+    for kind in ["locked_in", "fell_off"] {
+        let lines: Vec<&str> = (1..=6)
+            .map(|i| {
+                VerdictLine::from_key(&format!("{kind}_{i}"))
+                    .unwrap()
+                    .words()
+            })
             .collect();
         for (i, line) in lines.iter().enumerate() {
             assert!(!line.is_empty());
@@ -429,8 +448,14 @@ fn every_line_the_backend_picks_has_copy_about_the_day() {
         }
     }
     // A key this build doesn't know yet still reads as a line of its kind.
-    assert!(!verdict_line("locked_in_99").is_empty());
-    assert!(!verdict_line("something_new").is_empty());
+    assert_eq!(
+        VerdictLine::from_key("locked_in_99"),
+        Some(VerdictLine::LockedIn(99))
+    );
+    assert!(!VerdictLine::LockedIn(99).words().is_empty());
+    assert_eq!(VerdictLine::from_key("something_new"), None);
+    // A Rest Day has no verdict, so no line.
+    assert_eq!(VerdictLine::from_key("rest_day_1"), None);
 }
 
 #[test]
@@ -447,7 +472,7 @@ fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
             ReceiptRitual::Completed,
             true,
         ),
-        rest_day("2026-01-04", "rest_day_1"),
+        rest_day("2026-01-04"),
     ];
     let mut ben = friend("b", "Ben", false, false);
     ben.receipts = vec![workday(
@@ -468,7 +493,7 @@ fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
     assert_eq!(latest.verdict, ReceiptVerdict::LockedIn);
     assert_eq!(latest.verdict.label(), "Locked In");
     assert_eq!(latest.date, "Fri 9 Jan");
-    assert_eq!(latest.line, verdict_line("locked_in_2"));
+    assert_eq!(latest.line, Some(VerdictLine::LockedIn(2).words()));
     assert_eq!(
         latest.details,
         [
@@ -487,7 +512,7 @@ fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
         history,
         [("Fri 9 Jan", "Locked In"), ("Sun 4 Jan", "Rest Day")]
     );
-    assert_eq!(ada.history[1].line, verdict_line("rest_day_1"));
+    assert_eq!(ada.history[1].line, None, "a Rest Day gets no verdict line");
     assert!(ada.history[1].details.is_empty());
 
     let ben = friends[1].latest.clone().unwrap();
@@ -586,7 +611,7 @@ fn each_friend_appears_as_their_cat_in_the_backends_pose() {
 fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
     let mut ben = friend("b", "Ben", false, false);
     ben.receipts = vec![
-        rest_day("2026-01-10", "rest_day_1"),
+        rest_day("2026-01-10"),
         workday(
             "2026-01-09",
             Verdict::FellOff,
@@ -658,22 +683,59 @@ fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
     assert!(screen.notice.clone().unwrap().text.contains("Fell Off"));
 }
 
+fn bell(by: &str, date: &str, rung_at: &str) -> Bell {
+    Bell {
+        by: by.into(),
+        date: date.parse().unwrap(),
+        rung_at: t(rung_at),
+    }
+}
+
+fn rung(bells: Vec<Bell>) -> CloisterView {
+    CloisterView {
+        bells,
+        ..CloisterView::default()
+    }
+}
+
 #[test]
 fn being_rung_is_a_notification_naming_who_rang_once() {
-    let before = CloisterView::default();
-    let after = CloisterView {
-        bells: vec![Bell {
-            by: "Ben".into(),
-            date: "2026-01-09".parse().unwrap(),
-            rung_at: t("2026-01-10T10:00:00Z"),
-        }],
-        ..CloisterView::default()
-    };
+    let dir = tempfile::tempdir().unwrap();
+    let log = BellLog::new(dir.path().join("notified-bells"));
+    let ben = bell("Ben", "2026-01-09", "2026-01-10T10:00:00Z");
+    assert!(log.notifications(&CloisterView::default()).is_empty());
     assert_eq!(
-        bell_notifications(&before, &after),
+        log.notifications(&rung(vec![ben.clone()])),
         ["Ben rang your Bell for Fri 9 Jan."]
     );
-    assert!(bell_notifications(&after, &after).is_empty());
+    assert!(log.notifications(&rung(vec![ben.clone()])).is_empty());
+    // A second Bell on the same Receipt, by someone else.
+    let cy = bell("Cy", "2026-01-09", "2026-01-10T11:00:00Z");
+    assert_eq!(
+        log.notifications(&rung(vec![cy, ben])),
+        ["Cy rang your Bell for Fri 9 Jan."]
+    );
+}
+
+#[test]
+fn a_bell_rung_while_the_app_was_closed_notifies_at_the_next_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notified-bells");
+    let ben = bell("Ben", "2026-01-08", "2026-01-09T10:00:00Z");
+    assert_eq!(
+        BellLog::new(&path)
+            .notifications(&rung(vec![ben.clone()]))
+            .len(),
+        1
+    );
+    // The app quits; Ada rings; the app starts again and reads the view for the first time.
+    let ada = bell("Ada", "2026-01-09", "2026-01-10T08:00:00Z");
+    let again = BellLog::new(&path);
+    assert_eq!(
+        again.notifications(&rung(vec![ada, ben])),
+        ["Ada rang your Bell for Fri 9 Jan."],
+        "the Bell already notified before quitting isn't repeated"
+    );
 }
 
 #[test]

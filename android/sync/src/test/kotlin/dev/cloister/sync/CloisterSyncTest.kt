@@ -72,13 +72,12 @@ class CloisterSyncTest {
 
         val preview = ben.previewInvite(invite.token) as InvitePreview.Open
         assertEquals(listOf(PreviewFriend("Ada", host = true)), preview.friends)
-        assertTrue(preview.yourDisplayName.startsWith("ben-"))
         assertEquals(InvitePreview.Refused("invite_invalid"), ben.previewInvite("0".repeat(32)))
 
         assertEquals(CommandOutcome.Accepted, ben.sendCloister(CloisterCommand.AcceptInvite(invite.token, "Ben")))
         assertEquals(
             CommandOutcome.Rejected("already_in_cloister"),
-            ben.sendCloister(CloisterCommand.AcceptInvite(invite.token, null)),
+            ben.sendCloister(CloisterCommand.AcceptInvite(invite.token, "Ben")),
         )
         val seen = ada.cloister().cloister!!
         assertEquals(listOf("Ada", "Ben"), seen.friends.map { it.displayName })
@@ -164,7 +163,7 @@ class CloisterSyncTest {
         assertEquals("nothing was planned", Verdict.FellOff, receipt.verdict)
         assertEquals(ReceiptRitual.Completed, receipt.ritual)
         assertEquals(0, receipt.plannedDeepMinutes)
-        assertTrue(receipt.line.startsWith("fell_off_"))
+        assertTrue(receipt.line!!.startsWith("fell_off_"))
         assertNotNull("her week so far", adas.week)
 
         val adasBefore = ada.cloisterSignals.value

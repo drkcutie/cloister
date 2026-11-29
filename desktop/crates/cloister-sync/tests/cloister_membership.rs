@@ -6,7 +6,12 @@
 
 mod common;
 
-use common::friends::{connect, Accounts};
+use std::sync::mpsc;
+
+use common::friends::{
+    command_from_another_device, command_uncommitted, connect, wait_until_blocked, Accounts,
+    Committed,
+};
 use serde_json::json;
 
 #[test]
@@ -32,7 +37,11 @@ fn a_friend_starts_a_cloister_and_brings_another_in_with_an_invite() {
         preview["friends"],
         json!([{"display_name": "ada", "host": true}])
     );
-    assert_eq!(preview["you"]["display_name"], "ben");
+    assert_eq!(
+        preview.get("you"),
+        None,
+        "nothing about Ben is offered as his name"
+    );
 
     db.join(&ben, &token);
     assert_eq!(db.friend_names(), ["ada", "ben"]);
@@ -49,21 +58,40 @@ fn a_friend_starts_a_cloister_and_brings_another_in_with_an_invite() {
 
 #[test]
 #[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
-fn a_display_name_can_be_chosen_when_starting_or_joining() {
+fn a_display_name_is_chosen_when_starting_or_joining_and_never_taken_from_the_email() {
     let mut client = connect();
     let mut db = Accounts::begin(&mut client);
     let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
     db.act_as(&ada);
+    db.expect(
+        json!({"type": "start_cloister"}),
+        Some("display_name_required"),
+    );
+    db.expect(
+        json!({"type": "start_cloister", "display_name": "   "}),
+        Some("display_name_required"),
+    );
+    db.expect(
+        json!({"type": "start_cloister", "display_name": "x".repeat(41)}),
+        Some("invalid_command"),
+    );
+    db.expect(
+        json!({"type": "start_cloister", "display_name": 7}),
+        Some("invalid_command"),
+    );
     db.expect(
         json!({"type": "start_cloister", "display_name": "  Ada L.  "}),
         None,
     );
     let token = db.invite(&ada);
     db.act_as(&ben);
-    db.expect(
+    for missing in [
+        json!({"type": "accept_invite", "token": token}),
+        json!({"type": "accept_invite", "token": token, "display_name": null}),
         json!({"type": "accept_invite", "token": token, "display_name": ""}),
-        Some("invalid_command"),
-    );
+    ] {
+        db.expect(missing, Some("display_name_required"));
+    }
     db.expect(
         json!({"type": "accept_invite", "token": token, "display_name": "Benedict"}),
         None,
@@ -88,16 +116,10 @@ fn an_invite_expires_after_seven_days_and_a_made_up_one_is_invalid() {
     db.at("2026-01-12T09:00:00Z");
     db.act_as(&cy);
     assert_eq!(db.preview(&token)["reason"], "invite_expired");
-    db.expect(
-        json!({"type": "accept_invite", "token": token}),
-        Some("invite_expired"),
-    );
+    db.expect(db.accept(&cy, &token), Some("invite_expired"));
     let made_up = "0123456789abcdef0123456789abcdef";
     assert_eq!(db.preview(made_up)["reason"], "invite_invalid");
-    db.expect(
-        json!({"type": "accept_invite", "token": made_up}),
-        Some("invite_invalid"),
-    );
+    db.expect(db.accept(&cy, made_up), Some("invite_invalid"));
     // Any Friend can create an invite, not only the Host.
     let from_ben = db.invite(&ben);
     db.join(&cy, &from_ben);
@@ -119,10 +141,7 @@ fn a_cloister_holds_at_most_eight_friends() {
     let ninth = db.new_account("ninth");
     db.act_as(&ninth);
     assert_eq!(db.preview(&token)["reason"], "cloister_full");
-    db.expect(
-        json!({"type": "accept_invite", "token": token}),
-        Some("cloister_full"),
-    );
+    db.expect(db.accept(&ninth, &token), Some("cloister_full"));
     assert_eq!(db.view()["cloister"], json!(null));
 }
 
@@ -133,22 +152,15 @@ fn a_person_belongs_to_at_most_one_cloister() {
     let mut db = Accounts::begin(&mut client);
     let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
     let token = db.start_with_invite(&ada);
-    db.act_as(&ben);
-    db.expect(json!({"type": "start_cloister"}), None);
+    db.start(&ben);
     assert_eq!(db.preview(&token)["reason"], "already_in_cloister");
+    db.expect(db.accept(&ben, &token), Some("already_in_cloister"));
     db.expect(
-        json!({"type": "accept_invite", "token": token}),
-        Some("already_in_cloister"),
-    );
-    db.expect(
-        json!({"type": "start_cloister"}),
+        json!({"type": "start_cloister", "display_name": "ben"}),
         Some("already_in_cloister"),
     );
     db.act_as(&ada);
-    db.expect(
-        json!({"type": "accept_invite", "token": token}),
-        Some("already_in_cloister"),
-    );
+    db.expect(db.accept(&ada, &token), Some("already_in_cloister"));
 }
 
 #[test]
@@ -335,8 +347,7 @@ fn the_cloister_ends_when_its_last_friend_leaves() {
     db.act_as(&ben);
     assert_eq!(db.preview(&token)["reason"], "invite_invalid");
     // And Ada may start afresh.
-    db.act_as(&ada);
-    db.expect(json!({"type": "start_cloister"}), None);
+    db.start(&ada);
     assert_eq!(db.friend_names(), ["ada"]);
 }
 
@@ -354,8 +365,7 @@ fn only_friends_of_the_same_cloister_see_its_membership() {
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);
     // Another cloister next door.
-    db.act_as(&cy);
-    db.expect(json!({"type": "start_cloister"}), None);
+    db.start(&cy);
 
     db.act_as(&ben);
     assert_eq!(db.visible_rows("cloisters"), 1);
@@ -382,4 +392,109 @@ fn only_friends_of_the_same_cloister_see_its_membership() {
     ] {
         assert_eq!(db.refused(sql).as_deref(), Some("42501"), "{sql}");
     }
+}
+
+/// The tables Realtime publishes, of those a cloister keeps.
+fn published_cloister_tables(db: &mut Accounts) -> Vec<String> {
+    db.strings(
+        "select tablename::text from pg_publication_tables
+         where pubname = 'supabase_realtime' and schemaname = 'public'
+           and (tablename like 'cloister%' or tablename = 'bells')
+         order by 1",
+    )
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn realtime_publishes_only_the_signal_that_a_cloister_changed() {
+    // Realtime doesn't filter DELETE events by row-level security: a published membership
+    // table would tell every subscriber the account of each Friend who leaves.
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    assert_eq!(published_cloister_tables(&mut db), ["cloister_signals"]);
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn two_devices_starting_a_cloister_at_once_get_one_cloister_and_a_refusal() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let ada = db.new_account("ada");
+    db.commit();
+    let _cleanup = Committed(vec![ada.clone()]);
+    let start = json!({"type": "start_cloister", "display_name": "Ada"});
+
+    // Ada's laptop starts one; her phone starts one before the laptop's has committed.
+    let mut laptop = connect();
+    let (tx, answer) = command_uncommitted(&mut laptop, &ada, start.clone());
+    assert_eq!(answer["outcome"], "accepted", "{answer}");
+    let (pid_tx, pid) = mpsc::channel();
+    let phone = {
+        let (ada, start) = (ada.clone(), start.clone());
+        std::thread::spawn(move || command_from_another_device(&ada, start, pid_tx))
+    };
+    wait_until_blocked(pid.recv().unwrap());
+    tx.commit().unwrap();
+    let answer = phone
+        .join()
+        .unwrap()
+        .expect("an answer, not a database error");
+    assert_eq!(answer["outcome"], "rejected", "{answer}");
+    assert_eq!(answer["reason"], "already_in_cloister", "{answer}");
+
+    let mut check = connect();
+    let n: i64 = check
+        .query_one(
+            "select count(*) from public.cloister_memberships where user_id = $1::text::uuid",
+            &[&ada],
+        )
+        .unwrap()
+        .get(0);
+    assert_eq!(n, 1);
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn two_joining_at_once_for_the_eighth_place_get_it_and_a_refusal() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let host = db.new_account("host");
+    let token = db.start_with_invite(&host);
+    let mut accounts = vec![host.clone()];
+    for i in 1..7 {
+        let friend = db.new_account(&format!("friend{i}"));
+        db.join(&friend, &token);
+        accounts.push(friend);
+    }
+    let (gil, hal) = (db.new_account("gil"), db.new_account("hal"));
+    let (join_gil, join_hal) = (db.accept(&gil, &token), db.accept(&hal, &token));
+    accounts.extend([gil.clone(), hal.clone()]);
+    db.commit();
+    let _cleanup = Committed(accounts);
+
+    let mut first = connect();
+    let (tx, answer) = command_uncommitted(&mut first, &gil, join_gil);
+    assert_eq!(answer["outcome"], "accepted", "{answer}");
+    let (pid_tx, pid) = mpsc::channel();
+    let second = std::thread::spawn(move || command_from_another_device(&hal, join_hal, pid_tx));
+    wait_until_blocked(pid.recv().unwrap());
+    tx.commit().unwrap();
+    let answer = second
+        .join()
+        .unwrap()
+        .expect("an answer, not a database error");
+    assert_eq!(answer["outcome"], "rejected", "{answer}");
+    assert_eq!(answer["reason"], "cloister_full", "{answer}");
+
+    let mut check = connect();
+    let n: i64 = check
+        .query_one(
+            "select count(*) from public.cloister_memberships m
+             join public.cloister_memberships h on h.cloister_id = m.cloister_id
+             where h.user_id = $1::text::uuid",
+            &[&host],
+        )
+        .unwrap()
+        .get(0);
+    assert_eq!(n, 8);
 }

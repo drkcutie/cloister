@@ -56,7 +56,7 @@ fn friends_join_with_an_invite_and_the_host_removes_one() {
     );
     assert_eq!(ada.cloister().unwrap().cloister, None);
     let start = CloisterCommand::StartCloister {
-        display_name: Some("Ada".into()),
+        display_name: "Ada".into(),
     };
     assert_eq!(ada.send_cloister(&start).unwrap(), CommandOutcome::Accepted);
     ada.send_cloister(&CloisterCommand::CreateInvite).unwrap();
@@ -74,7 +74,7 @@ fn friends_join_with_an_invite_and_the_host_removes_one() {
     }
     let accept = CloisterCommand::AcceptInvite {
         token: token.clone(),
-        display_name: Some("Ben".into()),
+        display_name: "Ben".into(),
     };
     assert_eq!(
         ben.send_cloister(&accept).unwrap(),
@@ -178,7 +178,7 @@ fn a_new_receipt_and_a_bell_reach_the_other_friend_over_realtime() {
     let dir = tempfile::tempdir().unwrap();
     let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
     let start = CloisterCommand::StartCloister {
-        display_name: Some("Ada".into()),
+        display_name: "Ada".into(),
     };
     ada.send_cloister(&start).unwrap();
     ada.send_cloister(&CloisterCommand::CreateInvite).unwrap();
@@ -187,7 +187,7 @@ fn a_new_receipt_and_a_bell_reach_the_other_friend_over_realtime() {
         .clone();
     let accept = CloisterCommand::AcceptInvite {
         token,
-        display_name: Some("Ben".into()),
+        display_name: "Ben".into(),
     };
     assert_eq!(
         ben.send_cloister(&accept).unwrap(),

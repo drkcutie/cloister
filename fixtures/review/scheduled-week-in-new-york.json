@@ -10,7 +10,7 @@
     ],
     "time_zone": "America/New_York",
     "schedules": [{
-      "id": "weekdays", "time_zone": "America/New_York", "weekdays": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+      "id": "weekdays", "time_zone": "America/New_York", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
       "slots": [
         { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
         { "starts": "10:00", "ends": "17:00", "label": "Admin", "deep": false }

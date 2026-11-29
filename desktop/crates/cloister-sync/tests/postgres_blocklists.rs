@@ -2,34 +2,11 @@
 //! the service role) writing the Blocklist tables directly still can't loosen anything sooner
 //! than tomorrow (ADR 0001, ADR 0004). Needs a local Supabase (`backend/scripts/test.sh`).
 
-use postgres::{Client, NoTls, Transaction};
+mod common;
+
+use common::db::{act_as, connect, new_account};
+use postgres::Transaction;
 use serde_json::{json, Value};
-
-fn connect() -> Client {
-    let url = std::env::var("CLOISTER_DB_URL")
-        .unwrap_or_else(|_| "postgresql://postgres:postgres@127.0.0.1:56422/postgres".into());
-    Client::connect(&url, NoTls).expect("local Supabase database")
-}
-
-fn new_user(tx: &mut Transaction, email: &str) -> String {
-    tx.query_one(
-        "insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id::text",
-        &[&email],
-    )
-    .unwrap()
-    .get(0)
-}
-
-fn act_as(tx: &mut Transaction, user_id: &str) {
-    tx.batch_execute("reset role").unwrap();
-    let claims = json!({ "sub": user_id, "role": "authenticated" }).to_string();
-    tx.execute(
-        "select set_config('request.jwt.claims', $1, true)",
-        &[&claims],
-    )
-    .unwrap();
-    tx.batch_execute("set local role authenticated").unwrap();
-}
 
 fn as_owner(tx: &mut Transaction) {
     tx.batch_execute("reset role").unwrap();
@@ -76,8 +53,8 @@ fn loosening_refused(result: Option<(String, String)>) {
 fn clients_can_only_read_their_own_blocklist_edits() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "a@blocklists.test");
-    let b = new_user(&mut tx, "b@blocklists.test");
+    let a = new_account(&mut tx, "a@blocklists.test");
+    let b = new_account(&mut tx, "b@blocklists.test");
     act_as(&mut tx, &a);
     let added = command(
         &mut tx,
@@ -110,7 +87,7 @@ fn clients_can_only_read_their_own_blocklist_edits() {
 fn not_even_the_service_role_loosens_a_blocklist_today() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "owner@blocklists.test");
+    let a = new_account(&mut tx, "owner@blocklists.test");
     at(&mut tx, "2026-01-05T09:00:00Z");
     tx.execute(
         "update public.accounts set time_zone = 'Europe/Paris' where user_id = $1::text::uuid",
@@ -190,7 +167,7 @@ fn not_even_the_service_role_loosens_a_blocklist_today() {
 fn a_quit_social_block_cant_be_forged_or_stretched_through_start_block() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "quit@blocklists.test");
+    let a = new_account(&mut tx, "quit@blocklists.test");
     act_as(&mut tx, &a);
     at(&mut tx, "2026-01-05T09:00:00Z");
     let forged = command(

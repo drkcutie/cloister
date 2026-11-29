@@ -104,8 +104,9 @@ fun cat(name: String, pose: Pose) = CatRow(pose, "cat-${pose.key}", "$name's Cat
 enum class ReceiptVerdict(val label: String) { LockedIn("Locked In"), FellOff("Fell Off"), RestDay("Rest Day") }
 
 /**
- * The wording of a verdict line key (`locked_in_1`..`6`, `fell_off_1`..`6`, `rest_day_1`..`4`).
- * Lines are about the day, never the person. An unknown key still reads as a line of its kind.
+ * The wording of a Workday Receipt's verdict line key (`locked_in_1`..`6`, `fell_off_1`..`6`); a
+ * Rest Day has no verdict, so no line. Lines are about the day, never the person. An unknown key
+ * still reads as a line of its verdict.
  */
 fun verdictLine(key: String): String = when (key) {
     "locked_in_1" -> "The plan held, start to finish."
@@ -120,14 +121,9 @@ fun verdictLine(key: String): String = when (key) {
     "fell_off_4" -> "A day with a leaky plan."
     "fell_off_5" -> "Not that day's finest hour."
     "fell_off_6" -> "The day slipped its leash."
-    "rest_day_1" -> "A day off, fully off."
-    "rest_day_2" -> "Rest, as planned."
-    "rest_day_3" -> "The desk had the day off."
-    "rest_day_4" -> "A recharging day."
     else -> when {
         key.startsWith("locked_in") -> "The plan held."
         key.startsWith("fell_off") -> "That day got away."
-        key.startsWith("rest_day") -> "A day of rest."
         else -> "A day in the cloister."
     }
 }
@@ -149,7 +145,8 @@ data class ReceiptRow(
     /** "Fri 9 Jan": the Friend's own date. */
     val date: String,
     val verdict: ReceiptVerdict,
-    val line: String,
+    /** The verdict's line; null on a Rest Day. */
+    val line: String?,
     /** "1h 20m of 1h 40m deep", "Ritual done", "Used the Shutdown Delay"; empty on a Rest Day. */
     val details: List<String>,
 )
@@ -171,8 +168,8 @@ private fun hours(minutes: Int): String {
 private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
 fun receiptRow(r: Receipt): ReceiptRow {
-    val line = verdictLine(r.line)
-    if (r.restDay) return ReceiptRow(r.date, BellState.None, shortDate(r.date), ReceiptVerdict.RestDay, line, emptyList())
+    if (r.restDay) return ReceiptRow(r.date, BellState.None, shortDate(r.date), ReceiptVerdict.RestDay, null, emptyList())
+    val line = r.line?.let(::verdictLine)
     val done = r.deepMinutes ?: 0
     val planned = r.plannedDeepMinutes ?: 0
     val details = buildList {
@@ -207,16 +204,22 @@ private fun friendReceipt(f: Friend, r: Receipt): ReceiptRow = receiptRow(r).cop
 fun bellNotification(b: Bell) = "${b.by} rang your Bell for ${shortDate(b.date)}."
 
 /**
- * Follows the view's Bells between reads: each read returns the notifications for Bells that
- * weren't in the one before. The first read is the baseline, so old Bells aren't notified.
+ * The Bells this Device has already notified, kept in [file] so a Bell rung while the app wasn't
+ * running still notifies at its next start, and none notifies twice.
  */
-class BellWatch {
-    private var seen: List<Bell>? = null
+class BellLog(private val file: java.io.File) {
+    private fun key(b: Bell) = "${b.rungAt}\t${b.date}\t${b.by.replace('\n', ' ')}"
 
-    fun adopt(view: CloisterView): List<String> {
-        val before = seen
-        seen = view.bells
-        return if (before == null) emptyList() else view.bells.filter { it !in before }.map(::bellNotification)
+    /** The notifications for the Bells in [view] not notified yet, which are from then on notified. */
+    fun notifications(view: CloisterView): List<String> {
+        val notified = runCatching { file.readLines() }.getOrDefault(emptyList()).toSet()
+        val texts = view.bells.filter { key(it) !in notified }.map(::bellNotification)
+        // The view holds the last 14 days of Bells, so the file never grows past them.
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(view.bells.joinToString("\n", transform = ::key))
+        }
+        return texts
     }
 }
 
@@ -234,8 +237,6 @@ sealed interface CloisterPage {
         /** "Ada (Host)", "Ben". */
         val friends: List<String>,
         val expires: String,
-        /** The name Friends see unless you choose another. */
-        val yourName: String,
         val friendsSee: List<String> = FRIENDS_SEE,
         val neverShared: String = NEVER_SHARED,
     ) : CloisterPage
@@ -281,6 +282,7 @@ data class InviteRow(
 )
 
 private val OFFLINE = Notice("Offline, still enforcing. Your cloister needs a connection.")
+private val NAME_REQUIRED = Notice("Choose the name your Friends will see. It's all they see of who you are.")
 private val NOT_AN_INVITE = Notice("That isn't an invite code. Paste the whole code or link you were sent.")
 
 /** Calm copy for a cloister refusal. */
@@ -294,6 +296,7 @@ fun cloisterRefusal(code: String): Notice = Notice(
         "not_a_friend" -> "That person isn't a Friend in your cloister."
         "bell_not_allowed" -> "The Bell only rings on a Friend's Fell Off Receipt."
         "bell_already_rung" -> "You've already rung the Bell on this Receipt. Once is enough."
+        "display_name_required" -> NAME_REQUIRED.text
         "invalid_command" -> "A display name is 1 to 40 characters."
         else -> "Your cloister didn't change."
     },
@@ -386,7 +389,6 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
             return CloisterPage.Preview(
                 friends = p.friends.map { if (it.host) "${it.displayName} (Host)" else it.displayName },
                 expires = "Open until ${at(p.expiresAt, zone)}.",
-                yourName = p.yourDisplayName,
             )
         }
         return CloisterPage.Outside(view.removedAt?.let { "The Host removed you from your cloister on ${day(it, zone)}." })
@@ -407,9 +409,13 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
             }
         }
 
-    /** Start a cloister as its Host. A blank name means the default one. */
+    /** Start a cloister as its Host, seen by Friends as [displayName]. */
     suspend fun start(account: CloisterAccount, displayName: String) {
-        send(account, CloisterCommand.StartCloister(nameOf(displayName))) {
+        val name = nameOf(displayName) ?: run {
+            notice = NAME_REQUIRED
+            return
+        }
+        send(account, CloisterCommand.StartCloister(name)) {
             "Your cloister has begun. You're its Host. Create an invite to bring Friends in."
         }
     }
@@ -441,10 +447,14 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
         notice = null
     }
 
-    /** Accept the invite being looked at. Returns whether you joined. */
+    /** Accept the invite being looked at, seen by Friends as [displayName]. Returns whether you joined. */
     suspend fun join(account: CloisterAccount, displayName: String): Boolean {
         val (token, _) = lookingAt ?: return false
-        val joined = send(account, CloisterCommand.AcceptInvite(token, nameOf(displayName))) { "You're in the cloister." }
+        val name = nameOf(displayName) ?: run {
+            notice = NAME_REQUIRED
+            return false
+        }
+        val joined = send(account, CloisterCommand.AcceptInvite(token, name)) { "You're in the cloister." }
         if (joined) lookingAt = null
         return joined
     }

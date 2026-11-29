@@ -25,14 +25,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The cloister view for the life of the process, while signed in: re-read whenever Realtime
  * signals a change ([Device.cloisterSignals]), every minute for changes that come from the clock
- * alone, and on [refresh]. Each Bell rung on your Receipts since the last read becomes an Android
- * notification naming who rang, whether or not the app is open.
+ * alone, and on [refresh]. Each Bell rung on your Receipts that this Device hasn't notified yet
+ * (also one rung while the app wasn't running) becomes an Android notification naming who rang,
+ * whether or not the app is open.
  */
 class CloisterFeed(private val context: Context, private val device: Device) {
     private val _view = MutableStateFlow<CloisterView?>(null)
     /** The last view read, or null before the first. */
     val view: StateFlow<CloisterView?> = _view.asStateFlow()
-    private val watch = BellWatch()
+    private val bells = BellLog(java.io.File(context.filesDir, "notified-bells"))
     private val nudge = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
 
@@ -53,9 +54,9 @@ class CloisterFeed(private val context: Context, private val device: Device) {
         nudge.trySend(Unit)
     }
 
-    /** Adopt a view read elsewhere, so its Bells count as seen and screens share it. */
+    /** Adopt a view read elsewhere, so its Bells are notified once and screens share it. */
     fun adopt(view: CloisterView) {
-        for (text in watch.adopt(view)) notify(text)
+        for (text in bells.notifications(view)) notify(text)
         _view.value = view
     }
 

@@ -153,7 +153,7 @@ private fun Outside(
     }
     Section("Start a cloister") {
         Text(
-            "You become its Host. Choose the name your Friends see, or leave it blank for the one from your email.",
+            "You become its Host. Choose the name your Friends will see.",
             style = Type.detail, color = c.ink2,
         )
         LineField(name, { name = it.take(40) }, "Your name in the cloister")
@@ -194,7 +194,7 @@ private fun Preview(
         }
         Text(page.neverShared, style = Type.detail.copy(fontWeight = FontWeight.SemiBold), color = c.ink)
         Text(
-            "Friends will see you as \"${page.yourName}\" unless you choose another name.",
+            "Choose the name your Friends will see.",
             style = Type.detail, color = c.ink2,
         )
         LineField(name, { name = it.take(40) }, "Your name in the cloister")
@@ -280,7 +280,7 @@ private fun FriendLine(f: FriendRow, busy: Boolean, remove: () -> Unit) {
             Text(f.cat.caption, style = Type.label, color = c.ink2)
             f.latest?.let { r ->
                 Status("${r.verdict.label} · ${r.date}", on = r.verdict == ReceiptVerdict.LockedIn)
-                Text(r.line, style = Type.label, color = c.ink2)
+                r.line?.let { Text(it, style = Type.label, color = c.ink2) }
             }
             f.leaving?.let { Text(it, style = Type.label, color = c.ink) }
             if (f.removable) QuietButton("Remove", enabled = !busy, onClick = remove)
@@ -344,7 +344,7 @@ private fun ReceiptLine(r: ReceiptRow, busy: Boolean, ring: () -> Unit) {
         Text(r.date, style = Type.label, color = c.ink2, modifier = Modifier.width(84.dp).padding(top = 2.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Status(r.verdict.label, on = r.verdict == ReceiptVerdict.LockedIn)
-            Text(r.line, style = Type.label, color = c.ink2)
+            r.line?.let { Text(it, style = Type.label, color = c.ink2) }
             if (r.details.isNotEmpty()) Text(r.details.joinToString(" · "), style = Type.label, color = c.ink)
             when (r.bell) {
                 BellState.None -> Unit

@@ -429,7 +429,7 @@ stand for planned deep time that wasn't done).
 ```json
 { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "line": "locked_in_3",
   "deep_minutes": 80, "planned_deep_minutes": 100, "ritual": "completed", "shutdown_delay": false }
-{ "date": "2026-01-10", "rest_day": true, "line": "rest_day_2" }
+{ "date": "2026-01-10", "rest_day": true }
 ```
 
 - A Receipt exists for each local date of the Friend once it has closed, under the Friend's own Workdays, settings
@@ -441,14 +441,16 @@ stand for planned deep time that wasn't done).
   the rest of its day. `planned_deep_minutes` is the saved Day Plan's, else the Schedule's for the date, else 0.
 - `verdict`: `locked_in` when `planned_deep_minutes >= 1`, `deep_minutes >= 80%` of it and the ritual was
   completed; otherwise `fell_off`. A client shows "nothing planned" when `planned_deep_minutes` is 0.
-- `line` is a copy key from a fixed set, chosen from (account, date) so every viewer sees the same one:
-  `locked_in_1` to `locked_in_6`, `fell_off_1` to `fell_off_6`, `rest_day_1` to `rest_day_4`. The wording lives in
-  each client's copy layer and is about the day, never the person. Scenarios leave `line` out; the runner checks it
-  is a key of the Receipt's kind and the same for every viewer and step while the verdict stays.
+- `line` (Workday Receipts only: a Rest Day has no verdict, so no line) is a copy key from a fixed set for the
+  verdict, chosen from (account, date) so every viewer sees the same one: `locked_in_1` to `locked_in_6`,
+  `fell_off_1` to `fell_off_6`. The wording lives in each client's copy layer and is about the day, never the
+  person. Scenarios leave `line` out; the runner checks it is a key of the Receipt's verdict and the same for every
+  viewer and step while the verdict stays.
 
 **Streak**: the consecutive Locked In Workday Receipts ending at the latest one; Rest Days are skipped and a Fell
 Off day resets it to 0. **decoration_level**: how many of 1, 3, 7, 14, 30, 60, 100, 200, 365 the Friend's total
-Locked In days ever reach (0 to 9). Neither depends on the cloister or on join dates.
+Locked In days ever reach (0 to 9), counted over every ritual the Friend ever completed, so it never goes down.
+Neither depends on the cloister or on join dates.
 
 **week**: the Friend's ISO week (local) holding server time:
 
