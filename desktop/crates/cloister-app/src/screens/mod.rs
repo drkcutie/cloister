@@ -32,7 +32,7 @@ use chrono::Utc;
 use cloister_app_model::{
     cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
     CloisterSettings, FriendGarth, GarthScreen, Hold, InviteHold, Length, Moment, Notice,
-    SettingsForm, SettingsSection,
+    SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -83,6 +83,8 @@ pub struct MainView {
     celebrations: Celebrations,
     celebrating: Option<Celebration>,
     celebration_focus: FocusHandle,
+    /// Whether celebrations sound on this Device (the switch on the Cat & Garth page).
+    sounds: Sounds,
     /// The running Block and whether a Depth Rating was owed, as last seen: a change means a
     /// Block just ended or was rated, and a celebration may be owed.
     seen: (Option<String>, bool),
@@ -209,6 +211,7 @@ impl MainView {
             celebrations: Celebrations::from_env(),
             celebrating: None,
             celebration_focus: cx.focus_handle(),
+            sounds: Sounds::from_env(),
             seen: (None, false),
             cat_name,
             cat_form: None,
@@ -360,7 +363,9 @@ impl MainView {
             reduce_motion: crate::cat::reduce_motion(),
         };
         self.celebrating = self.celebrations.owed(&moment, self.garth_screen.garth());
-        if self.celebrating.is_some() {
+        if let Some(celebration) = &self.celebrating {
+            self.sounds
+                .play(celebration, &moment, &crate::sound::Speakers);
             self.celebration_focus.focus(window, cx);
         }
         cx.notify();

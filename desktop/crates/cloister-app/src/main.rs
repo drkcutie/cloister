@@ -9,6 +9,7 @@ mod celebration;
 mod quick_add;
 mod ritual;
 mod screens;
+mod sound;
 mod state;
 mod theme;
 mod tray;

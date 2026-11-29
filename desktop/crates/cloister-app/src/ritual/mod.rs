@@ -19,7 +19,7 @@ use cloister_app_model::format::hours;
 use cloister_app_model::{
     cat_view, scoreboard, shutdown_delay, use_shutdown_delay, CatScene, Celebration,
     CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend,
-    RitualFlow, RitualStep, SocketEnforcer, Zone,
+    RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
 };
 use cloister_core::RitualScreen;
 use cloister_enforcer::ipc::{Request, Response};
@@ -137,6 +137,8 @@ pub struct RitualView {
     celebrations: Celebrations,
     celebrating: Option<Celebration>,
     celebration_focus: FocusHandle,
+    /// Whether celebrations sound on this Device.
+    sounds: Sounds,
     garth: Garth,
     /// When the ritual was completed here: the window stays for its celebration.
     completed: Option<Instant>,
@@ -205,6 +207,7 @@ impl RitualView {
             celebrations: Celebrations::from_env(),
             celebrating: None,
             celebration_focus: cx.focus_handle(),
+            sounds: Sounds::from_env(),
             garth: Garth::default(),
             completed: None,
             _sync: sync,
@@ -325,7 +328,9 @@ impl RitualView {
             ..moment
         };
         self.celebrating = self.celebrations.owed(&moment, &self.garth);
-        if self.celebrating.is_some() {
+        if let Some(celebration) = &self.celebrating {
+            self.sounds
+                .play(celebration, &moment, &crate::sound::Speakers);
             self.celebration_focus.focus(window, cx);
         }
     }

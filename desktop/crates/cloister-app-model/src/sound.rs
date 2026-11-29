@@ -85,7 +85,7 @@ impl Sounds {
         let on = std::fs::read_to_string(&path)
             .ok()
             .and_then(|text| serde_json::from_str::<Setting>(&text).ok())
-            .map_or(true, |s| s.on);
+            .is_none_or(|s| s.on);
         Sounds { path, on }
     }
 

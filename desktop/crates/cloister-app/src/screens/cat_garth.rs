@@ -1,8 +1,9 @@
 //! The Cat & Garth settings page: your Cat's name, kept with your account so it is the same on
-//! every Device. (The sound switch joins it with Cloister's sounds.) The form is
-//! cloister-app-model's [`CatNameForm`].
+//! every Device, and the one switch for Cloister's sounds, kept on this Device (so it shows
+//! signed out too). The forms are cloister-app-model's [`CatNameForm`] and [`Sounds`].
 //!
 //! [`CatNameForm`]: cloister_app_model::CatNameForm
+//! [`Sounds`]: cloister_app_model::Sounds
 
 use cloister_app_model::{cat_view, CatScene, Notice, SettingsSection};
 use gpui_kit::component::input::Input;
@@ -17,7 +18,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let night = this.cloister.read(cx).night();
     let column = super::settings::page(&p, SettingsSection::CatAndGarth);
     if this.cloister.read(cx).account().is_none() {
-        return column.child(ui::notice(
+        return column.child(sound_card(this, cx)).child(ui::notice(
             &p,
             &Notice::what_is_so(
                 "This Device isn't signed in. Your Cat lives with your account: sign in with cloister-device sign-in, then reopen Cloister.",
@@ -71,4 +72,40 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .child("Leave it blank and your Cat goes without a name. Up to 40 characters."),
         )
         .children(this.cat_notice.clone().map(|n| ui::notice(&p, &n)))
+        .child(sound_card(this, cx))
+}
+
+/// The sound switch: on by default, applies at once, this Device only.
+fn sound_card(this: &MainView, cx: &mut Context<MainView>) -> Div {
+    let p = cx.palette();
+    let on = this.sounds.is_on();
+    ui::card(&p, "", "Sound")
+        .child(
+            div()
+                .id("celebration-sound")
+                .min_h(space::TARGET)
+                .flex()
+                .items_center()
+                .gap(space::S3)
+                .cursor_pointer()
+                .child(ui::check_square(&p, on))
+                .child(
+                    Type::Body
+                        .apply(div())
+                        .child("Play Cloister's sounds when something is celebrated"),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.sounds.set_on(!on);
+                    cx.notify();
+                })),
+        )
+        .child(
+            Type::Label
+                .apply(div())
+                .font_weight(FontWeight::NORMAL)
+                .text_color(p.ink_2)
+                .child(
+                    "On this Device only. Sounds follow your system volume and mute, and never play during a Block.",
+                ),
+        )
 }
