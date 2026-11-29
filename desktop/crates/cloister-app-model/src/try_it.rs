@@ -25,7 +25,10 @@ pub enum TryItPhase {
     /// Not started: "Start a 1-minute Block".
     Ready,
     /// The minute. `confirmed` once the service says the site is filtered (the ✓).
-    Blocking { confirmed: bool, remaining: Duration },
+    Blocking {
+        confirmed: bool,
+        remaining: Duration,
+    },
     /// The Block has ended: "Well done!".
     WellDone,
 }
@@ -169,9 +172,7 @@ impl TryIt {
                 self.handed = true;
                 Ok(())
             }
-            Ok(Response::Rejected { reason }) => {
-                Err(Notice::refusal(&reason, None, &Zone::Local))
-            }
+            Ok(Response::Rejected { reason }) => Err(Notice::refusal(&reason, None, &Zone::Local)),
             Ok(Response::Status { .. }) => Err(Notice::refusal("", None, &Zone::Local)),
             Err(_) => Err(Notice::unreachable()),
         }
@@ -278,10 +279,9 @@ impl TryIt {
     pub fn left(&self, local_now: DateTime<Utc>) -> f32 {
         match self.phase(local_now) {
             TryItPhase::Ready => 1.,
-            TryItPhase::Blocking { remaining, .. } => {
-                (remaining.num_milliseconds() as f32 / (Self::MINUTES * 60_000) as f32)
-                    .clamp(0., 1.)
-            }
+            TryItPhase::Blocking { remaining, .. } => (remaining.num_milliseconds() as f32
+                / (Self::MINUTES * 60_000) as f32)
+                .clamp(0., 1.),
             TryItPhase::WellDone => 0.,
         }
     }

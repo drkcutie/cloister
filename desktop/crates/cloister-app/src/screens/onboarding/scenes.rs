@@ -3,10 +3,13 @@
 //! (ADR 0006): the art colours and round shapes are allowed here, never on controls.
 
 use cloister_app_model::{cat_view, CatScene, Scene};
+use gpui_kit::component::progress::Progress;
+use gpui_kit::component::{Sizable as _, Size as KitSize};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::theme::{depth, radius, space, Palette, Type};
+use crate::ui;
 
 const WIDTH: f32 = 480.;
 const HEIGHT: f32 = 340.;
@@ -247,4 +250,110 @@ fn garden_grows(p: &Palette) -> Div {
                 .child(crate::cat::figure(p, &cat, 96., "learn-garden")),
         )
         .child(div().h(px(28.)).bg(p.art.stone))
+}
+
+/// Try it's picture (design: `docs/design/54-onboarding-try-it.md`): Learn's browser window,
+/// live. The address bar holds the site that opened; before the Block the page is empty; during
+/// it the page can't be reached and the "Blocked by Cloister" square fills with a ✓ once the
+/// enforcer confirms. Under the chrome a gpui-kit `Progress` drains over the minute (`left`, 1
+/// to 0).
+pub fn try_it_browser(p: &Palette, site: &str, started: bool, confirmed: bool, left: f32) -> Div {
+    let dot = |c: Hsla| div().size(px(10.)).rounded_full().bg(c);
+    let chrome = div()
+        .flex()
+        .items_center()
+        .gap(space::S3)
+        .px(space::S4)
+        .h(px(44.))
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(dot(p.line))
+                .child(dot(p.line))
+                .child(dot(p.line)),
+        )
+        .child(
+            Type::Label
+                .apply(div())
+                .flex_1()
+                .px(space::S3)
+                .py(px(2.))
+                .bg(p.sunk)
+                .rounded(radius::CONTROL)
+                .text_color(p.ink_2)
+                .child(site.to_string()),
+        );
+    let minute = Progress::new("try-it-minute")
+        .with_size(KitSize::Size(px(3.)))
+        .rounded(radius::NONE)
+        .color(depth(4))
+        .value(left * 100.);
+    let square = div()
+        .size(px(28.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(radius::CONTROL)
+        .map(|d| {
+            if confirmed {
+                d.bg(depth(4)).child(ui::fade_in(
+                    "try-it-tick",
+                    Type::Body
+                        .apply(div())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(p.on_deep)
+                        .child("✓"),
+                ))
+            } else {
+                d.border_2().border_color(p.ink_3)
+            }
+        });
+    let page = div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(space::S4)
+        .when(started, |d| {
+            d.child(
+                Type::Heading
+                    .apply(div())
+                    .text_color(p.ink_2)
+                    .child("This site can't be reached"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(space::S2)
+                    .child(square)
+                    .child(
+                        Type::Label
+                            .apply(div())
+                            .text_color(if confirmed { p.ink } else { p.ink_2 })
+                            .child("Blocked by Cloister"),
+                    ),
+            )
+        });
+    div()
+        .w(px(WIDTH))
+        .h(px(HEIGHT))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .bg(p.surface)
+        .border_1()
+        .border_color(p.line)
+        .rounded(radius::CARD)
+        .child(chrome)
+        .child(if started {
+            div().child(minute)
+        } else {
+            div().h(px(1.)).bg(p.line)
+        })
+        .child(page)
 }

@@ -228,7 +228,10 @@ fn the_tick_comes_only_once_the_enforcer_confirms_the_domain_is_filtered() {
     );
 
     enforcer.filters("x.com");
-    assert!(try_it.check(&enforcer, now), "confirmed: open the site, show ✓");
+    assert!(
+        try_it.check(&enforcer, now),
+        "confirmed: open the site, show ✓"
+    );
     assert!(!try_it.check(&enforcer, now), "true only the first time");
     assert!(matches!(
         try_it.phase(now),
@@ -285,7 +288,10 @@ fn when_the_block_ends_it_is_well_done() {
         }
     );
     assert_eq!(
-        try_it.words(at(START) + Duration::seconds(42)).status.as_deref(),
+        try_it
+            .words(at(START) + Duration::seconds(42))
+            .status
+            .as_deref(),
         Some("The Block ends in 0:18.")
     );
 
@@ -295,7 +301,10 @@ fn when_the_block_ends_it_is_well_done() {
         try_it.phase(at(START) + Duration::seconds(60)),
         TryItPhase::WellDone
     );
-    assert_eq!(try_it.words(at(START) + Duration::seconds(60)).title, "Well done!");
+    assert_eq!(
+        try_it.words(at(START) + Duration::seconds(60)).title,
+        "Well done!"
+    );
     assert!(!try_it.can_go_back(at(START) + Duration::seconds(60)));
 }
 
@@ -395,7 +404,10 @@ fn a_block_already_synced_to_the_service_is_not_a_refusal() {
     // The service had it already (from the account); a duplicate is fine.
     let mut again = TryIt::resume("x.com", try_it.block_id().map(String::from));
     again.check(&enforcer, at(START));
-    assert!(matches!(again.phase(at(START)), TryItPhase::Blocking { .. }));
+    assert!(matches!(
+        again.phase(at(START)),
+        TryItPhase::Blocking { .. }
+    ));
 }
 
 #[test]
@@ -405,8 +417,10 @@ fn reopening_mid_block_resumes_it_without_starting_another() {
     first.start(None::<&Account>, &enforcer).unwrap();
     let id = first.block_id().map(String::from);
 
-    let mut journal = OnboardingJournal::default();
-    journal.try_block = id.clone();
+    let journal = OnboardingJournal {
+        try_block: id.clone(),
+        ..OnboardingJournal::default()
+    };
     let json = serde_json::to_string(&journal).unwrap();
     let journal: OnboardingJournal = serde_json::from_str(&json).unwrap();
 

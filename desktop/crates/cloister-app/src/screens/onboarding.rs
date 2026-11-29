@@ -5,7 +5,10 @@
 //!   with one administrator prompt, Workdays and times, naming your Cat (the one you can skip).
 //!   Two panes like Learn, the right one a live mirror of what you set. The Service step
 //!   watches for the Service and moves on by itself with a ✓ once it runs.
-//! - Try it: the first Day Plan for now, until #54 replaces it with the 1-minute Block.
+//! - Try it (design: `docs/design/54-onboarding-try-it.md`): a real 1-minute Block. One of
+//!   the sites you ticked opens in the browser once the Service confirms it is filtered, with a
+//!   ✓; when the Block ends, "Well done!", the Cat wakes, and "Open Today" ends onboarding on
+//!   Today. The first Day Plan is written from Today's "Plan today".
 //!
 //! What to show and what is allowed comes from `cloister_app_model::Onboarding`; this file only
 //! draws it and runs the slow parts (email, the admin prompt) in the background.
@@ -14,8 +17,8 @@
 //! leaves, and every finished step is written to the `OnboardingJournal`, so reopening resumes.
 //! Shown instead of the main window until it is finished once (`OnboardingMarker`).
 //! `CLOISTER_ONBOARDING=always` shows it again from the start; `=off` skips it. Development aid:
-//! `CLOISTER_ONBOARDING_STEP=opener|learn-1..4|sign-in|service|workdays|cat-name` opens on that
-//! step.
+//! `CLOISTER_ONBOARDING_STEP=opener|learn-1..4|sign-in|service|workdays|cat-name|try-it` opens
+//! on that step.
 
 mod controls;
 mod mirrors;
@@ -29,7 +32,7 @@ use cloister_app_model::{
     CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, CatScene, Enforcer, Glance, Notice,
     NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
     Progress, ServiceStatus, ServiceWatch, SettingsForm, SignInForm, SocketEnforcer, Stage,
-    StageState, WorkdaysForm, LEARN,
+    StageState, TryIt, TryItPhase, WorkdaysForm, LEARN,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -37,7 +40,6 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::day_plan::{Day, DayPlanView};
 use crate::state::{Cloister, CloisterHandle};
 use crate::theme::{depth, radius, space, Palette, PaletteExt, Type, SANS};
 use crate::ui;
@@ -114,10 +116,14 @@ pub struct OnboardingView {
     cat_name: Entity<InputState>,
     /// The Cat on the naming step: it perks up when you reach for Continue (#51).
     companion: CatCompanion,
-    day_plan: Option<Entity<DayPlanView>>,
+    /// Try it's 1-minute Block.
+    try_it: TryIt,
+    /// The 1-minute Block is being started.
+    starting: bool,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
     _watch: Option<Task<()>>,
+    _watch_try_it: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -176,6 +182,10 @@ impl OnboardingView {
         } else {
             OnboardingJournal::load(&OnboardingJournal::path_from_env())
         };
+        let try_it = TryIt::resume(
+            OpenerForm::from_journal(&journal).example_site(),
+            journal.try_block.clone(),
+        );
         let mut this = OnboardingView {
             flow: Onboarding::new(),
             opener: OpenerForm::from_journal(&journal),
@@ -193,10 +203,12 @@ impl OnboardingView {
             cat: CatNameForm::open(&cloister_sync::Cat::default()),
             cat_name,
             companion: CatCompanion::new(CatArt::Waking),
-            day_plan: None,
+            try_it,
+            starting: false,
             _task: None,
             _link: None,
             _watch: None,
+            _watch_try_it: None,
             _subscriptions: subscriptions,
         };
         this.flow = Onboarding::resume(&this.progress());
@@ -208,7 +220,7 @@ impl OnboardingView {
                 OnboardingStep::Service => "service".into(),
                 OnboardingStep::Workdays => "workdays".into(),
                 OnboardingStep::CatName => "cat-name".into(),
-                OnboardingStep::DayPlan => "day-plan".into(),
+                OnboardingStep::TryIt => "try-it".into(),
             };
             let mut flow = Onboarding::new();
             while name(flow.step()) != wanted {
@@ -219,8 +231,9 @@ impl OnboardingView {
             }
             this.flow = flow;
         }
-        if this.flow.step() == OnboardingStep::DayPlan {
-            this.open_day_plan(window, cx);
+        if this.flow.step() == OnboardingStep::TryIt && this.try_it.block_id().is_some() {
+            // Reopened mid-minute (or after it): carry on with the same Block.
+            this.watch_try_it(cx);
         }
         this.apply_pulls();
         this._watch = Some(Self::watch_service(cx));
@@ -270,12 +283,6 @@ impl OnboardingView {
         }
     }
 
-    fn open_day_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let plan = cx.new(|cx| DayPlanView::new(window, cx));
-        plan.update(cx, |plan, cx| plan.show(Day::Tomorrow, cx));
-        self.day_plan = Some(plan);
-    }
-
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.notice = None;
         self.service.seen(service_running());
@@ -300,18 +307,27 @@ impl OnboardingView {
             cx.notify();
             return;
         }
+        if self.flow.step() == OnboardingStep::TryIt
+            && self.try_it.phase(chrono::Utc::now()) != TryItPhase::WellDone
+        {
+            // Try it ends only once its Block has: "Open Today".
+            return;
+        }
         self.journal.finish(self.flow.step());
         self.save_journal();
-        match self.flow.next(&self.progress()) {
-            Some(OnboardingStep::DayPlan) => self.open_day_plan(window, cx),
-            Some(_) => {}
-            None => return self.finish(window, cx),
+        if self.flow.next(&self.progress()).is_none() {
+            return self.finish(window, cx);
         }
         self.apply_pulls();
         cx.notify();
     }
 
     fn back(&mut self, cx: &mut Context<Self>) {
+        if self.flow.step() == OnboardingStep::TryIt && !self.try_it.can_go_back(chrono::Utc::now())
+        {
+            // A Block can't be cancelled: no way back once it has started.
+            return;
+        }
         self.notice = None;
         self.flow.back();
         cx.notify();
@@ -540,17 +556,167 @@ impl OnboardingView {
     }
 
     /// The Service step's ✓ has been seen: on to the next step.
-    fn service_ticked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn service_ticked(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         if self.flow.step() != OnboardingStep::Service {
             return;
         }
         self.journal.finish(OnboardingStep::Service);
         self.save_journal();
-        if self.flow.advance_when_done(&self.progress()) == Some(OnboardingStep::DayPlan) {
-            self.open_day_plan(window, cx);
-        }
+        self.flow.advance_when_done(&self.progress());
         self.apply_pulls();
         cx.notify();
+    }
+}
+
+impl OnboardingView {
+    /// Start Try it's 1-minute Block: through the account when signed in (every Device gets
+    /// it) and on this Device's Service. Off the main thread: both may be slow.
+    fn start_try_it(&mut self, cx: &mut Context<Self>) {
+        if self.starting || self.try_it.block_id().is_some() {
+            return;
+        }
+        // The site as ticked now (the opener may have been answered again since).
+        let mut try_it = TryIt::new(self.opener.example_site());
+        let account = self.device.clone().filter(Device::is_signed_in);
+        self.notice = None;
+        self.starting = true;
+        self._task = Some(cx.spawn(async move |this, cx| {
+            let (try_it, started) = cx
+                .background_executor()
+                .spawn(async move {
+                    if let Some(devices) = account.as_ref().and_then(|d| d.devices().ok()) {
+                        try_it.set_devices(&devices);
+                    }
+                    let enforcer = SocketEnforcer::from_env();
+                    let started = try_it.start(account.map(AccountRules).as_ref(), &enforcer);
+                    (try_it, started)
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.starting = false;
+                match started {
+                    Ok(()) => {
+                        this.journal.try_block = try_it.block_id().map(String::from);
+                        this.try_it = try_it;
+                        this.save_journal();
+                        this.watch_try_it(cx);
+                    }
+                    Err(notice) => this.notice = Some(notice),
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Ask the Service how the Block stands every [`TryIt::EVERY`]: the moment it confirms the
+    /// site is filtered, the ✓ shows and the site opens in the browser; when the Block ends,
+    /// "Well done!" and the Cat wakes.
+    fn watch_try_it(&mut self, cx: &mut Context<Self>) {
+        self._watch_try_it = Some(cx.spawn(async move |this, cx| loop {
+            let Ok(try_it) = this.update(cx, |this, _| this.try_it.clone()) else {
+                break;
+            };
+            let (try_it, ticked) = cx
+                .background_executor()
+                .spawn(async move {
+                    let mut try_it = try_it;
+                    let ticked = try_it.check(&SocketEnforcer::from_env(), chrono::Utc::now());
+                    (try_it, ticked)
+                })
+                .await;
+            let done = try_it.phase(chrono::Utc::now()) == TryItPhase::WellDone;
+            let alive = this.update(cx, |this, cx| {
+                if ticked {
+                    cx.open_url(&try_it.url());
+                }
+                this.try_it = try_it;
+                if done {
+                    // The waking reaction (#51): it wakes, stretches, then settles.
+                    this.companion
+                        .react(CatEvent::DeepSessionEnded, cat_moment(), Instant::now());
+                }
+                cx.notify();
+            });
+            if alive.is_err() || done {
+                break;
+            }
+            cx.background_executor().timer(TryIt::EVERY).await;
+        }));
+    }
+
+    /// Try it: the words and the one button on the left; the live browser, then the Cat, on
+    /// the right.
+    fn render_try_it(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let now = chrono::Utc::now();
+        let phase = self.try_it.phase(now);
+        let words = self.try_it.words(now);
+        let left = self::words(p, None, &words.title, &words.body)
+            .children(
+                words
+                    .others
+                    .map(|others| Type::Body.apply(div()).text_color(p.ink_2).child(others)),
+            )
+            .children(
+                words
+                    .status
+                    .map(|status| Type::Label.apply(div()).text_color(p.ink_2).child(status)),
+            );
+        let right = match phase {
+            TryItPhase::WellDone => {
+                let mut cat = cloister_sync::Cat::default();
+                let typed = self.cat.name.trim();
+                if !typed.is_empty() {
+                    cat.name = Some(typed.to_string());
+                }
+                self.companion
+                    .set_resting(cat_view(CatScene::Ended, &cat).art);
+                let frame = self.companion.frame(cat_moment(), Instant::now());
+                let view = posed_cat_view(&cat, frame.art);
+                // The name under it only when it has one: no "Unnamed" at the reward.
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(space::S6)
+                    .child(crate::cat::companion(
+                        p,
+                        &view,
+                        frame,
+                        160.,
+                        "onboarding-well-done",
+                    ))
+                    .when(!typed.is_empty(), |d| {
+                        d.child(Type::Title.apply(div()).child(typed.to_string()))
+                    })
+            }
+            TryItPhase::Ready => div().child(scenes::try_it_browser(
+                p,
+                &self.opener.example_site(),
+                false,
+                false,
+                1.,
+            )),
+            TryItPhase::Blocking { confirmed, .. } => div().child(scenes::try_it_browser(
+                p,
+                self.try_it.site(),
+                true,
+                confirmed,
+                self.try_it.left(now),
+            )),
+        };
+        // The words fade in again at each change of phase; the countdown redraws in place.
+        let key = match phase {
+            TryItPhase::Ready => "try-it-ready",
+            TryItPhase::Blocking {
+                confirmed: false, ..
+            } => "try-it-waiting",
+            TryItPhase::Blocking {
+                confirmed: true, ..
+            } => "try-it-blocked",
+            TryItPhase::WellDone => "try-it-well-done",
+        };
+        self.two_panes(key, left, right, p, cx)
     }
 }
 
@@ -633,32 +799,8 @@ impl Render for OnboardingView {
             .text_color(p.ink)
             .font_family(SANS)
             .child(self.top_bar(&p, cx));
-        if let (OnboardingStep::DayPlan, Some(plan)) = (step, self.day_plan.clone()) {
-            // Try it, until #54: the Day Plan editor takes the window, with Finish above it.
-            return root
-                .child(
-                    div()
-                        .px(space::S12)
-                        .pt(space::S6)
-                        .flex()
-                        .justify_between()
-                        .items_end()
-                        .child(words(
-                            &p,
-                            None,
-                            "Plan tomorrow",
-                            "Divide tomorrow into Slots. Deep Slots become Deep Sessions on their own.",
-                        ))
-                        .child(controls::primary(
-                            &p,
-                            "finish",
-                            "Finish",
-                            true,
-                            cx,
-                            cx.listener(|this, _, window, cx| this.finish(window, cx)),
-                        )),
-                )
-                .child(div().flex_1().min_h_0().child(plan));
+        if step == OnboardingStep::TryIt {
+            return root.child(self.render_try_it(&p, cx));
         }
         if let OnboardingStep::Learn(n) = step {
             return root.child(self.render_learn(n, &p, cx));
@@ -739,6 +881,9 @@ impl OnboardingView {
     /// Continue until they are done: they move on by themselves.
     fn nav(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let step = self.flow.step();
+        if step == OnboardingStep::TryIt {
+            return self.try_it_nav(p, cx);
+        }
         let show_continue = !step.ticks_itself() || self.flow.can_continue(&self.gate());
         let enabled = step != OnboardingStep::Opener || self.opener.can_continue();
         let label = match step {
@@ -783,6 +928,44 @@ impl OnboardingView {
                     })),
                 )
             })
+    }
+
+    /// Try it's one way on: "Start a 1-minute Block" (with Back) before the Block, nothing
+    /// during it (it can't be cancelled), "Open Today" once it has ended.
+    fn try_it_nav(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let starting = self.starting;
+        let row = div().flex().justify_between().items_center();
+        match self.try_it.phase(chrono::Utc::now()) {
+            TryItPhase::Ready => row
+                .child(controls::quiet(
+                    p,
+                    "back",
+                    "Back",
+                    cx,
+                    cx.listener(|this, _, _, cx| this.back(cx)),
+                ))
+                .child(controls::primary(
+                    p,
+                    "start-try-it",
+                    if starting {
+                        "Starting"
+                    } else {
+                        "Start a 1-minute Block"
+                    },
+                    !starting,
+                    cx,
+                    cx.listener(|this, _, _, cx| this.start_try_it(cx)),
+                )),
+            TryItPhase::Blocking { .. } => row,
+            TryItPhase::WellDone => row.child(div()).child(controls::primary(
+                p,
+                "open-today",
+                "Open Today",
+                true,
+                cx,
+                cx.listener(|this, _, window, cx| this.next(window, cx)),
+            )),
+        }
     }
 
     /// "What pulls you away?": tick the Distraction Lists that do.
