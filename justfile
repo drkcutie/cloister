@@ -1,10 +1,13 @@
 # Cloister developer shortcuts. Run `just` to list them.
 
-export PATH := env_var('HOME') + "/.cargo/bin:/opt/homebrew/opt/openjdk@17/bin:" + env_var('PATH')
+# Toolchains: your own JAVA_HOME / DEVELOPER_DIR / ANDROID_HOME win; otherwise the usual install places,
+# otherwise left empty (Gradle then uses `java` from PATH).
+export JAVA_HOME := env_var_or_default('JAVA_HOME', `[ -d /opt/homebrew/opt/openjdk@17 ] && echo /opt/homebrew/opt/openjdk@17 || true`)
+export ANDROID_HOME := env_var_or_default('ANDROID_HOME', `for d in "$HOME/Library/Android/sdk" "$HOME/Android/Sdk"; do [ -d "$d" ] && echo "$d" && break; done; true`)
+# GPUI compiles Metal shaders on macOS, which needs full Xcode, not just the Command Line Tools.
+export DEVELOPER_DIR := env_var_or_default('DEVELOPER_DIR', if os() == "macos" { `[ -d /Applications/Xcode.app ] && echo /Applications/Xcode.app/Contents/Developer || xcode-select -p` } else { "" })
+export PATH := env_var('HOME') + "/.cargo/bin:" + (if JAVA_HOME != "" { JAVA_HOME + "/bin:" } else { "" }) + env_var('PATH')
 export CARGO_TARGET_DIR := env_var_or_default('CARGO_TARGET_DIR', env_var('HOME') + "/.cache/cloister-target")
-export DEVELOPER_DIR := "/Applications/Xcode.app/Contents/Developer"
-export JAVA_HOME := "/opt/homebrew/opt/openjdk@17"
-export ANDROID_HOME := env_var('HOME') + "/Library/Android/sdk"
 
 socket := "/tmp/cloister.sock"
 state := "/tmp/cloister-state.json"
