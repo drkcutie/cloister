@@ -1,0 +1,42 @@
+{
+  "name": "milestone-before-deep-session-ended",
+  "description": "When a Milestone and new growth are owed at once, the Milestone plays first with only its piece, then the Deep Session ended with the growth.",
+  "steps": [
+    {
+      "garth": { "deep_minutes": 360, "this_week": ["birdbath_1"], "milestones": [],
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" },
+          { "id": "bench_1", "earned_at": "2026-01-07T10:00:00Z" },
+          { "id": "lantern_1", "earned_at": "2026-01-08T10:00:00Z" },
+          { "id": "climbing_rose_1", "earned_at": "2026-01-09T10:00:00Z" },
+          { "id": "birdbath_1", "earned_at": "2026-01-12T10:00:00Z" }
+        ] },
+      "owed": null
+    },
+    {
+      "garth": { "deep_minutes": 420, "this_week": ["birdbath_1", "lemon_tree_1", "milestone_7"],
+        "milestones": [ { "streak": 7, "piece": "milestone_7", "date": "2026-01-13", "earned_at": "2026-01-13T17:10:00Z" } ],
+        "pieces": [
+          { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+          { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" },
+          { "id": "bench_1", "earned_at": "2026-01-07T10:00:00Z" },
+          { "id": "lantern_1", "earned_at": "2026-01-08T10:00:00Z" },
+          { "id": "climbing_rose_1", "earned_at": "2026-01-09T10:00:00Z" },
+          { "id": "birdbath_1", "earned_at": "2026-01-12T10:00:00Z" },
+          { "id": "lemon_tree_1", "earned_at": "2026-01-13T10:00:00Z" },
+          { "id": "milestone_7", "earned_at": "2026-01-13T17:10:00Z" }
+        ] },
+      "owed": { "kind": "milestone_reached", "pieces": ["milestone_7"], "day": null, "motion": "full",
+        "headline": "A Streak of 7.",
+        "words": "A rare piece joins your Garth, and it stays for good.",
+        "announcement": "Milestone reached: a Streak of 7. A rare piece was added to your Garth." }
+    },
+    {
+      "owed": { "kind": "deep_session_ended", "pieces": ["lemon_tree_1"],
+        "headline": "A lemon tree settles into your Garth.",
+        "announcement": "Deep Session ended. A lemon tree was added to your Garth." }
+    },
+    { "owed": null }
+  ]
+}

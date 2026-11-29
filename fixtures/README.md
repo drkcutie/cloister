@@ -581,6 +581,65 @@ A scenario may put accounts in one cloister and have them share, and ask what ea
 - The cloister view (`public.cloister_view()`, so every Receipt scenario) never carries a Garth; the runner checks
   it holds no `pieces` for each viewer.
 
+## Celebration scenarios (`fixtures/celebrations`)
+
+`fixtures/celebrations/*.json` pin which celebration (ADR 0006) a Device owes at a moment, from the Garth the
+backend gives and what that Device has already celebrated, and the words it plays with. The backend keeps no
+celebration state, so this is the clients' rule, written twice:
+
+| Implementation | Runner |
+| --- | --- |
+| Rust (`desktop/crates/cloister-app-model`, `Celebrations`) | `desktop/crates/cloister-app-model/tests/celebration_fixtures.rs` (`cargo test -p cloister-app-model`) |
+| Kotlin (`android/core`, `Celebrations`) | `android/core/src/test/kotlin/dev/cloister/core/CelebrationFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
+
+```jsonc
+{
+  "name": "once-per-device",               // unique, matches the file name
+  "description": "One sentence: the rule this scenario pins down.",
+  "steps": [
+    { "device": "laptop",                  // optional (default "this"): each named Device keeps its own record
+      "reopen": true,                      // optional: the app opens afresh on that Device (its record is kept)
+      "moment": {                          // optional, every key optional: what is on screen
+        "block_running": false, "rating_pending": false,
+        "ritual_completed": "2026-01-05",  // the ritual of this date was just completed, here or elsewhere
+        "weekly_review": "2026-01-05",     // the Weekly Review of the week from this Monday is open
+        "reduce_motion": false },
+      "garth": { ... },                    // optional: public.garth()'s form; a step without one reads the last
+      "owed": {                            // null: nothing is owed now
+        "kind": "deep_session_ended",      // or "shutdown_complete", "weekly_review", "milestone_reached"
+        "pieces": ["herb_bed_1"],          // the ids it reveals, in order (always checked)
+        "day": null,                       // optional from here on, checked when present
+        "motion": "full",                  // or "fade"
+        "headline": "A herb bed settles into your Garth.",
+        "words": "Good, deep work.",
+        "announcement": "Deep Session ended. A herb bed was added to your Garth." },
+      "play": true }                       // optional (default true): what is owed is played, then never owed again
+  ]
+}
+```
+
+- **The first read counts as celebrated.** The first Garth a Device reads is its starting point: nothing is owed
+  then, whatever the moment, and what grew before it never plays.
+- **Once per Device.** A piece, a ritual date's Shutdown complete or a week's Weekly Review plays at most once on each
+  Device, across restarts. One owed by work on another Device plays on this one the next time it reads the Garth.
+- **Never during a Block or before the Depth Rating.** With `block_running` or `rating_pending` nothing is owed; it
+  waits.
+- **Highest first**: a Milestone reached (only the Milestone pieces), then a Deep Session ended (the new growth
+  pieces), then Shutdown complete (`day`: the ritual's date), then the Weekly Review (`day`: its Monday; the Garth's
+  `this_week`, and nothing when it is empty).
+- `motion` is `fade` when the system asks for reduced motion.
+- **Copy.** A piece's label is its kind with `_` as a space, capitalised ("Olive tree"), a Milestone's "A Streak of
+  7"; in a sentence it takes "a" or "an" ("an olive tree", "a Streak of 7"), and several are listed "a, b and c".
+  - Deep Session ended: "\<A piece\> settles into your Garth." (more than one: "\<n\> new pieces settle into your
+    Garth."), "Good, deep work.", "Deep Session ended. \<Pieces\> was (were) added to your Garth."
+  - Milestone reached: "\<A Streak of 7\>.", "A rare piece joins your Garth, and it stays for good.", "Milestone
+    reached: \<a Streak of 7\>. A rare piece was added to your Garth."
+  - Shutdown complete: "Shutdown complete. The lamps are lit.", "\<Cat\> settles in for the night. Well done today.",
+    "Shutdown complete. The lamps in your Garth are lit and \<Cat\> settles in." (\<Cat\>: its name, else "Your
+    Cat" / "your Cat").
+  - Weekly Review: "Your Garth grew by \<n\> piece(s) this week.", "A week of deep work, and every piece of it
+    stays.", "Weekly Review. This week your Garth gained \<pieces\>."
+
 ## Adding a scenario
 
 1. Name the rule in one sentence; that is the `description`.
