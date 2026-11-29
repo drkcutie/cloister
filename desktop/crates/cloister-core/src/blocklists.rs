@@ -100,10 +100,45 @@ pub fn normalize_domain(input: &str) -> Option<String> {
     (d.len() <= 253 && labels.len() >= 2 && labels.iter().all(label_ok)).then_some(d)
 }
 
+/// A pasted site as a Blocklist entry: like [`normalize_domain`], after dropping a leading
+/// `scheme://`, credentials (`user:pass@`), a port, a path, query or fragment, and a leading
+/// `www.` (unless only one label would be left, so `www.com` stays itself).
+pub fn normalize_site(input: &str) -> Option<String> {
+    let s = input.trim();
+    let s = match s.split_once("://") {
+        Some((scheme, rest))
+            if scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)) =>
+        {
+            rest
+        }
+        _ => s,
+    };
+    let s = s.split(['/', '?', '#']).next().unwrap_or_default();
+    let s = s.rsplit_once('@').map_or(s, |(_, host)| host);
+    let s = s.split(':').next().unwrap_or_default();
+    let d = normalize_domain(s)?;
+    match d.strip_prefix("www.") {
+        Some(rest) if rest.contains('.') => Some(rest.to_string()),
+        _ => Some(d),
+    }
+}
+
 /// Trim; `None` when blank or longer than 200 characters.
 pub fn normalize_app(input: &str) -> Option<String> {
     let a = input.trim();
     (!a.is_empty() && a.chars().count() <= 200).then(|| a.to_string())
+}
+
+/// A Blocklist entry as added or removed: a domain may be pasted as a URL.
+fn normalize_entry(kind: EntryKind, input: &str) -> Result<String, Reason> {
+    match kind {
+        EntryKind::Domain => normalize_site(input),
+        EntryKind::App => normalize_app(input),
+    }
+    .ok_or(Reason::InvalidEntry)
 }
 
 pub(crate) fn normalize(kind: EntryKind, input: &str) -> Result<String, Reason> {
@@ -187,7 +222,7 @@ pub(crate) fn add_entry(
     entry: &str,
 ) -> Result<(), Reason> {
     known_blocklist(blocklist)?;
-    let entry = normalize(kind, entry)?;
+    let entry = normalize_entry(kind, entry)?;
     next.blocklist_removals
         .retain(|r| !r.matches(blocklist, kind, &entry));
     if !listed(next, blocklist, kind).contains(&entry) {
@@ -209,7 +244,7 @@ pub(crate) fn remove_entry(
     now: DateTime<Utc>,
 ) -> Result<(), Reason> {
     known_blocklist(blocklist)?;
-    let entry = normalize(kind, entry)?;
+    let entry = normalize_entry(kind, entry)?;
     if !effective_entries(next, blocklist, kind, now).contains(&entry) {
         return Err(Reason::UnknownEntry);
     }

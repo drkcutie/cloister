@@ -13,7 +13,12 @@ enum class BlocklistKind { Distraction, Work }
 data class Blocklist(val id: String, val kind: BlocklistKind, val domains: List<String>, val apps: List<String>)
 
 /** Built-in Blocklists and the related-domain map, from `shared/blocklists.json` (bundled as a resource). */
-class Catalog(val blocklists: List<Blocklist>, val relatedDomains: Map<String, List<String>>) {
+class Catalog(
+    val blocklists: List<Blocklist>,
+    val relatedDomains: Map<String, List<String>>,
+    /** Where an entry added without a Blocklist goes: a Distraction List category. */
+    val defaultBlocklist: String,
+) {
     fun get(id: String) = blocklists.firstOrNull { it.id == id }
 
     /** Ids of the Blocklists that make up the Distraction List, in catalog order. */
@@ -51,7 +56,7 @@ class Catalog(val blocklists: List<Blocklist>, val relatedDomains: Map<String, L
             }
             val related = (root["related_domains"] as? JsonObject).orEmpty()
                 .mapValues { (_, v) -> v.jsonArray.strings() }
-            return Catalog(lists, related)
+            return Catalog(lists, related, root.getValue("default_blocklist").jsonPrimitive.content)
         }
     }
 }

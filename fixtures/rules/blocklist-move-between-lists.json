@@ -1,0 +1,91 @@
+{
+  "name": "blocklist-move-between-lists",
+  "description": "Moving an entry is an addition to the new Blocklist, which applies now, plus a removal from the old one, which takes effect tomorrow; so a move never loosens anything today.",
+  "initial_state": {
+    "blocks": [],
+    "time_zone": "America/New_York",
+    "blocklist_entries": [
+      { "blocklist": "social", "kind": "domain", "entry": "espn.com" },
+      { "blocklist": "work", "kind": "domain", "entry": "figma.com" }
+    ]
+  },
+  "steps": [
+    {
+      "server_time": "2026-01-05T15:00:00Z",
+      "command": { "type": "add_blocklist_entry", "blocklist": "social", "kind": "domain", "entry": "figma.com" },
+      "expect": { "outcome": "accepted" }
+    },
+    {
+      "server_time": "2026-01-05T15:00:00Z",
+      "command": { "type": "remove_blocklist_entry", "blocklist": "work", "kind": "domain", "entry": "figma.com" },
+      "expect": { "outcome": "accepted" }
+    },
+    {
+      "server_time": "2026-01-05T15:01:00Z",
+      "command": { "type": "start_block", "block_id": "b1", "minutes": 30, "deep": false },
+      "expect": {
+        "outcome": "accepted",
+        "enforcement": { "blocked_domains_include": ["figma.com", "espn.com"], "blocked_domains_exclude": ["github.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-05T15:02:00Z",
+      "command": { "type": "add_blocklist_entry", "blocklist": "work", "kind": "domain", "entry": "espn.com" },
+      "expect": { "outcome": "accepted" }
+    },
+    {
+      "server_time": "2026-01-05T15:02:00Z",
+      "command": { "type": "remove_blocklist_entry", "blocklist": "social", "kind": "domain", "entry": "espn.com" },
+      "expect": {
+        "outcome": "accepted",
+        "state": {
+          "blocks": [
+            {
+              "id": "b1",
+              "starts_at": "2026-01-05T15:01:00Z",
+              "ends_at": "2026-01-05T15:31:00Z",
+              "blocklists": ["forums", "news", "shopping", "social", "video"],
+              "deep": false
+            }
+          ],
+          "time_zone": "America/New_York",
+          "blocklist_entries": [
+            { "blocklist": "social", "kind": "domain", "entry": "espn.com" },
+            { "blocklist": "social", "kind": "domain", "entry": "figma.com" },
+            { "blocklist": "work", "kind": "domain", "entry": "espn.com" },
+            { "blocklist": "work", "kind": "domain", "entry": "figma.com" }
+          ],
+          "blocklist_removals": [
+            { "blocklist": "social", "kind": "domain", "entry": "espn.com", "effective_at": "2026-01-06T05:00:00Z" },
+            { "blocklist": "work", "kind": "domain", "entry": "figma.com", "effective_at": "2026-01-06T05:00:00Z" }
+          ]
+        },
+        "enforcement": { "blocked_domains_include": ["figma.com", "espn.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-06T04:59:00Z",
+      "command": { "type": "start_block", "block_id": "b2", "minutes": 1, "deep": false },
+      "expect": {
+        "outcome": "accepted",
+        "enforcement": { "blocked_domains_include": ["figma.com", "espn.com"], "blocked_domains_exclude": ["github.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-06T05:00:00Z",
+      "command": { "type": "start_block", "block_id": "b3", "minutes": 30, "deep": false },
+      "expect": {
+        "outcome": "accepted",
+        "enforcement": { "blocked_domains_include": ["figma.com"], "blocked_domains_exclude": ["espn.com", "github.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-06T05:01:00Z",
+      "command": { "type": "start_block", "block_id": "b4", "minutes": 30, "deep": false, "blocklists": ["work"] },
+      "expect": {
+        "outcome": "accepted",
+        "enforcement": { "blocked_domains_include": ["figma.com", "espn.com", "github.com"] }
+      }
+    }
+  ]
+}

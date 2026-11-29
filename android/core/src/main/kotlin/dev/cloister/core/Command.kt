@@ -57,6 +57,7 @@ sealed interface Command {
         )
     }
 
+    /** Without a Blocklist (`blocklist` absent), to the catalog's default one. */
     data class AddBlocklistEntry(val blocklist: String, val kind: EntryKind, val entry: String) : Command {
         override fun toJson() = obj(
             "type" to str("add_blocklist_entry"), "blocklist" to str(blocklist), "kind" to str(kind.code),
@@ -196,7 +197,10 @@ sealed interface Command {
                             .toInt(),
                     )
                     "add_blocklist_entry" ->
-                        AddBlocklistEntry(string("blocklist"), EntryKind.of(string("kind")), string("entry"))
+                        AddBlocklistEntry(
+                            stringOrNull("blocklist") ?: Catalog.builtin.defaultBlocklist,
+                            EntryKind.of(string("kind")), string("entry"),
+                        )
                     "remove_blocklist_entry" ->
                         RemoveBlocklistEntry(string("blocklist"), EntryKind.of(string("kind")), string("entry"))
                     "opt_out_of_blocklist" -> OptOutOfBlocklist(string("blocklist"))

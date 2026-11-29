@@ -39,12 +39,38 @@ object Blocklists {
         return d.takeIf { it.length <= 253 && labels.size >= 2 && labels.all(::ok) }
     }
 
+    /**
+     * A pasted site as a Blocklist entry: like [normalizeDomain], after dropping a leading
+     * `scheme://`, credentials (`user:pass@`), a port, a path, query or fragment, and a leading
+     * `www.` (unless only one label would be left, so `www.com` stays itself).
+     */
+    fun normalizeSite(input: String): String? {
+        var s = input.trim()
+        val scheme = s.substringBefore("://", missingDelimiterValue = "")
+        if (s.contains("://") && scheme.firstOrNull()?.let { it in 'a'..'z' || it in 'A'..'Z' } == true &&
+            scheme.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "+-." }
+        ) {
+            s = s.substringAfter("://")
+        }
+        s = s.split('/', '?', '#').first()
+        s = s.substringAfterLast('@')
+        s = s.substringBefore(':')
+        val d = normalizeDomain(s) ?: return null
+        val rest = d.removePrefix("www.")
+        return if (rest != d && rest.contains('.')) rest else d
+    }
+
     /** Trim; null when blank or longer than 200 characters. */
     fun normalizeApp(input: String): String? =
         input.trim().takeIf { it.isNotEmpty() && it.codePointCount(0, it.length) <= 200 }
 
     internal fun normalize(kind: EntryKind, input: String): String =
         (if (kind == EntryKind.Domain) normalizeDomain(input) else normalizeApp(input))
+            ?: throw Rejection(Reason.InvalidEntry)
+
+    /** A Blocklist entry as added or removed: a domain may be pasted as a URL. */
+    private fun normalizeEntry(kind: EntryKind, input: String): String =
+        (if (kind == EntryKind.Domain) normalizeSite(input) else normalizeApp(input))
             ?: throw Rejection(Reason.InvalidEntry)
 
     internal fun normalizeAll(kind: EntryKind, inputs: List<String>): List<String> =
@@ -79,7 +105,7 @@ object Blocklists {
 
     internal fun addEntry(state: State, blocklist: String, kind: EntryKind, input: String): State {
         knownBlocklist(blocklist)
-        val entry = normalize(kind, input)
+        val entry = normalizeEntry(kind, input)
         var next = state.copy(blocklistRemovals = state.blocklistRemovals.filterNot { it.matches(blocklist, kind, entry) })
         if (entry !in listed(next, blocklist, kind)) {
             next = next.copy(blocklistEntries = (next.blocklistEntries + BlocklistEntry(blocklist, kind, entry)).sorted())
@@ -89,7 +115,7 @@ object Blocklists {
 
     internal fun removeEntry(state: State, blocklist: String, kind: EntryKind, input: String, now: Instant): State {
         knownBlocklist(blocklist)
-        val entry = normalize(kind, input)
+        val entry = normalizeEntry(kind, input)
         if (entry !in effectiveEntries(state, blocklist, kind, now)) throw Rejection(Reason.UnknownEntry)
         if (state.blocklistRemovals.any { it.matches(blocklist, kind, entry) }) return state
         val removal = BlocklistRemoval(blocklist, kind, entry, nextDayBoundary(state, now))
