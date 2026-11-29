@@ -14,6 +14,7 @@ mod enforcer;
 pub mod format;
 mod garth;
 mod hold;
+mod installed_apps;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
@@ -25,8 +26,8 @@ mod today;
 
 pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
-    site_input, takes_effect, title, Blocklists, BlocklistsView, EntryView, ListView,
-    PendingChange, Rules, ServiceRules,
+    site_input, takes_effect, title, AppChoice, Blocklists, BlocklistsView, EntryView, ListView,
+    PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
 pub use cloister::{
     cloister_refusal, parse_invite, CloisterAccount, CloisterPage, CloisterScreen, FriendRow,
@@ -38,6 +39,7 @@ pub use enforcer::{Enforcer, SocketEnforcer};
 pub use format::Zone;
 pub use garth::{piece_kind, GarthAccount, GarthPage, GarthScreen, PieceTile};
 pub use hold::Hold;
+pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
@@ -50,5 +52,7 @@ pub use ritual::{
     DEFAULT_WEEKLY_TARGET,
 };
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
-pub use settings::{pending_changes, weekday_names, SettingsForm};
+pub use settings::{
+    loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
+};
 pub use today::{ActiveSession, RatingPrompt, Summary, Today, View, WorkdayEnded};

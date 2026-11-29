@@ -1,0 +1,102 @@
+{
+  "name": "blocklist-default-list",
+  "description": "An entry added without a Blocklist goes to the default list, Social, and applies at once; asking to remove it takes effect tomorrow.",
+  "initial_state": { "blocks": [] },
+  "steps": [
+    {
+      "server_time": "2026-01-05T09:00:00Z",
+      "command": { "type": "start_block", "block_id": "b1", "minutes": 60, "deep": false },
+      "expect": { "outcome": "accepted", "enforcement": { "blocked_domains_exclude": ["espn.com"] } }
+    },
+    {
+      "server_time": "2026-01-05T09:10:00Z",
+      "command": { "type": "add_blocklist_entry", "kind": "domain", "entry": "https://www.espn.com/nba" },
+      "expect": {
+        "outcome": "accepted",
+        "state": {
+          "blocks": [
+            {
+              "id": "b1",
+              "starts_at": "2026-01-05T09:00:00Z",
+              "ends_at": "2026-01-05T10:00:00Z",
+              "blocklists": ["forums", "news", "shopping", "social", "video"],
+              "deep": false
+            }
+          ],
+          "blocklist_entries": [{ "blocklist": "social", "kind": "domain", "entry": "espn.com" }]
+        },
+        "enforcement": { "blocked_domains_include": ["espn.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-05T09:11:00Z",
+      "command": { "type": "add_blocklist_entry", "kind": "app", "entry": " Steam " },
+      "expect": {
+        "outcome": "accepted",
+        "enforcement": { "blocked_apps": ["Steam", "com.discord", "com.hnc.Discord"] }
+      }
+    },
+    {
+      "server_time": "2026-01-05T09:12:00Z",
+      "command": { "type": "add_blocklist_entry", "kind": "domain", "entry": "instagram.com" },
+      "expect": {
+        "outcome": "accepted",
+        "state": {
+          "blocks": [
+            {
+              "id": "b1",
+              "starts_at": "2026-01-05T09:00:00Z",
+              "ends_at": "2026-01-05T10:00:00Z",
+              "blocklists": ["forums", "news", "shopping", "social", "video"],
+              "deep": false
+            }
+          ],
+          "blocklist_entries": [
+            { "blocklist": "social", "kind": "app", "entry": "Steam" },
+            { "blocklist": "social", "kind": "domain", "entry": "espn.com" }
+          ]
+        }
+      }
+    },
+    {
+      "server_time": "2026-01-05T09:13:00Z",
+      "command": { "type": "add_blocklist_entry", "kind": "domain", "entry": "not a domain" },
+      "expect": { "outcome": "rejected", "reason": "invalid_entry" }
+    },
+    {
+      "server_time": "2026-01-05T09:20:00Z",
+      "command": { "type": "remove_blocklist_entry", "blocklist": "social", "kind": "domain", "entry": "espn.com" },
+      "expect": {
+        "outcome": "accepted",
+        "state": {
+          "blocks": [
+            {
+              "id": "b1",
+              "starts_at": "2026-01-05T09:00:00Z",
+              "ends_at": "2026-01-05T10:00:00Z",
+              "blocklists": ["forums", "news", "shopping", "social", "video"],
+              "deep": false
+            }
+          ],
+          "blocklist_entries": [
+            { "blocklist": "social", "kind": "app", "entry": "Steam" },
+            { "blocklist": "social", "kind": "domain", "entry": "espn.com" }
+          ],
+          "blocklist_removals": [
+            { "blocklist": "social", "kind": "domain", "entry": "espn.com", "effective_at": "2026-01-06T00:00:00Z" }
+          ]
+        },
+        "enforcement": { "blocked_domains_include": ["espn.com"] }
+      }
+    },
+    {
+      "server_time": "2026-01-05T23:59:59Z",
+      "command": { "type": "start_block", "block_id": "b2", "minutes": 1, "deep": false },
+      "expect": { "outcome": "accepted", "enforcement": { "blocked_domains_include": ["espn.com"] } }
+    },
+    {
+      "server_time": "2026-01-06T00:00:00Z",
+      "expect": { "enforcement": { "blocked_domains_include": ["instagram.com"], "blocked_domains_exclude": ["espn.com"] } }
+    }
+  ]
+}

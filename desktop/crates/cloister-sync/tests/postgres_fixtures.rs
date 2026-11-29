@@ -514,6 +514,7 @@ fn the_backend_catalog_matches_the_shared_blocklists() {
         .get(0);
     assert_eq!(got["blocklists"], shared["blocklists"]);
     assert_eq!(got["related_domains"], shared["related_domains"]);
+    assert_eq!(got["default_blocklist"], shared["default_blocklist"]);
 }
 
 #[derive(Deserialize)]

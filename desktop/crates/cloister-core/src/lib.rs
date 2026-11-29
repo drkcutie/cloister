@@ -23,10 +23,10 @@ use serde::{Deserialize, Serialize};
 
 pub use blocklists::{
     distraction_ids_in_force, effective_entries, next_day_boundary, normalize_app,
-    normalize_domain, BlocklistEdits, BlocklistEntry, BlocklistOptOut, BlocklistRemoval, EntryKind,
-    DEFAULT_TIME_ZONE,
+    normalize_domain, normalize_site, BlocklistEdits, BlocklistEntry, BlocklistOptOut,
+    BlocklistRemoval, EntryKind, DEFAULT_TIME_ZONE,
 };
-pub use catalog::{related_domains, Blocklist, BlocklistKind, Catalog};
+pub use catalog::{default_blocklist, related_domains, Blocklist, BlocklistKind, Catalog};
 pub use day_plan::{
     day_plan, planned_deep_minutes, planned_deep_sessions, schedule_plan, DayPlan, Schedule,
     ScheduleSlot, Slot, SlotInput,
@@ -244,8 +244,10 @@ pub enum Command {
     CancelBlock { block_id: String },
     /// Record the Depth Rating (1 to 5) of a Deep Session that has ended. Once only.
     RecordDepthRating { block_id: String, rating: u8 },
-    /// Add a domain or app to a Blocklist. Applies immediately.
+    /// Add a domain or app to a Blocklist. Applies immediately. Without a Blocklist, to the
+    /// [`default_blocklist`].
     AddBlocklistEntry {
+        #[serde(default = "default_blocklist")]
         blocklist: String,
         kind: EntryKind,
         entry: String,

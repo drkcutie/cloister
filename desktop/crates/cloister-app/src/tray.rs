@@ -1,5 +1,5 @@
 //! The menu-bar item: the arch, the time left in a Deep Session as its title, and a menu to
-//! open the main window. GPUI has no status-item API, so this uses `tray-icon`.
+//! open the main window or add a site to the Blocklists in one click. GPUI has no status-item API, so this uses `tray-icon`.
 
 use std::time::Duration;
 
@@ -16,6 +16,7 @@ struct Tray {
     status: MenuItem,
     delay_left: MenuItem,
     delay: MenuItem,
+    add_site_id: tray_icon::menu::MenuId,
     open_id: tray_icon::menu::MenuId,
     quit_id: tray_icon::menu::MenuId,
     last_title: Option<String>,
@@ -27,6 +28,8 @@ pub fn install(cx: &mut App) {
     let delay_left = MenuItem::new("Shutdown Delay", false, None);
     // One 30-minute Shutdown Delay a week, from any Device. Always logged.
     let delay = MenuItem::new("Use Shutdown Delay, 30 minutes", false, None);
+    // Catch yourself on a site: paste its link here and it is blocked from now.
+    let add_site = MenuItem::new("Add a site to Blocklists…", true, None);
     let open = MenuItem::new("Open Cloister", true, None);
     // Quitting the app never touches a Block: the enforcement service keeps it in force.
     let quit = MenuItem::new("Quit Cloister", true, None);
@@ -38,6 +41,7 @@ pub fn install(cx: &mut App) {
             &delay_left,
             &delay,
             &PredefinedMenuItem::separator(),
+            &add_site,
             &open,
             &quit,
         ])
@@ -62,6 +66,7 @@ pub fn install(cx: &mut App) {
         status,
         delay_left,
         delay,
+        add_site_id: add_site.id().clone(),
         open_id: open.id().clone(),
         quit_id: quit.id().clone(),
         last_title: None,
@@ -80,6 +85,8 @@ impl Tray {
         while let Ok(event) = MenuEvent::receiver().try_recv() {
             if event.id == self.open_id {
                 open_main_window(cx);
+            } else if event.id == self.add_site_id {
+                crate::quick_add::open(cx);
             } else if event.id == self.quit_id {
                 cx.quit();
             } else if event.id == *self.delay.id() {

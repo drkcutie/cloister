@@ -1,8 +1,11 @@
-//! Settings: Workdays, Workday Start, Shutdown Time, the time zone (chosen once, with the first
-//! settings) and the weekly Deep Hours target. Stricter changes apply now; looser ones wait,
-//! and are listed with when they take effect.
+//! The Workday settings page: Workdays, Workday Start, Shutdown Time, the time zone (chosen
+//! once, with the first settings) and the weekly Deep Hours target. Stricter changes apply
+//! now; looser ones wait. Next to each field it says exactly when a looser value would take
+//! effect, and waiting changes are listed with when.
 
-use cloister_app_model::{pending_changes, Notice, SettingsForm};
+use cloister_app_model::{
+    loosening_note, pending_changes, Notice, SettingsField, SettingsForm, SettingsSection,
+};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -15,27 +18,7 @@ const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let column = div()
-        .px(space::S12)
-        .py(px(44.))
-        .max_w(px(960.))
-        .flex()
-        .flex_col()
-        .gap(px(28.))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(space::S2)
-                .child(ui::eyebrow(&p, "Settings"))
-                .child(
-                    Type::Display
-                        .apply(div())
-                        .text_size(px(48.))
-                        .line_height(px(52.))
-                        .child("Workdays and targets"),
-                ),
-        );
+    let column = page(&p, SettingsSection::Workday);
     let Some(device) = this.cloister.read(cx).account().cloned() else {
         return column.child(ui::notice(
             &p,
@@ -76,13 +59,17 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let tz_editable = form.time_zone_editable();
     let tz = form.time_zone().to_string();
     let zone = this.cloister.read(cx).today().zone();
-    let pending = pending_changes(
-        &device.state().unwrap_or_default(),
-        device.server_time(),
-        &zone,
-    );
+    let state = device.state().unwrap_or_default();
+    let now = device.server_time();
+    let pending = pending_changes(&state, now, &zone);
+    let note = |f: SettingsField| loosening_note(f, &state, now, &zone);
     column
-        .child(field(&p, "Workdays", workdays))
+        .child(field(
+            &p,
+            "Workdays",
+            workdays,
+            note(SettingsField::Workdays),
+        ))
         .child(field(
             &p,
             "Workday Start",
@@ -90,6 +77,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 let t = SettingsForm::nudge(f.workday_start(), by);
                 f.set_workday_start(&t);
             }),
+            note(SettingsField::WorkdayStart),
         ))
         .child(field(
             &p,
@@ -98,12 +86,15 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 let t = SettingsForm::nudge(f.shutdown_time(), by);
                 f.set_shutdown_time(&t);
             }),
+            note(SettingsField::ShutdownTime),
         ))
         .child(field(
             &p,
             "Time zone",
             if tz_editable {
-                div().w(px(320.)).child(Input::new(&this.settings_time_zone))
+                div()
+                    .w(px(320.))
+                    .child(Input::new(&this.settings_time_zone))
             } else {
                 div()
                     .flex()
@@ -118,6 +109,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                             .child("Set with the first settings."),
                     )
             },
+            None,
         ))
         .child(field(
             &p,
@@ -126,15 +118,14 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 let next = i64::from(f.weekly_target()) + by.signum();
                 f.set_weekly_target(next.clamp(1, 100) as u16);
             }),
+            note(SettingsField::DeepHoursTarget),
         ))
         .child(
             Type::Label
                 .apply(div())
                 .font_weight(FontWeight::NORMAL)
                 .text_color(p.ink_2)
-                .child(
-                    "Stricter changes apply now. Looser ones take effect tomorrow; a lower target, next week.",
-                ),
+                .child("Stricter changes apply now. Looser ones wait, as each field says."),
         )
         .children(this.settings_notice.clone().map(|n| ui::notice(&p, &n)))
         .child(
@@ -178,7 +169,39 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         )
 }
 
-fn field(p: &Palette, label: &str, control: Div) -> Div {
+/// A Settings page: its heading and the one line saying what it controls.
+pub(super) fn page(p: &Palette, section: SettingsSection) -> Div {
+    div()
+        .px(space::S12)
+        .py(px(44.))
+        .max_w(px(960.))
+        .flex()
+        .flex_col()
+        .gap(px(28.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::S2)
+                .child(ui::eyebrow(p, "Settings"))
+                .child(
+                    Type::Display
+                        .apply(div())
+                        .text_size(px(48.))
+                        .line_height(px(52.))
+                        .child(section.title()),
+                )
+                .child(
+                    Type::Body
+                        .apply(div())
+                        .text_color(p.ink_2)
+                        .child(section.line()),
+                ),
+        )
+}
+
+/// A labelled field, with when a looser value takes effect beside it.
+fn field(p: &Palette, label: &str, control: Div, note: Option<String>) -> Div {
     div()
         .flex()
         .items_center()
@@ -191,7 +214,20 @@ fn field(p: &Palette, label: &str, control: Div) -> Div {
                 .text_color(p.ink)
                 .child(label.to_string()),
         )
-        .child(control)
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::S2)
+                .child(control)
+                .children(note.map(|n| {
+                    Type::Label
+                        .apply(div())
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(p.ink_2)
+                        .child(n)
+                })),
+        )
 }
 
 /// "Earlier  09:00  Later": 15-minute steps (for the target: one hour).

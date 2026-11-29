@@ -211,7 +211,7 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 | `record_depth_rating` | `block_id`, `rating` | Records a Deep Session's Depth Rating (1 to 5), once, at or after its end. `block_id` may be a deep Slot's id. |
 | `write_day_plan` | `date`, `starts_at`, `ends_at`, `slots` (each `id`, `starts_at`, `ends_at`, `label`, `deep` (default `false`)) | Saves the Day Plan for `date`, replacing a saved one. Depth Ratings of unchanged Slots are kept. |
 | `put_schedule` | `schedule_id`, `time_zone`, `weekdays`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
-| `add_blocklist_entry` | `blocklist`, `kind` (`domain` or `app`), `entry` | Adds to a Blocklist. Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. |
+| `add_blocklist_entry` | `blocklist` (optional), `kind` (`domain` or `app`), `entry` | Adds to a Blocklist; without `blocklist`, to the catalog's `default_blocklist` (Social). Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. There is no move: moving an entry is an addition to the new list (now) plus a removal from the old one (tomorrow). |
 | `remove_blocklist_entry` | `blocklist`, `kind`, `entry` | Stores a removal that takes effect at the next day boundary. Removing an entry whose removal is pending changes nothing (the date stays). |
 | `opt_out_of_blocklist` | `blocklist` | Distraction List categories only. From the next day boundary, new Blocks leave the category out. A running Block keeps it. |
 | `opt_in_to_blocklist` | `blocklist` | Drops an opt-out, pending or in force. Applies immediately, also to running Blocks. |
@@ -227,6 +227,11 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 `start_block` also takes `extra_domains` and `extra_apps` (default `[]`): sites and apps blocked for that Block only.
 Domains are trimmed, lower-cased and lose a trailing dot; they need two or more labels of `a-z`, `0-9` and inner `-`
 (at most 63 characters each, 253 in all). Apps are trimmed and 1 to 200 characters. Extras are deduplicated and sorted.
+
+A domain given to `add_blocklist_entry` or `remove_blocklist_entry` may be a pasted URL. After trimming, it loses a
+leading `scheme://` (a letter, then letters, digits, `+`, `-` or `.`), everything from the first `/`, `?` or `#`,
+credentials up to the last `@`, and a port (everything from the first `:`). It is then normalized as above, and a
+leading `www.` is dropped when what is left still has two labels (`www.com` stays). Block extras keep the form above.
 
 **Day boundary.** A loosening change made at server time `t` takes effect at the first local midnight after `t` in
 the state's `time_zone` (IANA, default `UTC`). A midnight skipped by a clock change maps to the first instant after it.

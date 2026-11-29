@@ -6,8 +6,12 @@
 use std::collections::BTreeSet;
 
 use chrono::{DateTime, Utc};
-use cloister_core::{settings_at, weekly_target_at, Command, State, WEEKLY_TARGET_HOURS};
+use cloister_core::{
+    next_day_boundary, next_week_boundary, settings_at, weekly_target_at, Command, State,
+    WEEKLY_TARGET_HOURS,
+};
 
+use crate::blocklists::when;
 use crate::day_plan::PlanBackend;
 use crate::format::{day, Zone};
 use crate::notice::Notice;
@@ -236,6 +240,108 @@ pub fn pending_changes(state: &State, now: DateTime<Utc>, zone: &Zone) -> Vec<St
         ));
     }
     lines
+}
+
+/// The Settings pages, each in the sidebar with a heading and one line saying what it controls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsSection {
+    Workday,
+    Blocking,
+    DevicesAndAccount,
+}
+
+/// What a Settings page holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsField {
+    Workdays,
+    WorkdayStart,
+    ShutdownTime,
+    TimeZone,
+    DeepHoursTarget,
+    Blocklists,
+    QuitSocialBlock,
+    Devices,
+    SignIn,
+}
+
+impl SettingsSection {
+    pub const ALL: [SettingsSection; 3] = [
+        SettingsSection::Workday,
+        SettingsSection::Blocking,
+        SettingsSection::DevicesAndAccount,
+    ];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            SettingsSection::Workday => "Workday",
+            SettingsSection::Blocking => "Blocking",
+            SettingsSection::DevicesAndAccount => "Devices & Account",
+        }
+    }
+
+    pub fn line(self) -> &'static str {
+        match self {
+            SettingsSection::Workday => {
+                "The shape of your day: your Workdays, when they start and end, and your weekly Deep Hours."
+            }
+            SettingsSection::Blocking => {
+                "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
+            }
+            SettingsSection::DevicesAndAccount => {
+                "The Devices that enforce your Blocks, and signing in on this one."
+            }
+        }
+    }
+
+    pub fn fields(self) -> &'static [SettingsField] {
+        use SettingsField::*;
+        match self {
+            SettingsSection::Workday => &[
+                Workdays,
+                WorkdayStart,
+                ShutdownTime,
+                TimeZone,
+                DeepHoursTarget,
+            ],
+            SettingsSection::Blocking => &[Blocklists, QuitSocialBlock],
+            SettingsSection::DevicesAndAccount => &[Devices, SignIn],
+        }
+    }
+}
+
+/// What to say next to `field` about loosening it: exactly when a looser value would take
+/// effect. `None` when the field has nothing that waits (or nothing is in force yet, so the
+/// first value applies at once).
+pub fn loosening_note(
+    field: SettingsField,
+    state: &State,
+    now: DateTime<Utc>,
+    zone: &Zone,
+) -> Option<String> {
+    let tomorrow = || when(next_day_boundary(state, now), now, zone);
+    let settings = settings_at(state, now).is_some();
+    match field {
+        SettingsField::Workdays if settings => {
+            Some(format!("More Workdays take effect {}.", tomorrow()))
+        }
+        SettingsField::WorkdayStart if settings => Some(format!(
+            "An earlier Workday Start takes effect {}.",
+            tomorrow()
+        )),
+        SettingsField::ShutdownTime if settings => Some(format!(
+            "A later Shutdown Time takes effect {}.",
+            tomorrow()
+        )),
+        SettingsField::DeepHoursTarget if weekly_target_at(state, now).is_some() => Some(format!(
+            "A lower target takes effect {}.",
+            when(next_week_boundary(state, now), now, zone)
+        )),
+        SettingsField::Blocklists => Some(format!(
+            "Removals and switching a category off take effect {}.",
+            tomorrow()
+        )),
+        _ => None,
+    }
 }
 
 fn refusal(code: &str) -> Notice {
