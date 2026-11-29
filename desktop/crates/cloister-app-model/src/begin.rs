@@ -22,7 +22,7 @@ pub enum Missing {
     LongConfirmation,
 }
 
-/// The Begin screen's choices.
+/// The Begin dialog's choices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BeginForm {
     pub intent: String,
@@ -58,6 +58,44 @@ impl BeginForm {
             Length::Preset(m) => Some(*m),
             Length::Custom(text) => text.trim().parse().ok().filter(|m| *m > 0),
         }
+    }
+
+    /// "Other" in the dialog's length choices: a custom length, typed next. What was already
+    /// typed there is kept.
+    pub fn choose_other(&mut self) {
+        if !self.is_other() {
+            self.length = Length::Custom(String::new());
+        }
+    }
+
+    /// Whether "Other" (a custom length) is the chosen length.
+    pub fn is_other(&self) -> bool {
+        matches!(self.length, Length::Custom(_))
+    }
+
+    /// The Begin dialog closed without starting anything. The Intent, length and extras stay
+    /// for the next opening; the "can't be undone" confirmation doesn't, so it is always
+    /// given in the opening that begins the Block.
+    pub fn dismiss(&mut self) {
+        self.long_confirmed = false;
+    }
+
+    /// What "More" holds while it is closed ("2 sites, 1 app"), or `None` when it holds no
+    /// extras.
+    pub fn extras_summary(&self) -> Option<String> {
+        let count = |n: usize, one: &str| match n {
+            0 => None,
+            1 => Some(format!("1 {one}")),
+            n => Some(format!("{n} {one}s")),
+        };
+        let parts: Vec<String> = [
+            count(self.extra_domains.len(), "site"),
+            count(self.extra_apps.len(), "app"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        (!parts.is_empty()).then(|| parts.join(", "))
     }
 
     /// Whether `text` may stand in the custom length field: whole minutes, at most 24 hours.
