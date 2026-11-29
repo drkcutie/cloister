@@ -3,10 +3,10 @@
 //! Device and only ever grows; nothing here works it out, works offline or is mirrored.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{Device, Error, Result};
+use crate::{CommandOutcome, Device, Error, Result};
 
 /// What `public.garth` returns.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
@@ -19,6 +19,44 @@ pub struct Garth {
     pub milestones: Vec<Milestone>,
     /// The ids of the pieces earned this local ISO week, in the order they were earned.
     pub this_week: Vec<String>,
+    /// The account's Cat: its name and the pose the backend works out for it now.
+    #[serde(default)]
+    pub cat: Cat,
+}
+
+/// The account's Cat (GLOSSARY "Reward").
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+pub struct Cat {
+    /// None until you name it.
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub pose: CatPose,
+}
+
+/// The pose the backend works out from what Cloister recorded, highest priority first. None
+/// is negative: after a Fell Off day the Cat is simply away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CatPose {
+    /// In a Deep Session right now.
+    Deep,
+    /// A Rest Day or Evening Lockdown.
+    Asleep,
+    /// Today's ritual is done.
+    Calm,
+    /// The latest Receipt is Fell Off: out of view, nothing more.
+    Away,
+    #[default]
+    Idle,
+}
+
+/// Name the account's Cat (`set_cat_name`), or clear its name with None. Rejection:
+/// `invalid_cat_name` (more than 40 characters).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename = "set_cat_name")]
+pub struct SetCatName {
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -44,6 +82,16 @@ impl Device {
     pub fn garth(&self) -> Result<Garth> {
         let v = self.rpc("garth", json!({}))?;
         serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
+    }
+
+    /// Name the account's Cat (None clears it). Online only: the backend keeps the name, so
+    /// it is the same on every Device.
+    pub fn set_cat_name(&self, name: Option<&str>) -> Result<CommandOutcome> {
+        let cmd = SetCatName {
+            name: name.map(str::to_string),
+        };
+        let answer = self.rpc("command", json!({ "cmd": cmd }))?;
+        CommandOutcome::from_answer(&answer)
     }
 }
 
@@ -73,5 +121,28 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 1, 13).unwrap()
         );
         assert_eq!(garth.this_week, ["milestone_7"]);
+        assert_eq!(garth.cat, Cat::default(), "no cat key: unnamed and idle");
+    }
+
+    #[test]
+    fn the_cat_is_read_with_its_name_and_pose() {
+        let garth: Garth = serde_json::from_value(json!({
+            "deep_minutes": 0, "pieces": [], "milestones": [], "this_week": [],
+            "cat": {"name": "Pumpkin", "pose": "away"}
+        }))
+        .unwrap();
+        assert_eq!(garth.cat.name.as_deref(), Some("Pumpkin"));
+        assert_eq!(garth.cat.pose, CatPose::Away);
+    }
+
+    #[test]
+    fn naming_the_cat_is_a_set_cat_name_command() {
+        let named = serde_json::to_value(SetCatName {
+            name: Some("Pumpkin".into()),
+        })
+        .unwrap();
+        assert_eq!(named, json!({"type": "set_cat_name", "name": "Pumpkin"}));
+        let cleared = serde_json::to_value(SetCatName { name: None }).unwrap();
+        assert_eq!(cleared, json!({"type": "set_cat_name", "name": null}));
     }
 }

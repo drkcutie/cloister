@@ -7,6 +7,8 @@
 
 mod begin;
 mod blocklists;
+mod cat;
+mod celebrations;
 mod cloister;
 mod day_plan;
 mod devices;
@@ -28,6 +30,12 @@ pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
     site_input, takes_effect, title, AppChoice, Blocklists, BlocklistsView, EntryView, ListView,
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
+};
+pub use cat::{
+    cat_view, CatAccount, CatArt, CatNameForm, CatScene, CatView, CAT_NAME_MAX,
+};
+pub use celebrations::{
+    Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece,
 };
 pub use cloister::{
     cloister_refusal, parse_invite, CloisterAccount, CloisterPage, CloisterScreen, FriendRow,

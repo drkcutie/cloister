@@ -5,6 +5,7 @@
 
 use cloister_sync::{Device, Garth};
 
+use crate::cat::{cat_view, CatScene, CatView};
 use crate::format::{day, hours, Zone};
 use crate::notice::Notice;
 
@@ -60,6 +61,8 @@ pub struct GarthPage {
     pub this_week: Option<String>,
     /// "A Streak of 7, reached Tue 13 Jan."
     pub milestones: Vec<String>,
+    /// Your Cat, living in the Garth, in the pose the backend worked out.
+    pub cat: CatView,
 }
 
 /// The Garth screen's state: the backend's last Garth and the last notice.
@@ -69,7 +72,7 @@ pub struct GarthScreen {
     pub notice: Option<Notice>,
 }
 
-fn label(id: &str, garth: &Garth) -> String {
+pub(crate) fn label(id: &str, garth: &Garth) -> String {
     if let Some(m) = garth.milestones.iter().find(|m| m.piece == id) {
         return format!("A Streak of {}", m.streak);
     }
@@ -105,6 +108,11 @@ impl GarthScreen {
         }
     }
 
+    /// The Garth as last read from the backend.
+    pub fn garth(&self) -> &Garth {
+        &self.garth
+    }
+
     pub fn page(&self, zone: &Zone) -> GarthPage {
         let g = &self.garth;
         let pieces: Vec<PieceTile> = g
@@ -122,6 +130,7 @@ impl GarthScreen {
         let deep = chrono::Duration::minutes(g.deep_minutes.into());
         let to_next = PIECE_MINUTES - g.deep_minutes % PIECE_MINUTES;
         GarthPage {
+            cat: cat_view(CatScene::Garth, &g.cat),
             summary: if pieces.is_empty() {
                 "Your Garth grows a piece with every Deep Hour, and never loses one.".into()
             } else {

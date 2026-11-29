@@ -4,8 +4,8 @@
 use std::cell::RefCell;
 
 use chrono::{DateTime, NaiveDate, Utc};
-use cloister_app_model::{piece_kind, GarthAccount, GarthScreen, NoticeKind, Zone};
-use cloister_sync::{Garth, GarthPiece, Milestone};
+use cloister_app_model::{piece_kind, CatArt, GarthAccount, GarthScreen, NoticeKind, Zone};
+use cloister_sync::{Cat, CatPose, Garth, GarthPiece, Milestone};
 
 fn t(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
@@ -48,6 +48,10 @@ fn grown() -> Garth {
             "milestone_7".into(),
             "flagstone_2".into(),
         ],
+        cat: Cat {
+            name: Some("Pumpkin".into()),
+            pose: CatPose::Calm,
+        },
     }
 }
 
@@ -91,6 +95,8 @@ fn the_garth_shows_every_piece_in_the_order_it_was_earned() {
     assert_eq!(page.next_piece, "40m of deep work to the next piece.");
     assert_eq!(page.this_week.as_deref(), Some("3 pieces this week."));
     assert_eq!(page.milestones, ["A Streak of 7, reached Tue 13 Jan."]);
+    assert_eq!(page.cat.art, CatArt::Calm, "the pose the backend worked out");
+    assert_eq!(page.cat.description, "Pumpkin is settled and calm.");
 }
 
 #[test]

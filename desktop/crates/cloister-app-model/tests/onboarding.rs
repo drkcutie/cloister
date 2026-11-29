@@ -34,6 +34,7 @@ fn a_new_user_reads_the_philosophy_then_walks_every_step() {
             Step::Service,
             Step::DistractionList,
             Step::Workdays,
+            Step::CatName,
             Step::DayPlan,
         ]
     );
@@ -57,6 +58,7 @@ fn steps_already_done_are_skipped() {
             Step::Philosophy(1),
             Step::Philosophy(2),
             Step::DistractionList,
+            Step::CatName,
             Step::DayPlan
         ]
     );

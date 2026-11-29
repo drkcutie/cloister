@@ -924,6 +924,8 @@ dependencies = [
  "cloister-enforcer",
  "cloister-sync",
  "iana-time-zone",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
