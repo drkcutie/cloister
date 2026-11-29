@@ -225,9 +225,9 @@ fn garden_grows(p: &Palette) -> Div {
             .relative()
             .size(px(96.))
             .flex_none()
-            .children(crate::screens::garth::piece_art(p, false, kind))
+            .children(crate::screens::garden::piece_art(p, false, kind))
     };
-    let cat = cat_view(CatScene::Garth, &cloister_sync::Cat::default());
+    let cat = cat_view(CatScene::Garden, &cloister_sync::Cat::default());
     div()
         .size_full()
         .bg(p.art.sky)
