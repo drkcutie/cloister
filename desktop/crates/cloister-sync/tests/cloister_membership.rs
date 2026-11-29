@@ -140,7 +140,10 @@ fn a_person_belongs_to_at_most_one_cloister() {
         json!({"type": "accept_invite", "token": token}),
         Some("already_in_cloister"),
     );
-    db.expect(json!({"type": "start_cloister"}), Some("already_in_cloister"));
+    db.expect(
+        json!({"type": "start_cloister"}),
+        Some("already_in_cloister"),
+    );
     db.act_as(&ada);
     db.expect(
         json!({"type": "accept_invite", "token": token}),
@@ -230,8 +233,7 @@ fn leaving_takes_effect_at_the_leavers_next_workday_start_in_their_own_time_zone
     db.act_as(&ada);
     let view = db.view();
     assert_eq!(
-        view["cloister"]["friends"][1]["leaving_at"],
-        "2026-01-12T00:00:00Z",
+        view["cloister"]["friends"][1]["leaving_at"], "2026-01-12T00:00:00Z",
         "the cloister sees Ben is leaving"
     );
 
@@ -242,7 +244,11 @@ fn leaving_takes_effect_at_the_leavers_next_workday_start_in_their_own_time_zone
 
     db.at("2026-01-12T00:00:00Z");
     assert_eq!(db.view()["cloister"], json!(null));
-    assert_eq!(db.view()["removed_at"], json!(null), "leaving isn't removal");
+    assert_eq!(
+        db.view()["removed_at"],
+        json!(null),
+        "leaving isn't removal"
+    );
     assert_eq!(db.visible_rows("cloister_memberships"), 0);
     db.act_as(&ada);
     assert_eq!(db.friend_names(), ["ada"]);
@@ -284,7 +290,11 @@ fn when_the_hosts_membership_ends_the_longest_standing_friend_becomes_host() {
 
     db.act_as(&ada);
     db.expect(json!({"type": "leave_cloister"}), None);
-    assert_eq!(db.host_name().as_deref(), Some("ada"), "Host until it takes effect");
+    assert_eq!(
+        db.host_name().as_deref(),
+        Some("ada"),
+        "Host until it takes effect"
+    );
     db.at("2026-01-06T00:00:00Z");
     db.act_as(&cy);
     assert_eq!(db.friend_names(), ["ben", "cy"]);
@@ -350,7 +360,11 @@ fn only_friends_of_the_same_cloister_see_its_membership() {
     db.act_as(&ben);
     assert_eq!(db.visible_rows("cloisters"), 1);
     assert_eq!(db.visible_rows("cloister_memberships"), 2);
-    assert_eq!(db.visible_rows("cloister_invites"), 0, "only your own invites");
+    assert_eq!(
+        db.visible_rows("cloister_invites"),
+        0,
+        "only your own invites"
+    );
     db.act_as(&cy);
     assert_eq!(db.visible_rows("cloister_memberships"), 1);
     db.act_as(&dee);

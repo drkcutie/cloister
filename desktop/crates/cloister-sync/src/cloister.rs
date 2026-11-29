@@ -120,11 +120,13 @@ impl Device {
         let a: Answer =
             serde_json::from_value(v.clone()).map_err(|e| Error::Protocol(e.to_string()))?;
         match (a.outcome.as_str(), a.reason, a.friends, a.expires_at, a.you) {
-            ("accepted", _, Some(friends), Some(expires_at), Some(you)) => Ok(InvitePreview::Open {
-                friends,
-                expires_at,
-                your_display_name: you.display_name,
-            }),
+            ("accepted", _, Some(friends), Some(expires_at), Some(you)) => {
+                Ok(InvitePreview::Open {
+                    friends,
+                    expires_at,
+                    your_display_name: you.display_name,
+                })
+            }
             ("rejected", Some(reason), ..) => Ok(InvitePreview::Refused { reason }),
             _ => Err(Error::Protocol(v.to_string())),
         }

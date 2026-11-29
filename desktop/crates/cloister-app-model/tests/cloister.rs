@@ -128,7 +128,10 @@ fn outside_a_cloister_you_can_start_one_and_become_host() {
     let fake = Fake::default();
     let mut screen = CloisterScreen::default();
     screen.refresh(&fake);
-    assert_eq!(screen.page(&Zone::Utc), CloisterPage::Outside { removed: None });
+    assert_eq!(
+        screen.page(&Zone::Utc),
+        CloisterPage::Outside { removed: None }
+    );
     screen.start(&fake, "  Ada ");
     assert_eq!(
         fake.sent.borrow().as_slice(),
@@ -203,7 +206,10 @@ fn inside_you_see_every_friend_and_only_the_host_can_remove() {
 #[test]
 fn a_friend_who_isnt_host_sees_no_remove() {
     let fake = Fake::inside(
-        vec![friend("a", "Ada", true, false), friend("b", "Ben", false, true)],
+        vec![
+            friend("a", "Ada", true, false),
+            friend("b", "Ben", false, true),
+        ],
         vec![],
     );
     let mut screen = CloisterScreen::default();
@@ -275,7 +281,10 @@ fn refusals_read_as_calm_copy() {
         .contains("isn't an invite code"));
     screen.look_up(&fake, "ffffffffffffffffffffffffffffffff");
     assert!(screen.notice.clone().unwrap().text.contains("expired"));
-    assert_eq!(screen.page(&Zone::Utc), CloisterPage::Outside { removed: None });
+    assert_eq!(
+        screen.page(&Zone::Utc),
+        CloisterPage::Outside { removed: None }
+    );
 
     screen.look_up(&fake, CODE);
     *fake.refuse.borrow_mut() = Some("cloister_full".into());

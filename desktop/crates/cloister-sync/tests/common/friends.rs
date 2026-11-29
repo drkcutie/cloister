@@ -50,7 +50,14 @@ impl<'a> Accounts<'a> {
     }
 
     /// Give `account` settings (as its own `change_settings` command would).
-    pub fn settings(&mut self, account: &str, time_zone: &str, workdays: &[u8], start: &str, shutdown: &str) {
+    pub fn settings(
+        &mut self,
+        account: &str,
+        time_zone: &str,
+        workdays: &[u8],
+        start: &str,
+        shutdown: &str,
+    ) {
         self.act_as(account);
         let answer = self.command(json!({
             "type": "change_settings", "workdays": workdays, "workday_start": start,
@@ -64,7 +71,10 @@ impl<'a> Accounts<'a> {
         let role = self.current.clone();
         self.as_owner();
         self.tx
-            .execute("select set_config('cloister.server_time', $1, true)", &[&time])
+            .execute(
+                "select set_config('cloister.server_time', $1, true)",
+                &[&time],
+            )
             .unwrap();
         if let Some(id) = role {
             self.act_as(&id);
@@ -76,9 +86,14 @@ impl<'a> Accounts<'a> {
         self.tx.batch_execute("reset role").unwrap();
         let claims = json!({ "sub": account, "role": "authenticated" }).to_string();
         self.tx
-            .execute("select set_config('request.jwt.claims', $1, true)", &[&claims])
+            .execute(
+                "select set_config('request.jwt.claims', $1, true)",
+                &[&claims],
+            )
             .unwrap();
-        self.tx.batch_execute("set local role authenticated").unwrap();
+        self.tx
+            .batch_execute("set local role authenticated")
+            .unwrap();
         self.current = Some(account.to_string());
     }
 
@@ -92,7 +107,10 @@ impl<'a> Accounts<'a> {
         let role = self.current.clone();
         self.as_owner();
         self.tx
-            .execute("delete from auth.users where id = $1::text::uuid", &[&account])
+            .execute(
+                "delete from auth.users where id = $1::text::uuid",
+                &[&account],
+            )
             .unwrap();
         if let Some(id) = role.filter(|id| id != account) {
             self.act_as(&id);
@@ -187,7 +205,13 @@ impl<'a> Accounts<'a> {
                 sp.commit().unwrap();
                 None
             }
-            Err(e) => Some(e.as_db_error().expect("a database error").code().code().to_string()),
+            Err(e) => Some(
+                e.as_db_error()
+                    .expect("a database error")
+                    .code()
+                    .code()
+                    .to_string(),
+            ),
         }
     }
 

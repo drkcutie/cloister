@@ -53,7 +53,7 @@ impl CloisterAccount for Device {
 pub fn parse_invite(input: &str) -> Option<String> {
     let input = input.trim();
     let last = input
-        .rsplit(|c: char| matches!(c, '/' | '#' | '=' | '?' | '&'))
+        .rsplit(['/', '#', '=', '?', '&'])
         .next()?
         .to_ascii_lowercase();
     (last.len() == 32 && last.chars().all(|c| c.is_ascii_hexdigit())).then_some(last)

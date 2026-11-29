@@ -72,7 +72,10 @@ fn friends_join_with_an_invite_and_the_host_removes_one() {
         token: token.clone(),
         display_name: Some("Ben".into()),
     };
-    assert_eq!(ben.send_cloister(&accept).unwrap(), CommandOutcome::Accepted);
+    assert_eq!(
+        ben.send_cloister(&accept).unwrap(),
+        CommandOutcome::Accepted
+    );
 
     // Ben's Intent stays his, whatever the cloister reads.
     ben.send(&Command::StartBlock {
@@ -116,7 +119,10 @@ fn friends_join_with_an_invite_and_the_host_removes_one() {
             reason: "not_host".into()
         }
     );
-    assert_eq!(ada.send_cloister(&remove).unwrap(), CommandOutcome::Accepted);
+    assert_eq!(
+        ada.send_cloister(&remove).unwrap(),
+        CommandOutcome::Accepted
+    );
     let bens = ben.cloister().unwrap();
     assert_eq!(bens.cloister, None);
     assert!(bens.removed_at.is_some(), "Ben is told");
