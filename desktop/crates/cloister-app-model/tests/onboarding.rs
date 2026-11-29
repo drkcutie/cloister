@@ -51,7 +51,7 @@ fn a_new_user_is_asked_what_pulls_them_away_then_learns_sets_up_and_tries_it() {
             Step::Service,
             Step::Workdays,
             Step::CatName,
-            Step::DayPlan,
+            Step::TryIt,
         ]
     );
 }
@@ -141,7 +141,7 @@ fn set_up_steps_already_done_are_skipped() {
             Step::Learn(2),
             Step::Learn(3),
             Step::CatName,
-            Step::DayPlan
+            Step::TryIt
         ]
     );
 }
@@ -181,7 +181,7 @@ fn resuming_skips_finished_steps() {
             Step::Service,
             Step::Workdays,
             Step::CatName,
-            Step::DayPlan
+            Step::TryIt
         ]
     );
 }
@@ -213,7 +213,7 @@ fn a_finished_optional_step_is_not_asked_again() {
         finished,
         ..nothing_done()
     };
-    assert_eq!(Onboarding::resume(&p).step(), Step::DayPlan);
+    assert_eq!(Onboarding::resume(&p).step(), Step::TryIt);
 }
 
 #[test]
