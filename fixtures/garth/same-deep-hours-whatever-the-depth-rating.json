@@ -1,6 +1,6 @@
 {
   "name": "same-deep-hours-whatever-the-depth-rating",
-  "description": "Two accounts with the same Deep Sessions but different Depth Ratings (or none) have identical Garths: the Depth Rating is never an input.",
+  "description": "Two accounts with the same Deep Sessions but different Depth Ratings (or none) have identical Gardens: the Depth Rating is never an input.",
   "accounts": [
     {
       "name": "ana",

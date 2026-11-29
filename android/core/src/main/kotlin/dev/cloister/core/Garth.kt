@@ -10,7 +10,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /**
- * The signed-in account's own Garth (`public.garth`, `fixtures/garth`; the twin of
+ * The signed-in account's own Garden (`public.garth`, `fixtures/garth`; the twin of
  * `cloister_sync::Garth`). The backend derives it from the account's Deep Sessions and Receipts
  * every time it is read, so it is the same on every Device and only ever grows: nothing here
  * works it out.
@@ -110,7 +110,7 @@ enum class CatPose(val wire: String) {
     }
 }
 
-/** One piece as the Garth screen shows it. */
+/** One piece as the Garden screen shows it. */
 data class PieceTile(
     val id: String,
     /** The art key ([GarthPage.pieceKind]). */
@@ -125,11 +125,11 @@ data class PieceTile(
 )
 
 /**
- * The Garth's growth this week, as the Weekly Review shows it (story 23): the pieces earned this
+ * The Garden's growth this week, as the Weekly Review shows it (story 23): the pieces earned this
  * local ISO week (`this_week`), in the order they were earned, and a line saying how many.
  */
 data class WeekGrowth(
-    /** "Your Garth grew by 2 pieces this week." */
+    /** "Your Garden grew by 2 pieces this week." */
     val line: String,
     val pieces: List<Piece>,
 ) {
@@ -147,15 +147,15 @@ data class WeekGrowth(
             val pieces = g.thisWeek.map { Piece(it, GarthPage.pieceKind(it), GarthPage.label(it, g), g.isMilestone(it)) }
             val line = when (pieces.size) {
                 0 -> "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
-                1 -> "Your Garth grew by 1 piece this week."
-                else -> "Your Garth grew by ${pieces.size} pieces this week."
+                1 -> "Your Garden grew by 1 piece this week."
+                else -> "Your Garden grew by ${pieces.size} pieces this week."
             }
             return WeekGrowth(line, pieces)
         }
     }
 }
 
-/** What the Garth screen shows (the twin of `cloister_app_model::GarthPage`). */
+/** What the Garden screen shows (the twin of `cloister_app_model::GarthPage`). */
 data class GarthPage(
     /** In the order they were earned. */
     val pieces: List<PieceTile>,
@@ -167,7 +167,7 @@ data class GarthPage(
     val thisWeek: String?,
     /** "A Streak of 7, reached Tue 13 Jan." */
     val milestones: List<String>,
-    /** The Cat, living in the Garth, in the pose the backend worked out. */
+    /** The Cat, living in the Garden, in the pose the backend worked out. */
     val cat: CatView,
 ) {
     companion object {
@@ -197,7 +197,7 @@ data class GarthPage(
 
         private fun count(n: Int) = if (n == 1) "1 piece" else "$n pieces"
 
-        /** Your Garth, in [zone]. */
+        /** Your Garden, in [zone]. */
         fun of(g: Garth, zone: ZoneId): GarthPage {
             val pieces = g.pieces.map { p ->
                 PieceTile(
@@ -212,7 +212,7 @@ data class GarthPage(
             val toNext = PIECE_MINUTES - g.deepMinutes % PIECE_MINUTES
             return GarthPage(
                 pieces = pieces,
-                summary = if (pieces.isEmpty()) "Your Garth grows a piece with every Deep Hour, and never loses one."
+                summary = if (pieces.isEmpty()) "Your Garden grows a piece with every Deep Hour, and never loses one."
                 else "${count(pieces.size)} from ${hours(g.deepMinutes)} of deep work.",
                 nextPiece = "${hours(toNext)} of deep work to the next piece.",
                 thisWeek = g.thisWeek.takeIf { it.isNotEmpty() }?.let { "${count(it.size)} this week." },
@@ -221,13 +221,13 @@ data class GarthPage(
             )
         }
 
-        /** A Friend's Garth they share, opened from their name: shown alone, only to look at. */
+        /** A Friend's Garden they share, opened from their name: shown alone, only to look at. */
         fun ofFriend(g: Garth, name: String, zone: ZoneId): GarthPage =
-            of(g, zone).let { if (it.pieces.isEmpty()) it.copy(summary = "$name's Garth is just beginning.") else it }
+            of(g, zone).let { if (it.pieces.isEmpty()) it.copy(summary = "$name's Garden is just beginning.") else it }
 
-        fun friendTitle(name: String) = "$name's Garth"
+        fun friendTitle(name: String) = "$name's Garden"
 
-        fun friendLine(name: String) = "Shared by $name. Only to look at: Garths are never compared."
+        fun friendLine(name: String) = "Shared by $name. Only to look at: Gardens are never compared."
     }
 }
 
@@ -237,7 +237,7 @@ enum class CatScene {
     DeepSession,
     /** A Block has just ended (the Depth Rating). */
     Ended,
-    /** The Garth screen. */
+    /** The Garden screen. */
     Garth,
     /** The Shutdown Ritual overlay at "Shutdown complete". */
     Ritual,
@@ -257,7 +257,7 @@ enum class CatArt(val key: String, val doing: String) {
     Calm("calm", "is settled and calm"),
     /** Out of view. */
     Away("away", "is out exploring"),
-    Idle("idle", "is wandering the Garth");
+    Idle("idle", "is wandering the Garden");
 
     /** Whether it breathes in a slow loop (sleeping poses). */
     val breathing get() = this == AsleepInCorner || this == Asleep || this == CurledUp
@@ -292,7 +292,7 @@ data class CatView(
     }
 }
 
-/** Naming the Cat, in onboarding (a step you can skip) and on the Cat & Garth page. */
+/** Naming the Cat, in onboarding (a step you can skip) and on the Cat & Garden page. */
 sealed interface CatName {
     /** What to send: the trimmed name, or null to clear it. */
     data class Valid(val name: String?) : CatName

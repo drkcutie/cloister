@@ -20,8 +20,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * The Garth, the Cat's name and Garth sharing from the phone, against a local Supabase (run
- * through `backend/scripts/test.sh`; skipped otherwise). How a Garth grows is pinned by
+ * The Garden, the Cat's name and Garden sharing from the phone, against a local Supabase (run
+ * through `backend/scripts/test.sh`; skipped otherwise). How a Garden grows is pinned by
  * `fixtures/garth`; these check that the phone reads and sends what the desktop does.
  */
 class GarthSyncTest {
@@ -84,7 +84,7 @@ class GarthSyncTest {
         assertEquals("Pumpkin", seen.single { it.displayName == "Ada" }.catName)
         assertNull(seen.single { it.displayName == "Ben" }.catName)
 
-        // Off by default: Ben can't open Ada's Garth.
+        // Off by default: Ben can't open Ada's Garden.
         assertEquals(GarthSharing(), ada.garthSharing())
         assertNull(ben.friendGarth(adaId))
 

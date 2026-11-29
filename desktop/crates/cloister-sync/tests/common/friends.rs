@@ -185,7 +185,7 @@ impl<'a> Accounts<'a> {
             .get(0)
     }
 
-    /// The signed-in account's own Garth (`public.garth`).
+    /// The signed-in account's own Garden (`public.garth`).
     pub fn garth(&mut self) -> Value {
         self.tx
             .query_one("select public.garth()", &[])
@@ -193,7 +193,7 @@ impl<'a> Accounts<'a> {
             .get(0)
     }
 
-    /// `account`'s Garth as the signed-in account reads it (`public.friend_garth`): None when
+    /// `account`'s Garden as the signed-in account reads it (`public.friend_garth`): None when
     /// hidden.
     pub fn friend_garth(&mut self, account: &str) -> Option<Value> {
         self.tx

@@ -115,7 +115,7 @@ class CloisterScreenTest {
     fun aFriendsNameOpensTheirGarthOnlyWhileTheyShareIt() = runBlocking {
         val screen = CloisterScreen(utc)
         screen.refresh(Fake(inside(friend("Ada", you = true), friend("Ben"), friend("Cy"))))
-        // Ada shares too, but her own name never opens a Friend's Garth.
+        // Ada shares too, but her own name never opens a Friend's Garden.
         screen.setSharing(setOf("id-Ada", "id-Ben"))
         val (ada, ben, cy) = (screen.page() as CloisterPage.Inside).friends
         assertEquals(false, ada.opensGarth)

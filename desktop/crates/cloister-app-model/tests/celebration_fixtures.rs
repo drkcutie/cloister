@@ -135,7 +135,7 @@ fn run(path: &Path) -> Result<(), String> {
         }
         let garth = garth
             .as_ref()
-            .ok_or_else(|| at("no Garth read yet".into()))?;
+            .ok_or_else(|| at("no Garden read yet".into()))?;
         let file = dir.path().join(format!("{}.json", step.device));
         if step.reopen {
             devices.remove(&step.device);

@@ -1,7 +1,7 @@
-//! A Friend's Garth, opened from their name on the Cloister screen while they share it: their
-//! courtyard alone on the screen, only to look at. Nothing here ranks it, counts it against
+//! A Friend's Garden, opened from their name on the Cloister screen while they share it: their
+//! Garden alone on the screen, only to look at. Nothing here ranks it, counts it against
 //! yours or puts it beside anyone else's (ADR 0006). The page logic is in cloister-app-model
-//! ([`FriendGarth`]); the art is the Garth screen's.
+//! ([`FriendGarth`]); the art is the Garden screen's.
 //!
 //! [`FriendGarth`]: cloister_app_model::FriendGarth
 

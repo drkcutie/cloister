@@ -1,5 +1,5 @@
-//! The Garth screen: your courtyard, every piece it has grown in the order each was earned,
-//! with its Milestones and what grew this week. The backend works the Garth out (ADR 0004,
+//! The Garden screen: every piece it has grown in the order each was earned,
+//! with its Milestones and what grew this week. The backend works the Garden out (ADR 0004,
 //! ADR 0006); this turns it into what the screen shows. The skin draws each piece's art from
 //! its kind ([`piece_kind`]).
 
@@ -48,7 +48,7 @@ pub struct PieceTile {
     pub new_this_week: bool,
 }
 
-/// What the Garth screen shows.
+/// What the Garden screen shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GarthPage {
     /// In the order they were earned.
@@ -61,11 +61,11 @@ pub struct GarthPage {
     pub this_week: Option<String>,
     /// "A Streak of 7, reached Tue 13 Jan."
     pub milestones: Vec<String>,
-    /// Your Cat, living in the Garth, in the pose the backend worked out.
+    /// Your Cat, living in the Garden, in the pose the backend worked out.
     pub cat: CatView,
 }
 
-/// The Garth screen's state: the backend's last Garth and the last notice.
+/// The Garden screen's state: the backend's last Garden and the last notice.
 #[derive(Debug, Clone, Default)]
 pub struct GarthScreen {
     garth: Garth,
@@ -121,16 +121,16 @@ fn count(n: usize) -> String {
     }
 }
 
-/// What the Weekly Review shows of the Garth's growth this week (the Garth's `this_week`).
+/// What the Weekly Review shows of the Garden's growth this week (the Garden's `this_week`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WeekGrowth {
-    /// "Your Garth grew by 2 pieces this week." (as on Android)
+    /// "Your Garden grew by 2 pieces this week." (as on Android)
     pub line: String,
     /// The pieces earned this week, in the order they were earned.
     pub pieces: Vec<PieceTile>,
 }
 
-/// The Garth's growth this week, for the Weekly Review (story 23).
+/// The Garden's growth this week, for the Weekly Review (story 23).
 pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
     let pieces: Vec<PieceTile> = page_of(g, zone)
         .pieces
@@ -141,13 +141,13 @@ pub fn week_growth(g: &Garth, zone: &Zone) -> WeekGrowth {
         "No new pieces this week. Every Deep Hour adds one, and none are ever taken out."
             .to_string()
     } else {
-        format!("Your Garth grew by {} this week.", count(pieces.len()))
+        format!("Your Garden grew by {} this week.", count(pieces.len()))
     };
     WeekGrowth { line, pieces }
 }
 
 impl GarthScreen {
-    /// Re-read the Garth from the backend. Offline, the last one read stays.
+    /// Re-read the Garden from the backend. Offline, the last one read stays.
     pub fn refresh(&mut self, account: &impl GarthAccount) {
         match account.garth() {
             Ok(garth) => {
@@ -156,13 +156,13 @@ impl GarthScreen {
             }
             Err(_) => {
                 self.notice = Some(Notice::what_is_so(
-                    "Offline, still enforcing. Your Garth shows what it held when last online.",
+                    "Offline, still enforcing. Your Garden shows what it held when last online.",
                 ))
             }
         }
     }
 
-    /// The Garth as last read from the backend.
+    /// The Garden as last read from the backend.
     pub fn garth(&self) -> &Garth {
         &self.garth
     }
@@ -172,7 +172,7 @@ impl GarthScreen {
     }
 }
 
-/// What a Garth screen shows of `g`: yours, or a Friend's they share.
+/// What a Garden screen shows of `g`: yours, or a Friend's they share.
 pub(crate) fn page_of(g: &Garth, zone: &Zone) -> GarthPage {
     let pieces: Vec<PieceTile> = g
         .pieces
@@ -191,7 +191,7 @@ pub(crate) fn page_of(g: &Garth, zone: &Zone) -> GarthPage {
     GarthPage {
         cat: cat_view(CatScene::Garth, &g.cat),
         summary: if pieces.is_empty() {
-            "Your Garth grows a piece with every Deep Hour, and never loses one.".into()
+            "Your Garden grows a piece with every Deep Hour, and never loses one.".into()
         } else {
             format!("{} from {} of deep work.", count(pieces.len()), hours(deep))
         },

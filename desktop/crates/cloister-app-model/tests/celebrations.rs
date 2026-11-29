@@ -1,5 +1,5 @@
 //! Celebrations (ADR 0006): which one, if any, is owed now, from the moment on screen, the
-//! backend's Garth (a fake: a plain value) and this Device's record of what it already
+//! backend's Garden (a fake: a plain value) and this Device's record of what it already
 //! celebrated (a file, as on a real Device).
 
 use std::path::PathBuf;
@@ -208,7 +208,7 @@ fn a_late_synced_offline_session_is_still_celebrated_though_earned_earlier() {
     let device = DeviceDir::new();
     let mut celebrations = device.open();
     celebrations.owed(&idle(), &garth(&[("flagstone_1", "2026-01-07T10:00:00Z")]));
-    // An offline Deep Session from the day before syncs: the Garth is worked out again, and
+    // An offline Deep Session from the day before syncs: the Garden is worked out again, and
     // the new piece's earn time is earlier than any already shown here.
     let synced = garth(&[
         ("flagstone_1", "2026-01-06T10:00:00Z"),
@@ -353,11 +353,11 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
     let piece = celebrations
         .owed(&idle(), &garth(&[FIRST, SECOND]))
         .unwrap();
-    assert_eq!(piece.headline, "A herb bed settles into your Garth.");
+    assert_eq!(piece.headline, "A herb bed settles into your Garden.");
     assert_eq!(piece.words, "Good, deep work.");
     assert_eq!(
         piece.announcement,
-        "Deep Session ended. A herb bed was added to your Garth."
+        "Deep Session ended. A herb bed was added to your Garden."
     );
     celebrations.played(&piece);
 
@@ -370,7 +370,7 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
     assert_eq!(milestone.headline, "A Streak of 7.");
     assert_eq!(
         milestone.announcement,
-        "Milestone reached: a Streak of 7. A rare piece was added to your Garth."
+        "Milestone reached: a Streak of 7. A rare piece was added to your Garden."
     );
     celebrations.played(&milestone);
 
@@ -382,16 +382,16 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
     );
     assert_eq!(
         lamps.announcement,
-        "Shutdown complete. The lamps in your Garth are lit and Pumpkin settles in."
+        "Shutdown complete. The lamps in your Garden are lit and Pumpkin settles in."
     );
     celebrations.played(&lamps);
 
     named.this_week = vec!["herb_bed_1".into(), "milestone_7".into()];
     let week = celebrations.owed(&review("2026-01-05"), &named).unwrap();
-    assert_eq!(week.headline, "Your Garth grew by 2 pieces this week.");
+    assert_eq!(week.headline, "Your Garden grew by 2 pieces this week.");
     assert_eq!(
         week.announcement,
-        "Weekly Review. This week your Garth gained a herb bed and a Streak of 7."
+        "Weekly Review. This week your Garden gained a herb bed and a Streak of 7."
     );
     for words in [&week.headline, &week.words] {
         assert!(

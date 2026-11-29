@@ -1,7 +1,7 @@
 //! Seam A against the backend: runs every shared JSON scenario in `fixtures/rules` through the
 //! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
 //! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
-//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garth
+//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garden
 //! scenario in `fixtures/garth` through `public.garth()` (a Friend's, through
 //! `public.friend_garth()`).
 //!
@@ -895,7 +895,7 @@ struct GarthAccount {
     state: Value,
     /// In the scenario's one cloister from then (the first such account is its Host).
     joined_at: Option<String>,
-    /// Shares its Garth with its cloister from the start (by its own `share_garth`).
+    /// Shares its Garden with its cloister from the start (by its own `share_garth`).
     #[serde(default)]
     shares_garth: bool,
 }
@@ -911,7 +911,7 @@ struct GarthStep {
     commands: BTreeMap<String, Vec<Value>>,
     #[serde(default)]
     expect: BTreeMap<String, ExpectGarth>,
-    /// viewer -> account -> that account's Garth as the viewer reads it: null when hidden.
+    /// viewer -> account -> that account's Garden as the viewer reads it: null when hidden.
     #[serde(default)]
     seen_by: BTreeMap<String, BTreeMap<String, Option<ExpectGarth>>>,
 }
@@ -1023,7 +1023,7 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 }
             }
         }
-        // Every account's own Garth this step, to compare with what Friends are shown.
+        // Every account's own Garden this step, to compare with what Friends are shown.
         let mut own: BTreeMap<String, Value> = BTreeMap::new();
         for (account, id) in &ids {
             act_as(&mut tx, id);
@@ -1047,7 +1047,7 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
             if let Some(want) = step.expect.get(account) {
                 check_garth(&garth, want).map_err(|e| at(format!("{account} {e}")))?;
             }
-            // A shared Garth is the Garth alone: your Cat comes with public.garth() only.
+            // A shared Garden is the Garden alone: your Cat comes with public.garth() only.
             let mut garth = garth;
             if let Some(g) = garth.as_object_mut() {
                 g.remove("cat");
@@ -1061,10 +1061,10 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 &[&step.at],
             )
             .unwrap();
-            // The cloister view never carries a Garth, shared or not: it is opened on its own.
+            // The cloister view never carries a Garden, shared or not: it is opened on its own.
             let view = query_json(&mut tx, "select public.cloister_view()", &[]);
             if view.to_string().contains("\"pieces\"") {
-                return Err(at(format!("a Garth in {viewer}'s cloister view: {view}")));
+                return Err(at(format!("a Garden in {viewer}'s cloister view: {view}")));
             }
             for (account, want) in seen {
                 let got = tx
@@ -1074,13 +1074,13 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                     )
                     .map_err(|e| at(db_message(e)))?
                     .get::<_, Option<Value>>(0);
-                let who = format!("{account}'s Garth seen by {viewer}");
+                let who = format!("{account}'s Garden seen by {viewer}");
                 match (want, got) {
                     (None, None) => {}
                     (None, Some(got)) => return Err(at(format!("{who}: want hidden, got {got}"))),
                     (Some(_), None) => return Err(at(format!("{who}: want shown, got hidden"))),
                     (Some(want), Some(got)) => {
-                        // Shared means the very Garth its owner sees, nothing more or less.
+                        // Shared means the very Garden its owner sees, nothing more or less.
                         if got != own[account] {
                             return Err(at(format!(
                                 "{who}:\n {got}\n is not their own\n {}",
@@ -1123,7 +1123,7 @@ fn every_garth_scenario_passes_against_postgres() {
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .collect();
     paths.sort();
-    assert!(!paths.is_empty(), "no Garth fixtures found");
+    assert!(!paths.is_empty(), "no Garden fixtures found");
     let mut client = connect();
     let failures: Vec<String> = paths
         .iter()
@@ -1131,7 +1131,7 @@ fn every_garth_scenario_passes_against_postgres() {
         .collect();
     assert!(
         failures.is_empty(),
-        "{} Garth scenario(s) failed against Postgres:\n{}",
+        "{} Garden scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );

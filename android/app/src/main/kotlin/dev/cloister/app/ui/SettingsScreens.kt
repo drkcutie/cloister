@@ -364,40 +364,40 @@ private fun CloisterPage(device: Device, cloister: CloisterParts, openFriendGart
     val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(GarthSharing()) }
     var notice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    val offline = "Offline, still enforcing. Sharing your Garth needs a connection."
+    val offline = "Offline, still enforcing. Sharing your Garden needs a connection."
     LaunchedEffect(Unit) {
         runCatching { sharing = device.garthSharing() }.onFailure { notice = offline to false }
     }
-    // The cloister's Friends, managed as on the Cloister tab. A name opens a Garth only while its
+    // The cloister's Friends, managed as on the Cloister tab. A name opens a Garden only while its
     // Friend shares it: one at a time, never side by side.
     CloisterBody(device, cloister.feed, cloister.hold, friendsOnly = true) { f ->
         openFriendGarth(CloisterFriend(f.account, f.name, you = false))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Your Garth", style = Type.heading, color = c.ink)
-        SquareCheck("Friends can open my Garth", sharing.you) { on ->
+        Text("Your Garden", style = Type.heading, color = c.ink)
+        SquareCheck("Friends can open my Garden", sharing.you) { on ->
             scope.launch {
                 notice = runCatching { device.setGarthSharing(on) }.fold(
                     { outcome ->
                         if (outcome is CommandOutcome.Accepted) {
                             sharing = runCatching { device.garthSharing() }.getOrDefault(sharing.copy(you = on))
-                            (if (on) "Your Friends can now open your Garth from your name." else "Your Garth is hidden from your cloister again, starting now.") to true
-                        } else "Your Garth's sharing didn't change." to false
+                            (if (on) "Your Friends can now open your Garden from your name." else "Your Garden is hidden from your cloister again, starting now.") to true
+                        } else "Your Garden's sharing didn't change." to false
                     },
                     { offline to false },
                 )
             }
         }
         Text(
-            if (sharing.you) "On: your Friends can open your Garth from your name, to look at, one at a time."
-            else "Off: your Garth is yours alone. Your Receipts are shared either way.",
+            if (sharing.you) "On: your Friends can open your Garden from your name, to look at, one at a time."
+            else "Off: your Garden is yours alone. Your Receipts are shared either way.",
             style = Type.detail, color = c.ink2,
         )
     }
     notice?.let { (text, recorded) -> Notice(text, recorded) }
 }
 
-// --- Cat & Garth -----------------------------------------------------------------------------
+// --- Cat & Garden -----------------------------------------------------------------------------
 
 @Composable
 private fun CatAndGarthPage(device: Device, rewards: Rewards, version: Long) {
@@ -417,7 +417,7 @@ private fun CatAndGarthPage(device: Device, rewards: Rewards, version: Long) {
     }
 }
 
-/** Naming the Cat (blank clears it), on the Cat & Garth page and in onboarding. */
+/** Naming the Cat (blank clears it), on the Cat & Garden page and in onboarding. */
 @Composable
 fun CatNameField(device: Device, rewards: Rewards, current: String?, saveLabel: String, onSaved: () -> Unit = {}) {
     val scope = rememberCoroutineScope()

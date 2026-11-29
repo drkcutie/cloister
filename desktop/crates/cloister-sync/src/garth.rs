@@ -1,4 +1,4 @@
-//! The signed-in account's own Garth (`public.garth`, `fixtures/garth`). The backend derives it
+//! The signed-in account's own Garden (`public.garth`, `fixtures/garth`). The backend derives it
 //! from the account's Deep Sessions and Receipts every time it is read, so it is the same on every
 //! Device and only ever grows; nothing here works it out, works offline or is mirrored.
 //!
@@ -64,7 +64,7 @@ pub struct Milestone {
     pub earned_at: DateTime<Utc>,
 }
 
-/// Sharing your Garth with your cloister, in the backend's JSON form. Off until you share it;
+/// Sharing your Garden with your cloister, in the backend's JSON form. Off until you share it;
 /// both apply at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -74,7 +74,7 @@ pub enum GarthCommand {
 }
 
 impl Device {
-    /// The account's Garth as the backend sees it now.
+    /// The account's Garden as the backend sees it now.
     pub fn garth(&self) -> Result<Garth> {
         let v = self.rpc("garth", json!({}))?;
         serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
@@ -90,20 +90,20 @@ impl Device {
         CommandOutcome::from_answer(&answer)
     }
 
-    /// Share or stop sharing your Garth. Online only: the backend decides.
+    /// Share or stop sharing your Garden. Online only: the backend decides.
     pub fn send_garth(&self, command: GarthCommand) -> Result<CommandOutcome> {
         let answer = self.rpc("command", json!({ "cmd": command }))?;
         CommandOutcome::from_answer(&answer)
     }
 
-    /// The Garth of `account` (a Friend's account id), or None unless they are in your
+    /// The Garden of `account` (a Friend's account id), or None unless they are in your
     /// cloister and share it (`public.friend_garth`).
     pub fn friend_garth(&self, account: &str) -> Result<Option<Garth>> {
         let v = self.rpc("friend_garth", json!({ "account": account }))?;
         serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
     }
 
-    /// Whether you share your Garth, and which Friends in your cloister share theirs (row-level
+    /// Whether you share your Garden, and which Friends in your cloister share theirs (row-level
     /// security shows nobody else's).
     pub fn garth_sharing(&self) -> Result<GarthSharing> {
         #[derive(Deserialize)]
@@ -125,12 +125,12 @@ impl Device {
     }
 }
 
-/// Who shares a Garth, as far as you may know.
+/// Who shares a Garden, as far as you may know.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GarthSharing {
-    /// Your cloister can open your Garth.
+    /// Your cloister can open your Garden.
     pub you: bool,
-    /// The account ids of the Friends in your cloister whose Garth you can open.
+    /// The account ids of the Friends in your cloister whose Garden you can open.
     pub friends: Vec<String>,
 }
 

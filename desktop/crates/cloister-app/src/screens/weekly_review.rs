@@ -1,8 +1,8 @@
 //! Weekly Review: the Deep Hours scoreboard. A well fills toward the weekly target, a bar per
 //! day, the depth trend as squares along the Depth ramp, and the week's record (Missed Rituals,
 //! Shutdown Delays used, Breaches) in brass. No percentages, no streaks. Under it, what the
-//! Garth gained this week. The ritual's Weekly Review step draws the same [`scoreboard`] and
-//! Garth growth.
+//! Garden gained this week. The ritual's Weekly Review step draws the same [`scoreboard`] and
+//! Garden growth.
 
 use cloister_app_model::{scoreboard as board_of, week_growth, Notice, Scoreboard};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -43,7 +43,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     match this.cloister.read(cx).signed_in_device() {
         Some(device) => {
             let state = device.state().unwrap_or_default();
-            // The Garth as last read (showing this screen re-reads it); offline, its notice.
+            // The Garden as last read (showing this screen re-reads it); offline, its notice.
             let growth = match &this.garth_screen.notice {
                 None => super::garth::week_growth(
                     &p,

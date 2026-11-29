@@ -66,7 +66,7 @@ interface Actions {
 }
 
 enum class Tab(val label: String) {
-    Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Garth("Garth"), Settings("Settings"),
+    Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Garth("Garden"), Settings("Settings"),
 }
 
 /** The cloister's parts of the process: the followed view, a held invite, and "show the cloister". */
@@ -199,7 +199,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
 
 /**
  * Plays what is owed now, if anything, over every screen (the model decides: [Rewards]): re-reads
- * the Garth when the account changes or the moment does, plays one celebration and its sound,
+ * the Garden when the account changes or the moment does, plays one celebration and its sound,
  * and once it is dismissed looks again (a Milestone plays before the Deep Session it came with,
  * and both before the lamps).
  */
@@ -211,7 +211,7 @@ private fun CelebrationHost(rewards: dev.cloister.app.Rewards, version: Long, mo
     val garth by rewards.garth.collectAsState()
     LaunchedEffect(version, moment, dismissed) {
         if (playing != null) return@LaunchedEffect
-        val g = rewards.refresh() ?: return@LaunchedEffect // offline: nothing decided from a stale Garth
+        val g = rewards.refresh() ?: return@LaunchedEffect // offline: nothing decided from a stale Garden
         val m = moment.copy(reduceMotion = reduceMotion(context))
         playing = rewards.celebrations.owed(m, g)?.also { rewards.sounds.play(it, m, rewards.speaker) }
     }

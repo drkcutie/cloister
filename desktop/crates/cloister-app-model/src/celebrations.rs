@@ -1,10 +1,10 @@
 //! Celebrations (ADR 0006): which one, if any, should play now. Four moments earn one: a
-//! Deep Session ended (its new piece settles into the Garth), Shutdown complete (the lamps
+//! Deep Session ended (its new piece settles into the Garden), Shutdown complete (the lamps
 //! light and the Cat settles), the Weekly Review (a look over the week's new pieces) and a
 //! Milestone reached. Each plays at most once on each Device, never while a Block runs, and one
 //! owed by work on another Device plays the next time this one opens.
 //!
-//! The backend keeps no celebration state: it gives the Garth's pieces and when each was
+//! The backend keeps no celebration state: it gives the Garden's pieces and when each was
 //! earned. What is owed is decided here from the pieces this Device has not celebrated yet,
 //! by id, not by earn time, because a Deep Session recorded offline and synced late earns its
 //! pieces at an earlier time than pieces already shown.
@@ -47,7 +47,7 @@ pub struct Celebration {
     pub day: Option<NaiveDate>,
     /// Full motion, or a simple fade (the system's reduce-motion setting).
     pub motion: Motion,
-    /// "A herb bed settles into your Garth."
+    /// "A herb bed settles into your Garden."
     pub headline: String,
     /// The warm line under it: "Good, deep work."
     pub words: String,
@@ -79,24 +79,24 @@ fn words(
         CelebrationKind::DeepSessionEnded => (
             if count == 1 {
                 format!(
-                    "{} settles into your Garth.",
+                    "{} settles into your Garden.",
                     capitalised(&listed(labels(pieces)))
                 )
             } else {
-                format!("{count} new pieces settle into your Garth.")
+                format!("{count} new pieces settle into your Garden.")
             },
             "Good, deep work.".into(),
             format!(
-                "Deep Session ended. {} {} added to your Garth.",
+                "Deep Session ended. {} {} added to your Garden.",
                 capitalised(&listed(labels(pieces))),
                 if count == 1 { "was" } else { "were" }
             ),
         ),
         CelebrationKind::MilestoneReached => (
             format!("{}.", capitalised(&listed(labels(pieces)))),
-            "A rare piece joins your Garth, and it stays for good.".into(),
+            "A rare piece joins your Garden, and it stays for good.".into(),
             format!(
-                "Milestone reached: {}. A rare piece was added to your Garth.",
+                "Milestone reached: {}. A rare piece was added to your Garden.",
                 listed(labels(pieces))
             ),
         ),
@@ -107,19 +107,19 @@ fn words(
                 cat.unwrap_or("Your Cat")
             ),
             format!(
-                "Shutdown complete. The lamps in your Garth are lit and {} settles in.",
+                "Shutdown complete. The lamps in your Garden are lit and {} settles in.",
                 cat.unwrap_or("your Cat")
             ),
         ),
         CelebrationKind::WeeklyReview => (
             if count == 1 {
-                "Your Garth grew by 1 piece this week.".into()
+                "Your Garden grew by 1 piece this week.".into()
             } else {
-                format!("Your Garth grew by {count} pieces this week.")
+                format!("Your Garden grew by {count} pieces this week.")
             },
             "A week of deep work, and every piece of it stays.".into(),
             format!(
-                "Weekly Review. This week your Garth gained {}.",
+                "Weekly Review. This week your Garden gained {}.",
                 listed(labels(pieces))
             ),
         ),
@@ -177,8 +177,8 @@ impl Moment {
 /// What this Device has already celebrated, kept in a small JSON file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Celebrated {
-    /// Every piece id already shown settling into the Garth (or seen when this Device first
-    /// read the Garth).
+    /// Every piece id already shown settling into the Garden (or seen when this Device first
+    /// read the Garden).
     #[serde(default)]
     pieces: BTreeSet<String>,
     /// Ritual dates whose "Shutdown complete" has played.
@@ -207,7 +207,7 @@ fn read(path: &std::path::Path) -> Option<Celebrated> {
 #[derive(Debug, Clone)]
 pub struct Celebrations {
     path: PathBuf,
-    /// None until this Device first sees a Garth.
+    /// None until this Device first sees a Garden.
     celebrated: Option<Celebrated>,
 }
 
@@ -231,7 +231,7 @@ impl Celebrations {
     }
 
     /// The celebration owed now, if any, highest first: a Milestone reached, a Deep Session
-    /// ended, Shutdown complete, the Weekly Review. The first Garth this Device sees is its
+    /// ended, Shutdown complete, the Weekly Review. The first Garden this Device sees is its
     /// starting point: what grew before is not replayed.
     pub fn owed(&mut self, moment: &Moment, garth: &Garth) -> Option<Celebration> {
         // The main window and the ritual kiosk are separate processes on one Device: what

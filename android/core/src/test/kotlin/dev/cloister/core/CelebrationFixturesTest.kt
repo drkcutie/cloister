@@ -82,7 +82,7 @@ class CelebrationFixturesTest {
             val stepUnknown = step.keys - setOf("device", "reopen", "moment", "garth", "owed", "play")
             if (stepUnknown.isNotEmpty()) return at("unknown keys $stepUnknown")
             step["garth"]?.let { garth = Garth.fromJson(it) }
-            val g = garth ?: return at("no Garth read yet")
+            val g = garth ?: return at("no Garden read yet")
             val device = step["device"]?.jsonPrimitive?.content ?: "this"
             if (step.flag("reopen")) devices.remove(device)
             val celebrations = devices.getOrPut(device) { Celebrations(File(dir, "$device.json")) }

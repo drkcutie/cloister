@@ -1,4 +1,4 @@
-//! The Garth screen: the backend's Garth (`public.garth`) as the screen shows it, with a fake
+//! The Garden screen: the backend's Garden (`public.garth`) as the screen shows it, with a fake
 //! account standing in for the signed-in Device.
 
 use std::cell::RefCell;
@@ -20,7 +20,7 @@ fn piece(id: &str, earned_at: &str) -> GarthPiece {
     }
 }
 
-/// The account: answers with its Garth, or is offline.
+/// The account: answers with its Garden, or is offline.
 struct Fake(RefCell<Result<Garth, String>>);
 
 impl GarthAccount for Fake {
@@ -116,7 +116,7 @@ fn an_empty_garth_says_how_it_grows_and_never_scolds() {
     assert!(page.pieces.is_empty());
     assert_eq!(
         page.summary,
-        "Your Garth grows a piece with every Deep Hour, and never loses one."
+        "Your Garden grows a piece with every Deep Hour, and never loses one."
     );
     assert_eq!(page.next_piece, "15m of deep work to the next piece.");
     assert_eq!(page.this_week, None, "no week line when nothing grew");
@@ -143,7 +143,7 @@ fn offline_the_garth_last_read_stays_with_a_calm_notice() {
 #[test]
 fn the_weekly_review_shows_what_the_garth_grew_this_week() {
     let growth = week_growth(&grown(), &Zone::Utc);
-    assert_eq!(growth.line, "Your Garth grew by 3 pieces this week.");
+    assert_eq!(growth.line, "Your Garden grew by 3 pieces this week.");
     let ids: Vec<_> = growth.pieces.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["climbing_rose_1", "milestone_7", "flagstone_2"]);
     assert!(growth.pieces.iter().all(|p| p.new_this_week));
@@ -155,10 +155,10 @@ fn the_weekly_review_shows_what_the_garth_grew_this_week() {
     };
     assert_eq!(
         week_growth(&one, &Zone::Utc).line,
-        "Your Garth grew by 1 piece this week."
+        "Your Garden grew by 1 piece this week."
     );
 
-    // A week that grew nothing says what is so; nothing in the Garth goes.
+    // A week that grew nothing says what is so; nothing in the Garden goes.
     let quiet = Garth {
         this_week: vec![],
         ..grown()

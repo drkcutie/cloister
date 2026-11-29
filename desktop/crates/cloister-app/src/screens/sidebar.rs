@@ -76,7 +76,7 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> D
                 .child(item(Screen::Today, "Today", cx))
                 .child(item(Screen::DayPlan, "Day Plan", cx))
                 .child(item(Screen::WeeklyReview, "Weekly Review", cx))
-                .child(item(Screen::Garth, "Garth", cx))
+                .child(item(Screen::Garth, "Garden", cx))
                 .child(item(Screen::Cloister, "Cloister", cx)),
         )
         .child(

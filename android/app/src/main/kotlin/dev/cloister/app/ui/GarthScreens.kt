@@ -30,21 +30,21 @@ import dev.cloister.sync.Device
 import dev.cloister.sync.friendGarth
 import java.time.ZoneId
 
-/** Your Garth: every piece in the order it was earned, its Milestones, this week's growth and the Cat. */
+/** Your Garden: every piece in the order it was earned, its Milestones, this week's growth and the Cat. */
 @Composable
 fun GarthScreen(rewards: Rewards, version: Long) {
     val garth by rewards.garth.collectAsState()
     var offline by remember { mutableStateOf(false) }
     LaunchedEffect(version) { offline = rewards.refresh() == null }
     Page {
-        Eyebrow("Garth")
-        Text("Your Garth", style = Type.title, color = LocalColors.current.ink, modifier = Modifier.semantics { heading() })
-        if (offline) Notice("Offline, still enforcing. Your Garth shows what it held when last online.")
+        Eyebrow("Garden")
+        Text("Your Garden", style = Type.title, color = LocalColors.current.ink, modifier = Modifier.semantics { heading() })
+        if (offline) Notice("Offline, still enforcing. Your Garden shows what it held when last online.")
         garth?.let { GarthBody(GarthPage.of(it, ZoneId.systemDefault())) }
     }
 }
 
-/** A Friend's Garth they share, opened from their name: alone on the screen, only to look at. */
+/** A Friend's Garden they share, opened from their name: alone on the screen, only to look at. */
 @Composable
 fun FriendGarthScreen(device: Device, account: String, name: String, back: () -> Unit) {
     val c = LocalColors.current
@@ -52,8 +52,8 @@ fun FriendGarthScreen(device: Device, account: String, name: String, back: () ->
     var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(account) {
         runCatching { device.friendGarth(account) }.fold(
-            { garth = it; notice = if (it == null) "$name's Garth is private." else null },
-            { notice = "Offline, still enforcing. A Friend's Garth needs a connection." },
+            { garth = it; notice = if (it == null) "$name's Garden is private." else null },
+            { notice = "Offline, still enforcing. A Friend's Garden needs a connection." },
         )
     }
     Page {
@@ -101,8 +101,8 @@ private fun GarthBody(page: GarthPage) {
 }
 
 /**
- * What the Garth gained this week (story 23), for the Weekly Review: the backend's `this_week`
- * pieces with their art. Nothing shows until the Garth has been read.
+ * What the Garden gained this week (story 23), for the Weekly Review: the backend's `this_week`
+ * pieces with their art. Nothing shows until the Garden has been read.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -110,7 +110,7 @@ fun WeekGrowthSection(garth: Garth?) {
     val c = LocalColors.current
     val growth = remember(garth) { garth?.let(WeekGrowth::of) } ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Eyebrow("Your Garth this week", c.ink2)
+        Eyebrow("Your Garden this week", c.ink2)
         Text(growth.line, style = Type.body, color = c.ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (piece in growth.pieces) {

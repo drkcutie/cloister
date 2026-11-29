@@ -6,7 +6,7 @@
 //! brass-numbered), with the Shutdown Delay at hand while one is left; the others say where the ritual is. Once a
 //! second it asks cloisterd whether the ritual is still due, and quits when it isn't
 //! (completed here or on another Device, or lapsed at Workday Start). Completing hands the
-//! account's records to cloisterd at once. Then the Garth's lamps light and the Cat curls up
+//! account's records to cloisterd at once. Then the Garden's lamps light and the Cat curls up
 //! ("Shutdown complete", ADR 0006; a Milestone reached today plays first), and the window goes
 //! once that is dismissed, with one click or one key. The Weekly Review step opens with its
 //! look over the week's new pieces.
@@ -133,14 +133,14 @@ pub struct RitualView {
     hold: Hold,
     hold_focus: FocusHandle,
     started: Instant,
-    /// This Device's celebrations, the one playing, and the Garth (with the Cat) it reads.
+    /// This Device's celebrations, the one playing, and the Garden (with the Cat) it reads.
     celebrations: Celebrations,
     celebrating: Option<Celebration>,
     celebration_focus: FocusHandle,
     /// Whether celebrations sound on this Device.
     sounds: Sounds,
     garth: Garth,
-    /// The Garth was read from the backend (offline, the Weekly Review shows no growth).
+    /// The Garden was read from the backend (offline, the Weekly Review shows no growth).
     garth_read: bool,
     /// When the ritual was completed here: the window stays for its celebration.
     completed: Option<Instant>,
@@ -316,13 +316,13 @@ impl RitualView {
         cx.notify();
     }
 
-    /// Re-read the Garth and play what is owed at `moment`, if anything (the model decides).
+    /// Re-read the Garden and play what is owed at `moment`, if anything (the model decides).
     fn celebrate(&mut self, moment: Moment, window: &mut Window, cx: &mut Cx) {
         let Plans::Device(device) = &self.plans else {
             return;
         };
         let Ok(garth) = device.garth() else {
-            // Offline: nothing is decided from a Garth that isn't current.
+            // Offline: nothing is decided from a Garden that isn't current.
             return;
         };
         self.garth = garth;

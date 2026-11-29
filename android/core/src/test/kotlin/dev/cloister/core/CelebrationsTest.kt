@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * Celebrations (ADR 0006), as on the desktop: which one, if any, is owed now, from the moment on
- * screen, the backend's Garth (a plain value) and this Device's record of what it already
+ * screen, the backend's Garden (a plain value) and this Device's record of what it already
  * celebrated (a file, as on a real phone).
  */
 class CelebrationsTest {
@@ -196,28 +196,28 @@ class CelebrationsTest {
         val celebrations = DeviceDir().open()
         celebrations.owed(idle, garth(first))
         val piece = celebrations.owed(idle, garth(first, second))!!
-        assertEquals("A herb bed settles into your Garth.", piece.headline)
+        assertEquals("A herb bed settles into your Garden.", piece.headline)
         assertEquals("Good, deep work.", piece.words)
-        assertEquals("Deep Session ended. A herb bed was added to your Garth.", piece.announcement)
+        assertEquals("Deep Session ended. A herb bed was added to your Garden.", piece.announcement)
         celebrations.played(piece)
 
         var named = milestoneGarth().copy(cat = Cat("Pumpkin"))
         val milestone = celebrations.owed(idle, named)!!
         assertEquals("A Streak of 7.", milestone.headline)
-        assertEquals("A rare piece joins your Garth, and it stays for good.", milestone.words)
-        assertEquals("Milestone reached: a Streak of 7. A rare piece was added to your Garth.", milestone.announcement)
+        assertEquals("A rare piece joins your Garden, and it stays for good.", milestone.words)
+        assertEquals("Milestone reached: a Streak of 7. A rare piece was added to your Garden.", milestone.announcement)
         celebrations.played(milestone)
 
         val lamps = celebrations.owed(shutdown("2026-01-06"), named)!!
         assertEquals("Shutdown complete. The lamps are lit.", lamps.headline)
         assertEquals("Pumpkin settles in for the night. Well done today.", lamps.words)
-        assertEquals("Shutdown complete. The lamps in your Garth are lit and Pumpkin settles in.", lamps.announcement)
+        assertEquals("Shutdown complete. The lamps in your Garden are lit and Pumpkin settles in.", lamps.announcement)
         celebrations.played(lamps)
 
         named = named.copy(thisWeek = listOf("herb_bed_1", "milestone_7"))
         val week = celebrations.owed(review("2026-01-05"), named)!!
-        assertEquals("Your Garth grew by 2 pieces this week.", week.headline)
-        assertEquals("Weekly Review. This week your Garth gained a herb bed and a Streak of 7.", week.announcement)
+        assertEquals("Your Garden grew by 2 pieces this week.", week.headline)
+        assertEquals("Weekly Review. This week your Garden gained a herb bed and a Streak of 7.", week.announcement)
         for (words in listOf(week.headline, week.words)) assertFalse(words, "only" in words || "failed" in words)
     }
 
@@ -226,8 +226,8 @@ class CelebrationsTest {
         val celebrations = DeviceDir().open()
         celebrations.owed(idle, garth(first))
         val owed = celebrations.owed(idle, garth(first, second, "olive_tree_1" to "2026-01-06T11:00:00Z"))!!
-        assertEquals("2 new pieces settle into your Garth.", owed.headline)
-        assertEquals("Deep Session ended. A herb bed and an olive tree were added to your Garth.", owed.announcement)
+        assertEquals("2 new pieces settle into your Garden.", owed.headline)
+        assertEquals("Deep Session ended. A herb bed and an olive tree were added to your Garden.", owed.announcement)
     }
 
     @Test

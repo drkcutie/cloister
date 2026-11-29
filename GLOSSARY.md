@@ -54,7 +54,7 @@ _Avoid_: Time block, block, event
 
 **Schedule**:
 A recurring template, such as "weekdays 08:00–11:00 deep", that fills in the draft **Day Plan** during the **Shutdown Ritual**.
-_Avoid_: Recurring block, routine
+_Avoid_: Recurring block, routine, repeating Day Plan
 
 **Planned Deep Minutes**:
 The total length of deep Slots on a day. It only goes up: adding a deep Slot raises it, and nothing lowers it. Slots can move to other times.
@@ -152,14 +152,14 @@ _Avoid_: Admin, owner, founder, abbot
 
 ### Reward
 
-**Garth**:
-Your own cloister courtyard, which grows a piece at a time with your **Deep Hours**, whatever their **Depth Rating**. Nothing is ever taken out of it. **Friends** can see it only if you choose to share it.
-_Avoid_: Garden, base, world, collection
+**Garden**:
+Your own garden, which grows a piece at a time with your **Deep Hours**, whatever their **Depth Rating**. Nothing is ever taken out of it. **Friends** can see it only if you choose to share it.
+_Avoid_: Garth, courtyard, base, world, collection
 
 **Cat**:
-The companion who lives in your **Garth**. It responds to what you did and never to what you didn't: after a **Fell Off** day or a **Breach** it is simply asleep or away. You can give yours a name.
+The companion who lives in your **Garden** and keeps you company throughout Cloister. It responds to what you did and never to what you didn't: after a **Fell Off** day or a **Breach** it is simply asleep or away. You can give yours a name.
 _Avoid_: Mascot, pet, buddy, avatar
 
 **Milestone**:
-A **Streak** length that adds a rare piece to your **Garth**. The piece stays even after the Streak ends.
+A **Streak** length that adds a rare piece to your **Garden**. The piece stays even after the Streak ends.
 _Avoid_: Achievement, badge, trophy

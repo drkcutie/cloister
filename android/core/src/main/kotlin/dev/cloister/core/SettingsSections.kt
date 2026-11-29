@@ -31,11 +31,11 @@ enum class SettingsSection(val title: String, val line: String, val fields: List
     ),
     Cloister(
         "Cloister",
-        "Your Friends, and whether they can open your Garth.",
+        "Your Friends, and whether they can open your Garden.",
         listOf(SettingsField.Friends, SettingsField.GarthSharing),
     ),
     CatAndGarth(
-        "Cat & Garth",
+        "Cat & Garden",
         "Your Cat's name, kept on every Device, and whether Cloister sounds on this one.",
         listOf(SettingsField.CatName, SettingsField.Sound),
     ),

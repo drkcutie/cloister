@@ -1,4 +1,4 @@
-//! The Cat & Garth settings page: your Cat's name, kept with your account so it is the same on
+//! The Cat & Garden settings page: your Cat's name, kept with your account so it is the same on
 //! every Device, and the one switch for Cloister's sounds, kept on this Device (so it shows
 //! signed out too). The forms are cloister-app-model's [`CatNameForm`] and [`Sounds`].
 //!

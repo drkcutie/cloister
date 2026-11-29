@@ -1,5 +1,5 @@
-//! Sharing your Garth with your cloister, and opening a Friend's: the Cloister settings page's
-//! switch and the view-only Friend's Garth, with a fake account standing in for the signed-in
+//! Sharing your Garden with your cloister, and opening a Friend's: the Cloister settings page's
+//! switch and the view-only Friend's Garden, with a fake account standing in for the signed-in
 //! Device (the backend decides who sees what; `cloister_garth.rs` pins that).
 
 use std::cell::RefCell;
@@ -19,7 +19,7 @@ fn t(s: &str) -> DateTime<Utc> {
 }
 
 /// The backend as far as these screens see it: whether you share, which Friends share, and
-/// each Friend's Garth. `online: false` answers nothing.
+/// each Friend's Garden. `online: false` answers nothing.
 struct Fake {
     you_share: RefCell<bool>,
     friends_sharing: RefCell<Vec<String>>,
@@ -107,7 +107,7 @@ fn the_cloister_page_holds_your_friends_and_the_garth_sharing_switch() {
     assert_eq!(SettingsSection::Cloister.fields(), [Friends, GarthSharing]);
     assert_eq!(
         SettingsSection::Cloister.line(),
-        "Your Friends, and whether they can open your Garth."
+        "Your Friends, and whether they can open your Garden."
     );
 }
 
@@ -119,7 +119,7 @@ fn sharing_is_off_until_you_turn_it_on_and_each_way_applies_at_once() {
     assert!(!page.shares(), "off by default (ADR 0006)");
     assert_eq!(
         page.switch_line(),
-        "Off: your Garth is yours alone. Your Receipts are shared either way."
+        "Off: your Garden is yours alone. Your Receipts are shared either way."
     );
 
     page.set_sharing(&account, true);
@@ -129,18 +129,18 @@ fn sharing_is_off_until_you_turn_it_on_and_each_way_applies_at_once() {
     assert_eq!(notice.kind, NoticeKind::Recorded);
     assert_eq!(
         notice.text,
-        "Your Friends can now open your Garth from your name."
+        "Your Friends can now open your Garden from your name."
     );
     assert_eq!(
         page.switch_line(),
-        "On: your Friends can open your Garth from your name, to look at, one at a time."
+        "On: your Friends can open your Garden from your name, to look at, one at a time."
     );
 
     page.set_sharing(&account, false);
     assert!(!page.shares());
     assert_eq!(
         page.notice.clone().unwrap().text,
-        "Your Garth is hidden from your cloister again, starting now."
+        "Your Garden is hidden from your cloister again, starting now."
     );
     assert_eq!(
         *account.sent.borrow(),
@@ -160,7 +160,7 @@ fn offline_or_refused_the_switch_stays_where_the_backend_has_it() {
     assert_eq!(notice.kind, NoticeKind::WhatIsSo);
     assert_eq!(
         notice.text,
-        "Offline, still enforcing. Sharing your Garth needs a connection."
+        "Offline, still enforcing. Sharing your Garden needs a connection."
     );
 
     let refusing = Fake {
@@ -172,7 +172,7 @@ fn offline_or_refused_the_switch_stays_where_the_backend_has_it() {
     assert!(!page.shares());
     assert_eq!(
         page.notice.clone().unwrap().text,
-        "Your Garth's sharing didn't change."
+        "Your Garden's sharing didn't change."
     );
 }
 
@@ -230,7 +230,7 @@ fn cloister_of_three() -> CloisterScreen {
 fn the_cloister_screen_decides_whose_name_opens_their_garth_and_opens_it() {
     let account = Fake::new();
     account.friends_sharing.borrow_mut().push("ana-id".into());
-    // Even if the backend listed your own account, your own name doesn't open a Friend's Garth.
+    // Even if the backend listed your own account, your own name doesn't open a Friend's Garden.
     account.friends_sharing.borrow_mut().push("you-id".into());
     let mut sharing = CloisterSettings::default();
     sharing.refresh(&account);
@@ -247,7 +247,7 @@ fn the_cloister_screen_decides_whose_name_opens_their_garth_and_opens_it() {
     let ana = screen
         .open_garth(&account, &sharing, "ana-id")
         .expect("Ana shares");
-    assert_eq!(ana.title(), "Ana's Garth");
+    assert_eq!(ana.title(), "Ana's Garden");
     assert!(ana.page(&Zone::Utc).is_some());
     assert!(screen.open_garth(&account, &sharing, "ben-id").is_none());
     assert!(screen.open_garth(&account, &sharing, "you-id").is_none());
@@ -259,10 +259,10 @@ fn a_friends_shared_garth_opens_on_its_own_to_look_at() {
     let account = Fake::new();
     account.friends_sharing.borrow_mut().push("ana-id".into());
     let friend = FriendGarth::open(&account, "ana-id", "Ana");
-    assert_eq!(friend.title(), "Ana's Garth");
+    assert_eq!(friend.title(), "Ana's Garden");
     assert_eq!(
         friend.line(),
-        "Shared by Ana. Only to look at: Garths are never compared."
+        "Shared by Ana. Only to look at: Gardens are never compared."
     );
     let page = friend.page(&Zone::Utc).expect("shared");
     let ids: Vec<_> = page.pieces.iter().map(|p| p.id.as_str()).collect();
@@ -279,7 +279,7 @@ fn a_garth_no_longer_shared_shows_nothing_of_it() {
     assert_eq!(friend.page(&Zone::Utc), None);
     assert_eq!(
         friend.notice.clone().unwrap().text,
-        "Ana's Garth is private."
+        "Ana's Garden is private."
     );
 
     *account.online.borrow_mut() = false;
@@ -287,6 +287,6 @@ fn a_garth_no_longer_shared_shows_nothing_of_it() {
     assert_eq!(friend.page(&Zone::Utc), None);
     assert_eq!(
         friend.notice.clone().unwrap().text,
-        "Offline, still enforcing. A Friend's Garth needs a connection."
+        "Offline, still enforcing. A Friend's Garden needs a connection."
     );
 }
