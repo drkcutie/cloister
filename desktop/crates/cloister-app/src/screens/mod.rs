@@ -1,5 +1,6 @@
 //! The main window. One view, [`MainView`], draws where the app model's [`Navigation`] is:
 //! Today (Begin, with the Depth Rating prompt when one is owed, or the running Deep Session),
+//! the Schedule (your repeating week),
 //! the Day Plan, the Weekly Review, the Garden, the cloister (or a Friend's shared Garden opened
 //! from it), or Settings on one of its tabs (Workday, Blocking, Cloister, Cat & Garden,
 //! Devices & Account). A celebration, when one is owed, plays over whichever is showing.
@@ -22,6 +23,7 @@ mod friend_garden;
 pub(crate) mod garden;
 mod onboarding;
 mod rating;
+mod schedule;
 mod session;
 mod settings;
 mod sidebar;
@@ -62,6 +64,8 @@ pub struct MainView {
     /// The Quit-Social Block's "can't be undone" confirmation is showing.
     confirm_quit_social: bool,
     day_plan: Option<Entity<day_plan::DayPlanView>>,
+    /// The Schedule screen while it is open (reopened each time it is shown).
+    schedule: Option<(Entity<schedule::ScheduleView>, Subscription)>,
     /// The Settings form while that screen is open (reopened each time it is shown).
     settings: Option<SettingsForm>,
     settings_time_zone: Entity<InputState>,
@@ -186,6 +190,7 @@ impl MainView {
             extra,
             confirm_quit_social: false,
             day_plan: None,
+            schedule: None,
             settings: None,
             settings_time_zone,
             settings_notice: None,
@@ -246,6 +251,10 @@ impl MainView {
         self.nav = nav;
         let screen = nav.screen();
         let tab = nav.settings_tab();
+        self.schedule = None;
+        if screen == Screen::Schedule {
+            self.open_schedule(window, cx);
+        }
         if screen == Screen::DayPlan && self.day_plan.is_none() {
             self.day_plan = Some(cx.new(|cx| day_plan::DayPlanView::new(window, cx)));
         }
@@ -303,6 +312,26 @@ impl MainView {
         self.moving = None;
         self.picking_app = false;
         self.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
+    }
+
+    /// The Schedule screen, opened on the account as last synced.
+    fn open_schedule(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<schedule::ScheduleView> {
+        let device = self.cloister.read(cx).signed_in_device().cloned();
+        let view = cx.new(|cx| schedule::ScheduleView::new(device, window, cx));
+        // Its "Settings ▸ Workday" link.
+        let open_workday = cx.subscribe_in(
+            &view,
+            window,
+            |this, _, _: &schedule::OpenWorkday, window, cx| {
+                this.show_tab(SettingsSection::Workday, window, cx)
+            },
+        );
+        self.schedule = Some((view.clone(), open_workday));
+        view
     }
 
     fn save_cat_name(&mut self, cx: &mut Context<Self>) {
@@ -530,6 +559,16 @@ impl Render for MainView {
                 root.child(ui::fade_in(
                     SharedString::from(format!("settings-{}", tab.title())),
                     sidebar::with_sidebar(self, &view, page, cx),
+                ))
+            }
+            (Screen::Schedule, _) => {
+                let schedule = match self.schedule.as_ref() {
+                    Some((view, _)) => view.clone(),
+                    None => self.open_schedule(window, cx),
+                };
+                root.child(ui::fade_in(
+                    "schedule",
+                    sidebar::with_sidebar(self, &view, div().child(schedule), cx),
                 ))
             }
             (Screen::WeeklyReview, _) => {
