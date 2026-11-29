@@ -64,7 +64,10 @@ fn a_bell_rings_once_per_fell_off_receipt_and_never_on_locked_in_or_rest_days() 
     db.expect(ring(&ada, "2026-01-06"), Some("bell_already_rung"));
     db.expect(ring(&ada, "2026-01-07"), Some("bell_not_allowed"));
     db.expect(ring(&ben, "2026-01-06"), Some("invalid_command"));
-    db.expect(ring("not-an-account", "2026-01-06"), Some("invalid_command"));
+    db.expect(
+        ring("not-an-account", "2026-01-06"),
+        Some("invalid_command"),
+    );
     db.expect(
         json!({"type": "ring_bell", "friend": ada, "date": "Tuesday"}),
         Some("invalid_command"),

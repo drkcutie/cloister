@@ -30,8 +30,8 @@ pub use blocklists::{
 };
 pub use cat::{cat, pose_words, CatRow};
 pub use cloister::{
-    bell_notifications, cloister_refusal, parse_invite, CloisterAccount, CloisterPage, CloisterScreen, FriendRow,
-    InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
+    bell_notifications, cloister_refusal, parse_invite, CloisterAccount, CloisterPage,
+    CloisterScreen, FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
 };
 pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP_MINUTES};
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};

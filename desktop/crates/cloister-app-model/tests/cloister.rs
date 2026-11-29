@@ -7,9 +7,9 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
-    bell_notifications, cat, parse_invite, verdict_line, BellState, CloisterAccount,
-    CloisterPage, CloisterScreen, FriendRow, InviteHold, NoticeKind, ReceiptVerdict, Zone,
-    FRIENDS_SEE, NEVER_SHARED,
+    bell_notifications, cat, parse_invite, verdict_line, BellState, CloisterAccount, CloisterPage,
+    CloisterScreen, FriendRow, InviteHold, NoticeKind, ReceiptVerdict, Zone, FRIENDS_SEE,
+    NEVER_SHARED,
 };
 use cloister_sync::{
     Bell, CloisterCommand, CloisterInfo, CloisterView, CommandOutcome, Friend, Invite,
@@ -587,9 +587,30 @@ fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
     let mut ben = friend("b", "Ben", false, false);
     ben.receipts = vec![
         rest_day("2026-01-10", "rest_day_1"),
-        workday("2026-01-09", Verdict::FellOff, "fell_off_2", (10, 60), ReceiptRitual::Missed, false),
-        workday("2026-01-08", Verdict::LockedIn, "locked_in_1", (60, 60), ReceiptRitual::Completed, false),
-        workday("2026-01-07", Verdict::FellOff, "fell_off_3", (0, 60), ReceiptRitual::Completed, false),
+        workday(
+            "2026-01-09",
+            Verdict::FellOff,
+            "fell_off_2",
+            (10, 60),
+            ReceiptRitual::Missed,
+            false,
+        ),
+        workday(
+            "2026-01-08",
+            Verdict::LockedIn,
+            "locked_in_1",
+            (60, 60),
+            ReceiptRitual::Completed,
+            false,
+        ),
+        workday(
+            "2026-01-07",
+            Verdict::FellOff,
+            "fell_off_3",
+            (0, 60),
+            ReceiptRitual::Completed,
+            false,
+        ),
     ];
     ben.you_rang = vec!["2026-01-07".parse().unwrap()];
     let mut ada = friend("a", "Ada", true, true);
@@ -609,7 +630,12 @@ fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
     let bells: Vec<_> = rows[1].history.iter().map(|r| r.bell).collect();
     assert_eq!(
         bells,
-        [BellState::None, BellState::Ring, BellState::None, BellState::Rung]
+        [
+            BellState::None,
+            BellState::Ring,
+            BellState::None,
+            BellState::Rung
+        ]
     );
 
     screen.ring(&fake, "b", "2026-01-09".parse().unwrap());
@@ -635,12 +661,14 @@ fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
 #[test]
 fn being_rung_is_a_notification_naming_who_rang_once() {
     let before = CloisterView::default();
-    let mut after = CloisterView::default();
-    after.bells = vec![Bell {
-        by: "Ben".into(),
-        date: "2026-01-09".parse().unwrap(),
-        rung_at: t("2026-01-10T10:00:00Z"),
-    }];
+    let after = CloisterView {
+        bells: vec![Bell {
+            by: "Ben".into(),
+            date: "2026-01-09".parse().unwrap(),
+            rung_at: t("2026-01-10T10:00:00Z"),
+        }],
+        ..CloisterView::default()
+    };
     assert_eq!(
         bell_notifications(&before, &after),
         ["Ben rang your Bell for Fri 9 Jan."]

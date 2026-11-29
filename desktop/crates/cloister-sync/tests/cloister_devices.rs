@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use cloister_core::Command;
 use cloister_sync::{
-    CloisterCommand, CommandOutcome, Device, DeviceInfo, InvitePreview, Platform, Pose,
-    SyncEvent, SyncOptions, SyncStatus, Verdict,
+    CloisterCommand, CommandOutcome, Device, DeviceInfo, InvitePreview, Platform, Pose, SyncEvent,
+    SyncOptions, SyncStatus, Verdict,
 };
 
 fn signed_in(dir: &Path, name: &str) -> Device {
@@ -189,7 +189,10 @@ fn a_new_receipt_and_a_bell_reach_the_other_friend_over_realtime() {
         token,
         display_name: Some("Ben".into()),
     };
-    assert_eq!(ben.send_cloister(&accept).unwrap(), CommandOutcome::Accepted);
+    assert_eq!(
+        ben.send_cloister(&accept).unwrap(),
+        CommandOutcome::Accepted
+    );
     let friends = ben.cloister().unwrap().cloister.unwrap().friends;
     let (ada_id, ben_id) = (friends[0].account.clone(), friends[1].account.clone());
 
@@ -232,10 +235,18 @@ fn a_new_receipt_and_a_bell_reach_the_other_friend_over_realtime() {
     .unwrap();
     cloister_changed(&bens_events);
     let view = ben.cloister().unwrap().cloister.unwrap();
-    let adas = view.friends.iter().find(|f| f.display_name == "Ada").unwrap();
+    let adas = view
+        .friends
+        .iter()
+        .find(|f| f.display_name == "Ada")
+        .unwrap();
     let receipt = adas.receipts.first().expect("Ada's new Receipt");
     assert_eq!(receipt.date.to_string(), ritual_day);
-    assert_eq!(receipt.verdict, Some(Verdict::FellOff), "nothing was planned");
+    assert_eq!(
+        receipt.verdict,
+        Some(Verdict::FellOff),
+        "nothing was planned"
+    );
 
     let adas_sync = ada.start_sync(realtime_only());
     wait_online(&ada);

@@ -793,7 +793,10 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
         for f in &friends {
             let friend = f["display_name"].as_str().unwrap_or_default().to_string();
             let want = &step.expect[&friend];
-            let keys: Vec<&String> = f.as_object().map(|o| o.keys().collect()).unwrap_or_default();
+            let keys: Vec<&String> = f
+                .as_object()
+                .map(|o| o.keys().collect())
+                .unwrap_or_default();
             if let Some(k) = keys.iter().find(|k| !FRIEND_KEYS.contains(&k.as_str())) {
                 return Err(at(format!("{friend}: unexpected key {k} in the view")));
             }

@@ -7,8 +7,7 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use cloister_sync::{
-    CloisterCommand, CloisterView, CommandOutcome, Device, Friend, InvitePreview, Receipt,
-    Verdict,
+    CloisterCommand, CloisterView, CommandOutcome, Device, Friend, InvitePreview, Receipt, Verdict,
 };
 
 use crate::cat::{cat, CatRow};
@@ -21,7 +20,7 @@ pub const FRIENDS_SEE: &[&str] = &[
     "Your display name, and that you're in this cloister.",
     "Each day's Receipt once that day closes: whether your Shutdown Ritual was done, deep minutes done against planned, whether you used a Shutdown Delay, or that it was a Rest Day.",
     "Your Streak and decorations, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
-    "Your Cat, whose pose follows your day: heads-down while you're in a Deep Session (nothing more about it), asleep on a Rest Day or in Evening Lockdown, calm once your ritual is done, ears up when a Friend rang your Bell.",
+    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), asleep on a Rest Day or in Evening Lockdown, calm once your ritual is done, ears up when a Friend rang your Bell.",
 ];
 
 /// What a Friend never sees.
@@ -184,7 +183,13 @@ pub fn bell_notifications(before: &CloisterView, after: &CloisterView) -> Vec<St
         .bells
         .iter()
         .filter(|b| !before.bells.contains(b))
-        .map(|b| format!("{} rang your Bell for {}.", b.by, b.date.format("%a %-d %b")))
+        .map(|b| {
+            format!(
+                "{} rang your Bell for {}.",
+                b.by,
+                b.date.format("%a %-d %b")
+            )
+        })
         .collect()
 }
 
