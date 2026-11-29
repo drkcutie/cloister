@@ -52,16 +52,8 @@ pub fn run(cx: &mut App) {
     for display in displays {
         let main = Some(display.id()) == primary || primary.is_none();
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(display.bounds())),
-            titlebar: None,
             focus: main,
-            show: true,
-            kind: WindowKind::PopUp,
-            is_movable: false,
-            is_resizable: false,
-            is_minimizable: false,
-            display_id: Some(display.id()),
-            ..Default::default()
+            ..covering(display.as_ref())
         };
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
             // Closing (Command-W and the like) is refused while the ritual is due.
@@ -79,6 +71,22 @@ pub fn run(cx: &mut App) {
     cx.activate(true);
     if kiosk.lock {
         report_lock(kiosk::lock());
+    }
+}
+
+/// A window covering all of `display`: its whole bounds, no title bar, fixed in place, above
+/// other windows (a pop-up). The ritual uses it as is; onboarding makes it a normal window.
+pub fn covering(display: &dyn PlatformDisplay) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(display.bounds())),
+        titlebar: None,
+        show: true,
+        kind: WindowKind::PopUp,
+        is_movable: false,
+        is_resizable: false,
+        is_minimizable: false,
+        display_id: Some(display.id()),
+        ..Default::default()
     }
 }
 

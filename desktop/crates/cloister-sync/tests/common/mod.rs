@@ -3,7 +3,6 @@
 
 pub mod db;
 pub mod friends;
-pub mod garden;
 
 use std::time::Duration;
 

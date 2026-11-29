@@ -40,6 +40,18 @@ The scripts under `scripts/*/smoke-test.*` and `cloisterd install` **really bloc
 
 A rule exists in three places: the Rust engine (`desktop/crates/cloister-core`), the Kotlin engine (`android/core`) and the Postgres triggers (`backend/supabase/migrations`). A rule change is done when **all three pass the same fixtures** in `fixtures/rules`. See [`fixtures/README.md`](fixtures/README.md). Add a new migration for each change; never edit one that has been applied.
 
+## Coding standards
+
+### Desktop UI: gpui-kit components first
+
+The desktop app is built on [gpui-kit](https://gpui-kit.com) (`gpui-kit` in `desktop/crates/cloister-app/Cargo.toml`), which ships GPUI Component as `gpui_kit::component`.
+
+- **Start from a gpui-kit component, then edit from there.** Before drawing a control yourself, look for one in `gpui_kit::component`: sidebar, tabs, dialog, button, switch, checkbox, radio, select, input, stepper, tooltip, popover, notification, progress, skeleton, form and setting rows, and others. Use it, then style it to Cloister's look through the theme and the component's own styling options.
+- **Theme it, don't fork it.** Cloister's colours and type come from `theme.rs`, applied to gpui-kit's theme. Override a component's style where the design needs it, rather than rebuilding it from divs.
+- **Hand-draw only what no component covers**, such as the Cat, the Garden and illustrated scenes. When you do, say why in the screen's design note (`docs/design/`).
+- **Icons are Phosphor**, vendored in `desktop/crates/cloister-app/assets/icons/phosphor/`, and rendered through gpui-kit's icon element.
+- The app model still decides and the GPUI layer only draws: picking a component never moves a decision into the UI.
+
 ## Pull requests
 
 - Keep each pull request to one change, with a description of what changed and why.
