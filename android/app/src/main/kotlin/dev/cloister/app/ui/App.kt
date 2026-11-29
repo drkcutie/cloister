@@ -36,7 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.horizontalScroll
+import dev.cloister.app.cloister.CloisterFeed
+import dev.cloister.app.cloister.InviteHold
 import dev.cloister.app.enforce.Enforcer
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.cloister.core.Block
 import dev.cloister.core.DayPlans
 import dev.cloister.sync.Device
@@ -55,14 +59,18 @@ interface Actions {
     suspend fun signInWithGoogle()
 }
 
-enum class Tab(val label: String) { Today("Today"), DayPlan("Day Plan"), Week("Week"), Setup("Setup") }
+enum class Tab(val label: String) { Today("Today"), DayPlan("Day Plan"), Week("Week"), Cloister("Cloister"), Setup("Setup") }
+
+/** The cloister's parts of the process: the followed view, a held invite, and "show the cloister". */
+class CloisterParts(val feed: CloisterFeed, val hold: InviteHold, val open: MutableStateFlow<Boolean>)
 
 @Composable
-fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Actions) {
+fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Actions, cloister: CloisterParts) {
     val now by enforcer.now.collectAsState()
     val version by device.version.collectAsState()
     val status by device.status.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    val openCloister by cloister.open.collectAsState()
     var ratingLater by rememberSaveable { mutableStateOf(setOf<String>()) }
     val state = remember(version) { device.state() }
     val serverNow = now.serverTime.takeIf { it != Instant.EPOCH } ?: device.serverTime()
@@ -93,6 +101,13 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
             LaunchedEffect(now.lockdown, now.block) {
                 if (now.lockdown == null || now.block != null) beginInLockdown = false
             }
+            // An invite link or a Bell notification opened the app: show the cloister once signed in.
+            LaunchedEffect(openCloister, signedIn) {
+                if (openCloister && signedIn) {
+                    tab = Tab.Cloister
+                    cloister.open.value = false
+                }
+            }
             val screen = when {
                 !onboarded -> "onboarding"
                 !signedIn -> "sign-in"
@@ -107,7 +122,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                         OnboardingMarker.markDone(context)
                         onboarded = true
                     }
-                    "sign-in" -> SignInScreen(device, configured, actions)
+                    "sign-in" -> SignInScreen(device, configured, actions, inviteHeld = openCloister || cloister.hold.held() != null)
                     "ritual" -> RitualFlowScreen(device, state, serverNow) { ritualDone = true }
                     "active" -> ActiveScreen(now.block!!, now.vpnRunning && now.appBlockerOn) { tab = Tab.Setup }
                     "rating" -> DepthRatingScreen(device, unrated!!) { ratingLater = ratingLater + unrated.id }
@@ -132,6 +147,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                                 tomorrow = tomorrow, onToggleDay = { tomorrow = !tomorrow },
                             )
                             Tab.Week -> ScoreboardScreen(state, serverNow)
+                            Tab.Cloister -> CloisterTabScreen(device, cloister.feed, cloister.hold)
                             Tab.Setup -> SetupScreen(device, now, actions)
                         }
                     }
@@ -150,7 +166,11 @@ fun unratedDeepSession(state: dev.cloister.core.State, now: Instant): Block? =
 @Composable
 private fun TabRow(selected: Tab, onSelect: (Tab) -> Unit) {
     val c = LocalColors.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    // Scrolls sideways: five tabs don't fit every phone's width.
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
         for (t in Tab.entries) {
             Column(horizontalAlignment = Alignment.Start) {
                 TextLabel(t.label, active = t == selected) { onSelect(t) }
