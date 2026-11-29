@@ -1,6 +1,28 @@
-# Cloister
+<p align="center">
+  <img src="desktop/crates/cloister-app/assets/logo/app-icon-512.png" width="104" height="104" alt="Cloister app icon">
+</p>
 
-**The deep-work blocker you can audit.** Cloister makes focused work unavoidable during the day, and once the day ends it makes not working unavoidable too. It's built on Cal Newport's *Deep Work* and runs on macOS, Windows, Linux and Android.
+<h1 align="center">Cloister</h1>
+
+<p align="center">
+  <strong>The deep-work blocker you can audit.</strong><br>
+  Focus is unavoidable during the day. Rest is unavoidable after it.
+</p>
+
+<p align="center">
+  <a href="https://github.com/drkcutie/cloister/actions/workflows/rust.yml"><img src="https://github.com/drkcutie/cloister/actions/workflows/rust.yml/badge.svg" alt="Rust CI"></a>
+  <a href="https://github.com/drkcutie/cloister/actions/workflows/android.yml"><img src="https://github.com/drkcutie/cloister/actions/workflows/android.yml/badge.svg" alt="Android CI"></a>
+  <img src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20Android-2b3a38" alt="Platforms: macOS, Windows, Linux, Android">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b3a38" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/app-begin.png" width="840" alt="The Cloister desktop app: beginning a 90-minute Deep Session with the Intent “Draft the methods section, start to finish.”">
+</p>
+
+---
+
+Cloister makes focused work unavoidable during the day, and once the day ends it makes not working unavoidable too. It's built on Cal Newport's *Deep Work* and runs on macOS, Windows, Linux and Android.
 
 A blocker needs a lot of trust: a root service, a DNS filter, firewall rules, an Android VPN and accessibility access. Cloister's code is all here, so you don't have to take our word for what it does with them.
 
