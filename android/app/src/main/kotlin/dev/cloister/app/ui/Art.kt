@@ -32,7 +32,7 @@ import dev.cloister.core.CatView
 
 /**
  * Placeholder art, as on the desktop (`cloister-app/src/cat.rs`, `screens/garth.rs`): flat shapes
- * in the Day and Night palettes in a 96 by 96 box, keyed by [CatArt.key] and piece kind, so the
+ * in the theme's illustration palette ([ArtColors], Day and Night) in a 96 by 96 box, keyed by [CatArt.key] and piece kind, so the
  * commissioned art (#25) replaces [catParts] and [pieceParts] without touching the screens.
  */
 
@@ -61,11 +61,11 @@ private fun DrawScope.draw(parts: List<Part>, lift: Float) {
     }
 }
 
-private fun catParts(art: CatArt, c: CloisterColors): List<Part> {
-    val fur = if (c.night) Color(0xFFC7A27A) else Color(0xFFB4824E)
-    val dark = if (c.night) Color(0xFF7A5A3C) else Color(0xFF6E4A2A)
-    val cushion = if (c.night) Color(0xFF2C3C3A) else c.sunk
-    val eye = c.ink
+private fun catParts(art: CatArt, a: ArtColors): List<Part> {
+    val fur = a.fur
+    val dark = a.furDark
+    val cushion = a.cushion
+    val eye = a.eye
     fun ear(x: Float, y: Float) = Part(x, y, 10f, 10f, fur)
     return when (art) {
         // Low and round, head tucked, eyes shut, tail around.
@@ -127,36 +127,37 @@ fun CatFigure(cat: CatView, size: Dp = 96.dp, modifier: Modifier = Modifier) {
         val t by breath.animateFloat(0f, 2f, infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
         t
     }
-    val parts = remember(cat.art, c) { catParts(cat.art, c) }
+    val parts = remember(cat.art, c) { catParts(cat.art, c.art) }
     Canvas(modifier.size(size).semantics { role = Role.Image; contentDescription = cat.description }) { draw(parts, lift) }
 }
 
-private fun pieceParts(kind: String, c: CloisterColors): List<Part> {
-    val stone = if (c.night) Color(0xFF5E6B68) else Color(0xFFB9B3A6)
-    val wood = if (c.night) Color(0xFF5A4630) else Color(0xFF8A6A44)
-    val leaf = if (c.night) Depth.d3 else Depth.d2
-    val water = if (c.night) Depth.d4 else Depth.d1
-    val flame = if (c.night) c.brass else c.brassTint
+private fun pieceParts(kind: String, a: ArtColors): List<Part> {
+    val stone = a.stone
+    val wood = a.wood
+    val leaf = a.leaf
+    val water = a.water
+    val flame = a.flame
+    val gold = a.gold
     return when (kind) {
         "flagstone" -> listOf(Part(14f, 52f, 32f, 20f, stone), Part(50f, 52f, 32f, 20f, stone), Part(30f, 30f, 36f, 18f, stone))
         "herb_bed" -> listOf(Part(12f, 60f, 72f, 14f, wood), Part(18f, 44f, 12f, 16f, leaf), Part(42f, 40f, 12f, 20f, leaf), Part(66f, 46f, 12f, 14f, leaf))
         "bench" -> listOf(Part(14f, 48f, 68f, 8f, wood), Part(18f, 56f, 6f, 18f, wood), Part(72f, 56f, 6f, 18f, wood))
-        "lantern" -> listOf(Part(46f, 30f, 4f, 44f, stone), Part(38f, 18f, 20f, 16f, stone), Part(42f, 22f, 12f, 8f, flame, ring = if (c.night) c.brass else null))
+        "lantern" -> listOf(Part(46f, 30f, 4f, 44f, stone), Part(38f, 18f, 20f, 16f, stone), Part(42f, 22f, 12f, 8f, flame, ring = a.glow))
         "climbing_rose" -> listOf(
-            Part(44f, 14f, 6f, 62f, wood), Part(34f, 24f, 10f, 10f, leaf), Part(52f, 36f, 10f, 10f, c.brass),
-            Part(34f, 50f, 10f, 10f, c.brass), Part(52f, 60f, 10f, 10f, leaf),
+            Part(44f, 14f, 6f, 62f, wood), Part(34f, 24f, 10f, 10f, leaf), Part(52f, 36f, 10f, 10f, gold),
+            Part(34f, 50f, 10f, 10f, gold), Part(52f, 60f, 10f, 10f, leaf),
         )
         "birdbath" -> listOf(Part(26f, 34f, 44f, 10f, stone), Part(30f, 30f, 36f, 4f, water), Part(44f, 44f, 8f, 26f, stone))
         "lemon_tree" -> listOf(
             Part(44f, 46f, 8f, 30f, wood), Part(26f, 16f, 44f, 34f, leaf, round = true),
-            Part(38f, 26f, 8f, 8f, c.brass, round = true), Part(54f, 34f, 8f, 8f, c.brass, round = true),
+            Part(38f, 26f, 8f, 8f, gold, round = true), Part(54f, 34f, 8f, 8f, gold, round = true),
         )
-        "sundial" -> listOf(Part(24f, 30f, 48f, 48f, stone, round = true), Part(46f, 34f, 4f, 22f, c.ink3))
+        "sundial" -> listOf(Part(24f, 30f, 48f, 48f, stone, round = true), Part(46f, 34f, 4f, 22f, a.mark))
         "archway" -> listOf(Part(20f, 22f, 12f, 54f, stone), Part(64f, 22f, 12f, 54f, stone), Part(20f, 14f, 56f, 12f, stone))
         "well" -> listOf(Part(22f, 34f, 52f, 40f, stone, round = true), Part(32f, 42f, 32f, 24f, water, round = true), Part(20f, 16f, 56f, 6f, wood))
         "olive_tree" -> listOf(Part(44f, 44f, 8f, 32f, wood), Part(20f, 20f, 34f, 28f, leaf, round = true), Part(42f, 12f, 34f, 30f, leaf, round = true))
         "fountain" -> listOf(Part(16f, 54f, 64f, 18f, stone), Part(22f, 50f, 52f, 6f, water), Part(44f, 22f, 8f, 30f, stone), Part(38f, 16f, 20f, 8f, water))
-        "milestone" -> listOf(Part(22f, 18f, 52f, 58f, c.brassTint), Part(26f, 22f, 44f, 50f, c.brass), Part(36f, 32f, 24f, 30f, flame))
+        "milestone" -> listOf(Part(22f, 18f, 52f, 58f, a.goldTint), Part(26f, 22f, 44f, 50f, gold), Part(36f, 32f, 24f, 30f, flame))
         // A newer kit than this build knows: a plain stone, so a piece is never missing.
         else -> listOf(Part(26f, 40f, 44f, 30f, stone))
     }
@@ -166,6 +167,6 @@ private fun pieceParts(kind: String, c: CloisterColors): List<Part> {
 @Composable
 fun PieceArt(kind: String, size: Dp = 64.dp, modifier: Modifier = Modifier) {
     val c = LocalColors.current
-    val parts = remember(kind, c) { pieceParts(kind, c) }
+    val parts = remember(kind, c) { pieceParts(kind, c.art) }
     Canvas(modifier.size(size)) { draw(parts, 0f) }
 }

@@ -35,6 +35,37 @@ data class CloisterColors(
     val brass: Color,
     val brassTint: Color,
     val night: Boolean,
+    /** The Cat's and the Garth's illustration colours. */
+    val art: ArtColors,
+)
+
+/**
+ * The illustration palette (the Cat, the Garth's pieces), in Day and Night: only illustrated
+ * surfaces use it, never controls (ADR 0006).
+ */
+@Immutable
+data class ArtColors(
+    /** The Cat's coat, and its darker tail and markings. */
+    val fur: Color,
+    val furDark: Color,
+    /** The cushion it sleeps on (and its paw marks when it's away). */
+    val cushion: Color,
+    /** Its eyes. */
+    val eye: Color,
+    val stone: Color,
+    val wood: Color,
+    val leaf: Color,
+    val water: Color,
+    /** A lantern's flame, the glow inside a Milestone. */
+    val flame: Color,
+    /** Roses, lemons and a Milestone's face. */
+    val gold: Color,
+    /** A Milestone's frame. */
+    val goldTint: Color,
+    /** A sundial's gnomon. */
+    val mark: Color,
+    /** The ring a lit lantern has by Night; none by Day. */
+    val glow: Color?,
 )
 
 /** One hue, five depths; also the Depth Rating scale. No red anywhere. */
@@ -51,12 +82,24 @@ val Day = CloisterColors(
     ground = Color(0xFFEEF0EE), surface = Color(0xFFF7F8F6), sunk = Color(0xFFE3E6E3), line = Color(0xFFCDD2CE),
     ink = Color(0xFF17211F), ink2 = Color(0xFF47534F), ink3 = Color(0xFF56625E), accent = Depth.d4,
     brass = Color(0xFF7A5A1E), brassTint = Color(0xFFEFE7D3), night = false,
+    art = ArtColors(
+        fur = Color(0xFFB4824E), furDark = Color(0xFF6E4A2A), cushion = Color(0xFFE3E6E3), eye = Color(0xFF17211F),
+        stone = Color(0xFFB9B3A6), wood = Color(0xFF8A6A44), leaf = Depth.d2, water = Depth.d1,
+        flame = Color(0xFFEFE7D3), gold = Color(0xFF7A5A1E), goldTint = Color(0xFFEFE7D3), mark = Color(0xFF56625E),
+        glow = null,
+    ),
 )
 
 val Night = CloisterColors(
     ground = Color(0xFF0E1716), surface = Color(0xFF15201F), sunk = Color(0xFF1C2A29), line = Color(0xFF2B3B39),
     ink = Color(0xFFE4EAE7), ink2 = Color(0xFFA9B7B3), ink3 = Color(0xFFA9B7B3), accent = Color(0xFF8FB8B2),
     brass = Color(0xFFC9A968), brassTint = Color(0xFF2B2A1F), night = true,
+    art = ArtColors(
+        fur = Color(0xFFC7A27A), furDark = Color(0xFF7A5A3C), cushion = Color(0xFF2C3C3A), eye = Color(0xFFE4EAE7),
+        stone = Color(0xFF5E6B68), wood = Color(0xFF5A4630), leaf = Depth.d3, water = Depth.d4,
+        flame = Color(0xFFC9A968), gold = Color(0xFFC9A968), goldTint = Color(0xFF2B2A1F), mark = Color(0xFFA9B7B3),
+        glow = Color(0xFFC9A968),
+    ),
 )
 
 val Garamond = FontFamily(
