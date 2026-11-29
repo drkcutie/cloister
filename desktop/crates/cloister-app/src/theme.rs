@@ -320,32 +320,50 @@ pub fn install(cx: &mut App) {
 }
 
 /// Make `palette` the one every screen draws with, and redraw.
+///
+/// gpui-kit's theme is edited through `Theme::update`, which keeps its colours and its
+/// component tokens (what a sidebar, a tab or a primary button actually paints with) in step.
 pub fn use_palette(cx: &mut App, palette: Palette) {
     cx.set_global(palette);
-    let kit = KitTheme::global_mut(cx);
-    kit.font_family = SANS.into();
-    kit.font_size = px(16.);
-    kit.mono_font_family = MONO.into();
-    kit.radius = radius::CONTROL;
-    kit.radius_lg = radius::CARD;
-    kit.shadow = false;
-    kit.background = palette.ground;
-    kit.foreground = palette.ink;
-    kit.muted_foreground = palette.ink_3;
-    kit.border = palette.line;
-    kit.input = palette.ink;
-    kit.ring = depth(3);
-    kit.caret = palette.ink;
-    kit.selection = depth(1);
-    // gpui-kit's components: primary is the commit colour, links are plain ink, underlined.
-    kit.primary = depth(4);
-    kit.primary_hover = depth(5);
-    kit.primary_active = depth(5);
-    kit.primary_foreground = palette.on_deep;
-    kit.link = palette.ink;
-    kit.link_hover = palette.ink_2;
-    kit.link_active = palette.ink_2;
-    cx.refresh_windows();
+    KitTheme::update(cx, |kit| {
+        kit.font_family = SANS.into();
+        kit.font_size = px(16.);
+        kit.mono_font_family = MONO.into();
+        kit.radius = radius::CONTROL;
+        kit.radius_lg = radius::CARD;
+        kit.shadow = false;
+        kit.background = palette.ground;
+        kit.foreground = palette.ink;
+        kit.muted_foreground = palette.ink_3;
+        kit.border = palette.line;
+        kit.input = palette.ink;
+        kit.ring = depth(3);
+        kit.caret = palette.ink;
+        kit.selection = depth(1);
+        // gpui-kit's components: primary is the commit colour, links are plain ink, underlined.
+        kit.primary = depth(4);
+        kit.primary_hover = depth(5);
+        kit.primary_active = depth(5);
+        kit.primary_foreground = palette.on_deep;
+        kit.link = palette.ink;
+        kit.link_hover = palette.ink_2;
+        kit.link_active = palette.ink_2;
+        // The sidebar (#47): sunk, with no line of its own; the selected screen sits on the
+        // surface tone in ink, the others are ink_2.
+        kit.sidebar = palette.sunk;
+        kit.sidebar_foreground = palette.ink_2;
+        kit.sidebar_border = palette.sunk;
+        kit.sidebar_accent = palette.surface;
+        kit.sidebar_accent_foreground = palette.ink;
+        kit.sidebar_primary = palette.accent;
+        kit.sidebar_primary_foreground = palette.on_deep;
+        // Tabs (Settings): ink_2, the selected and a hovered one ink. The underline under the
+        // selected tab is the theme's primary.
+        kit.tab_foreground = palette.ink_2;
+        kit.tab_active_foreground = palette.ink;
+        kit.tab_bar = palette.ground;
+        kit.tab_active = palette.ground;
+    });
 }
 
 /// Settle from the palette now showing into Day or Night over [`motion::SETTLE`], ease-out.
