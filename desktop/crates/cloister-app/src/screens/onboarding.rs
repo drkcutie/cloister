@@ -256,7 +256,7 @@ impl OnboardingView {
             "Your Cat lives in your Garth, which grows with every Deep Hour. It keeps you \
              company, and it never minds a bad day. You can skip this and name it later.",
         )
-        .child(crate::cat::figure(p, false, &view, 96., "onboarding"))
+        .child(crate::cat::figure(p, &view, 96., "onboarding"))
         .child(field(p, "Its name", &self.cat_name, 360.))
     }
 

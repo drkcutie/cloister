@@ -15,7 +15,6 @@ use crate::ui;
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let night = this.cloister.read(cx).night();
     let column = super::settings::page(&p, SettingsSection::CatAndGarth);
     if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(sound_card(this, cx)).child(ui::notice(
@@ -32,7 +31,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .flex()
                 .items_center()
                 .gap(space::S4)
-                .child(crate::cat::figure(&p, night, &cat, 88., "settings"))
+                .child(crate::cat::figure(&p, &cat, 88., "settings"))
                 .child(
                     Type::Body
                         .apply(div())

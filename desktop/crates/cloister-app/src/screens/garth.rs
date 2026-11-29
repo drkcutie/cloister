@@ -15,7 +15,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::MainView;
-use crate::theme::{depth, radius, space, Palette, PaletteExt, Type};
+use crate::theme::{radius, space, Art, Palette, PaletteExt, Type};
 use crate::ui;
 
 const TILE: f32 = 96.;
@@ -73,7 +73,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .flex()
                 .items_center()
                 .gap(space::S4)
-                .child(crate::cat::figure(&p, night, &page.cat, 88., "garth"))
+                .child(crate::cat::figure(&p, &page.cat, 88., "garth"))
                 .child(label(&p, page.cat.description.clone())),
         )
         .child(courtyard(&p, night, &page.pieces))
@@ -100,22 +100,18 @@ pub(super) fn label(p: &Palette, text: String) -> Div {
 /// The courtyard: a band of sky (pale by Day, dark with a few stars at Night), then the pieces
 /// on the cloister's flagged ground, enclosed by its walk.
 pub(super) fn courtyard(p: &Palette, night: bool, pieces: &[PieceTile]) -> Div {
-    let sky = div()
-        .h(px(40.))
-        .relative()
-        .bg(if night { hex(0x0A1211) } else { depth(1) })
-        .when(night, |d| {
-            d.children(
-                [(40., 10.), (180., 22.), (420., 8.), (610., 18.)].map(|(x, y)| {
-                    div()
-                        .absolute()
-                        .left(px(x))
-                        .top(px(y))
-                        .size(px(3.))
-                        .bg(p.brass_on_deep)
-                }),
-            )
-        });
+    let sky = div().h(px(40.)).relative().bg(p.art.sky).when(night, |d| {
+        d.children(
+            [(40., 10.), (180., 22.), (420., 8.), (610., 18.)].map(|(x, y)| {
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .size(px(3.))
+                    .bg(p.brass_on_deep)
+            }),
+        )
+    });
     let ground = div()
         .p(space::S4)
         .min_h(px(TILE + 32.))
@@ -152,10 +148,6 @@ pub(crate) fn week_growth(p: &Palette, night: bool, growth: &WeekGrowth) -> Div 
         .when(!growth.pieces.is_empty(), |d| {
             d.child(courtyard(p, night, &growth.pieces))
         })
-}
-
-fn hex(c: u32) -> Hsla {
-    rgb(c).into()
 }
 
 /// One piece: its placeholder art over its name and the day it was earned. This week's
@@ -210,11 +202,14 @@ fn part(x: f32, y: f32, w: f32, h: f32, color: Hsla) -> Div {
 /// Placeholder art for a piece kind, in the current palette. Unknown kinds (a newer kit than
 /// this build knows) get a plain stone, so a piece is never missing.
 pub(crate) fn piece_art(p: &Palette, night: bool, kind: &str) -> Vec<Div> {
-    let stone = if night { hex(0x5E6B68) } else { hex(0xB9B3A6) };
-    let wood = if night { hex(0x5A4630) } else { hex(0x8A6A44) };
-    let leaf = if night { depth(3) } else { depth(2) };
-    let water = if night { depth(4) } else { depth(1) };
-    let flame = if night { p.brass_on_deep } else { p.brass_tint };
+    let Art {
+        stone,
+        wood,
+        leaf,
+        water,
+        flame,
+        ..
+    } = p.art;
     match kind {
         "flagstone" => vec![
             part(14., 52., 32., 20., stone),

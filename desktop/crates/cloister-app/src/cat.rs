@@ -6,7 +6,7 @@
 use cloister_app_model::{CatArt, CatView};
 use gpui_kit::*;
 
-use crate::theme::{motion, Palette};
+use crate::theme::{motion, Art, Palette};
 
 /// How long a reading of the system's reduce-motion setting holds before it is read again:
 /// screens ask on every frame, and a change applies within this, without a restart.
@@ -96,40 +96,6 @@ fn system_reduce_motion() -> bool {
     false
 }
 
-#[cfg(test)]
-mod tests {
-    use std::cell::Cell;
-    use std::time::{Duration, Instant};
-
-    use super::{Reading, REDUCE_MOTION_FRESH};
-
-    #[test]
-    fn a_changed_reduce_motion_setting_applies_without_a_restart() {
-        let system = Cell::new(false);
-        let reads = Cell::new(0);
-        let read = || {
-            reads.set(reads.get() + 1);
-            system.get()
-        };
-        let start = Instant::now();
-        let mut reading = Reading::new();
-        assert!(!reading.get(start, read));
-        system.set(true);
-        // Asked again on the next frame: the fresh reading answers, the system isn't asked.
-        assert!(!reading.get(start + Duration::from_millis(16), read));
-        assert_eq!(reads.get(), 1);
-        // Once it is stale the system is read again, and the change applies.
-        assert!(reading.get(start + REDUCE_MOTION_FRESH, read));
-        assert_eq!(reads.get(), 2);
-        system.set(false);
-        assert!(!reading.get(start + REDUCE_MOTION_FRESH * 2, read));
-    }
-}
-
-fn hex(c: u32) -> Hsla {
-    rgb(c).into()
-}
-
 /// A rectangle at (x, y), w by h, in a 96 by 96 box scaled by `s`.
 fn part(s: f32, x: f32, y: f32, w: f32, h: f32, color: Hsla) -> Div {
     div()
@@ -142,10 +108,13 @@ fn part(s: f32, x: f32, y: f32, w: f32, h: f32, color: Hsla) -> Div {
 }
 
 /// The shapes of one pose, in a 96 by 96 box scaled by `s`.
-fn parts(p: &Palette, night: bool, art: CatArt, s: f32) -> Vec<Div> {
-    let fur = if night { hex(0xC7A27A) } else { hex(0xB4824E) };
-    let dark = if night { hex(0x7A5A3C) } else { hex(0x6E4A2A) };
-    let cushion = if night { hex(0x2C3C3A) } else { p.sunk };
+fn parts(p: &Palette, art: CatArt, s: f32) -> Vec<Div> {
+    let Art {
+        fur,
+        fur_shade: dark,
+        cushion,
+        ..
+    } = p.art;
     let eye = p.ink;
     let ear = |x: f32, y: f32| part(s, x, y, 10., 10., fur);
     match art {
@@ -216,12 +185,9 @@ fn parts(p: &Palette, night: bool, art: CatArt, s: f32) -> Vec<Div> {
 }
 
 /// The Cat at `size` px square, named for screen readers by its description.
-pub fn figure(p: &Palette, night: bool, cat: &CatView, size: f32, id: &str) -> AnyElement {
+pub fn figure(p: &Palette, cat: &CatView, size: f32, id: &str) -> AnyElement {
     let s = size / 96.;
-    let body = div()
-        .relative()
-        .size_full()
-        .children(parts(p, night, cat.art, s));
+    let body = div().relative().size_full().children(parts(p, cat.art, s));
     let body = if cat.art.breathing() && !reduce_motion() {
         // A slow breath: the Cat rises a little and settles.
         body.with_animation(
@@ -244,4 +210,34 @@ pub fn figure(p: &Palette, night: bool, cat: &CatView, size: f32, id: &str) -> A
         .overflow_hidden()
         .child(body)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    use super::{Reading, REDUCE_MOTION_FRESH};
+
+    #[test]
+    fn a_changed_reduce_motion_setting_applies_without_a_restart() {
+        let system = Cell::new(false);
+        let reads = Cell::new(0);
+        let read = || {
+            reads.set(reads.get() + 1);
+            system.get()
+        };
+        let start = Instant::now();
+        let mut reading = Reading::new();
+        assert!(!reading.get(start, read));
+        system.set(true);
+        // Asked again on the next frame: the fresh reading answers, the system isn't asked.
+        assert!(!reading.get(start + Duration::from_millis(16), read));
+        assert_eq!(reads.get(), 1);
+        // Once it is stale the system is read again, and the change applies.
+        assert!(reading.get(start + REDUCE_MOTION_FRESH, read));
+        assert_eq!(reads.get(), 2);
+        system.set(false);
+        assert!(!reading.get(start + REDUCE_MOTION_FRESH * 2, read));
+    }
 }

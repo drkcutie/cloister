@@ -13,7 +13,6 @@ pub fn card(this: &mut MainView, prompt: &RatingPrompt, cx: &mut Context<MainVie
     let zone = this.cloister.read(cx).today().zone();
     // The Block has ended: the Cat wakes and comes over.
     let cat = cat_view(CatScene::Ended, &this.garth_screen.garth().cat);
-    let night = this.cloister.read(cx).night();
     let squares = (1u8..=5).map(|level| {
         let block_id = prompt.block_id.clone();
         Type::Figure(20.)
@@ -55,7 +54,7 @@ pub fn card(this: &mut MainView, prompt: &RatingPrompt, cx: &mut Context<MainVie
                         .items_center()
                         .justify_between()
                         .child(ui::eyebrow(&p, "Depth Rating"))
-                        .child(crate::cat::figure(&p, night, &cat, 56., "rating")),
+                        .child(crate::cat::figure(&p, &cat, 56., "rating")),
                 )
                 .child(Type::Heading.apply(div()).child("How deep was it?"))
                 .children(prompt.intent.clone().map(|intent| {

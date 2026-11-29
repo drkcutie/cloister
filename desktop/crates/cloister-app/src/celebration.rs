@@ -73,7 +73,7 @@ fn arrive(
 
 /// A lamp of the Garth, lit (or not yet).
 fn lamp(p: &Palette, lit: f32) -> Div {
-    let stone = rgb(0x5E6B68);
+    let stone = p.art.lamp_post;
     div()
         .relative()
         .w(px(36.))
@@ -183,7 +183,7 @@ pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView)
         .gap(space::S6)
         .children(pieces)
         .children((kind == CelebrationKind::ShutdownComplete).then(|| lamps(p, m)))
-        .child(crate::cat::figure(p, night, cat, 96., "celebration"));
+        .child(crate::cat::figure(p, cat, 96., "celebration"));
     let panel = div()
         .flex()
         .flex_col()

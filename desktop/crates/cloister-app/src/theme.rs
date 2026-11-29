@@ -31,6 +31,29 @@ pub struct Palette {
     pub brass_on_deep: Hsla,
     /// Text on Depth 3 to 5.
     pub on_deep: Hsla,
+    /// The illustrated surfaces' colours.
+    pub art: Art,
+}
+
+/// The colours of the illustrated surfaces only (the Cat, the Garth's pieces and sky, the
+/// celebration layer; ADR 0006), by Day and Night. Never on controls.
+#[derive(Clone, Copy)]
+pub struct Art {
+    /// The Cat's coat, and its darker markings.
+    pub fur: Hsla,
+    pub fur_shade: Hsla,
+    /// What the Cat sleeps on.
+    pub cushion: Hsla,
+    /// The band of sky over the courtyard.
+    pub sky: Hsla,
+    pub stone: Hsla,
+    pub wood: Hsla,
+    pub leaf: Hsla,
+    pub water: Hsla,
+    /// A lantern's flame.
+    pub flame: Hsla,
+    /// The celebration's lamp posts.
+    pub lamp_post: Hsla,
 }
 
 impl Global for Palette {}
@@ -54,6 +77,18 @@ impl Palette {
             brass_tint: hex(0xEFE7D3),
             brass_on_deep: hex(0xC9A968),
             on_deep: hex(0xF7F8F6),
+            art: Art {
+                fur: hex(0xB4824E),
+                fur_shade: hex(0x6E4A2A),
+                cushion: hex(0xE3E6E3),
+                sky: depth(1),
+                stone: hex(0xB9B3A6),
+                wood: hex(0x8A6A44),
+                leaf: depth(2),
+                water: depth(1),
+                flame: hex(0xEFE7D3),
+                lamp_post: hex(0x5E6B68),
+            },
         }
     }
 
@@ -72,6 +107,18 @@ impl Palette {
             brass_tint: hex(0x2B3B39),
             brass_on_deep: hex(0xC9A968),
             on_deep: hex(0xE4EAE7),
+            art: Art {
+                fur: hex(0xC7A27A),
+                fur_shade: hex(0x7A5A3C),
+                cushion: hex(0x2C3C3A),
+                sky: hex(0x0A1211),
+                stone: hex(0x5E6B68),
+                wood: hex(0x5A4630),
+                leaf: depth(3),
+                water: depth(4),
+                flame: hex(0xC9A968),
+                lamp_post: hex(0x5E6B68),
+            },
         }
     }
 }
@@ -103,6 +150,18 @@ impl Palette {
             brass_tint: lerp(from.brass_tint, to.brass_tint),
             brass_on_deep: lerp(from.brass_on_deep, to.brass_on_deep),
             on_deep: lerp(from.on_deep, to.on_deep),
+            art: Art {
+                fur: lerp(from.art.fur, to.art.fur),
+                fur_shade: lerp(from.art.fur_shade, to.art.fur_shade),
+                cushion: lerp(from.art.cushion, to.art.cushion),
+                sky: lerp(from.art.sky, to.art.sky),
+                stone: lerp(from.art.stone, to.art.stone),
+                wood: lerp(from.art.wood, to.art.wood),
+                leaf: lerp(from.art.leaf, to.art.leaf),
+                water: lerp(from.art.water, to.art.water),
+                flame: lerp(from.art.flame, to.art.flame),
+                lamp_post: lerp(from.art.lamp_post, to.art.lamp_post),
+            },
         }
     }
 }

@@ -25,7 +25,6 @@ pub fn render(
     };
     // The Cat, asleep in a corner, breathing slowly. It never reacts during a Deep Session.
     let cat = cat_view(CatScene::DeepSession, &this.garth_screen.garth().cat);
-    let night = this.cloister.read(cx).night();
     div()
         .size_full()
         .relative()
@@ -36,7 +35,7 @@ pub fn render(
                 .absolute()
                 .right(px(40.))
                 .bottom(px(32.))
-                .child(crate::cat::figure(&p, night, &cat, 72., "session")),
+                .child(crate::cat::figure(&p, &cat, 72., "session")),
         )
         .child(
             div()

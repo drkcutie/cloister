@@ -28,7 +28,7 @@ pub fn render(
             .flex()
             .flex_col()
             .gap(space::S6)
-            .child(crate::cat::figure(&p, true, &cat, 88., "ended"))
+            .child(crate::cat::figure(&p, &cat, 88., "ended"))
             .child(if ended.rest_day {
                 div().flex().child(ui::tag(&p, "Rest Day"))
             } else {
