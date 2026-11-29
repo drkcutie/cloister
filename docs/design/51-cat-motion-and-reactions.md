@@ -36,13 +36,21 @@ A pose is a `Rig`: one rectangle (and opacity) per layer. Away hides the Cat's l
 0) and shows the cushion with paw marks. The commissioned art (#25) replaces how each layer is
 drawn, keeping the layers and their boxes, so the motion doesn't change.
 
+## Components
+
+Per the coding standard (UI starts from `gpui_kit::component`), the Cat itself is hand-drawn
+illustration: no component covers it, so its parts are plain positioned `div`s. It adds no
+controls of its own. The main buttons it watches are the existing ones; it only listens to
+their hover. If the Cat ever gets a control (a tooltip with its name, say), it uses the
+gpui-kit component for it.
+
 ## Where it sits
 
 - **Sidebar** (every sidebar screen): its own slot at the very bottom, after the `flex_1`
   spacer and the sync status line, left-aligned with the entries (`S3` in), **56 px**. It sits
   on the sidebar's `sunk` ground with no frame or card. Its resting pose is the one the backend
   worked out (the Garden scene): idle, calm, asleep, or away (an empty cushion after a Fell Off
-  day). A screen reader hears its description ("Pumpkin is wandering the Garth.").
+  day). A screen reader hears its description ("Pumpkin is wandering the Garden.").
 - **Full-screen places position it themselves**, as now: the running Deep Session (72 px,
   bottom right), the celebration layer (96 px), the kiosk, onboarding, the Depth Rating.
 
@@ -84,6 +92,8 @@ tween. This follows the existing re-read of the system setting (`cat::reduce_mot
 
 ## Tokens
 
+- The idle loop and glides run as one GPUI animation (`repeat_synced`, capped at 30 fps), so a
+  still Cat costs nothing and a moving one stays cheap.
 - Durations go in `theme::motion`: `CAT_IDLE` (12.6 s loop), `CAT_PERK` (180 ms),
   `CAT_SETTLE` (900 ms), `CAT_WAKE` (1400 ms), `CAT_CURL` (1100 ms). `BREATH` stays 4.2 s.
 - Colours: `Palette::art` only; eyes `ink`. Day and Night already blend.

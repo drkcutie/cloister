@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use cloister_app_model::{CatView, Celebration, CelebrationKind, Motion};
+use cloister_app_model::{Celebration, CelebrationKind, Motion};
 use gpui_kit::*;
 
 use crate::theme::{depth, motion, radius, space, Palette, Type};
@@ -134,7 +134,13 @@ fn lamps(p: &Palette, motion: Motion) -> AnyElement {
 
 /// The layer for `celebration`, with the Cat as the screen has it. The caller makes it
 /// dismissable (a click, a key) and gives it focus so screen readers announce it.
-pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView) -> Stateful<Div> {
+/// `cat` is the Cat as the screen draws it (`cat::companion`, so it can wake or curl up).
+pub fn layer(
+    p: &Palette,
+    night: bool,
+    celebration: &Celebration,
+    cat: AnyElement,
+) -> Stateful<Div> {
     let kind = celebration.kind;
     let m = celebration.motion;
     let n = celebration.pieces.len();
@@ -183,7 +189,7 @@ pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView)
         .gap(space::S6)
         .children(pieces)
         .children((kind == CelebrationKind::ShutdownComplete).then(|| lamps(p, m)))
-        .child(crate::cat::figure(p, cat, 96., "celebration"));
+        .child(cat);
     let panel = div()
         .flex()
         .flex_col()

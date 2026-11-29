@@ -567,6 +567,7 @@ fn hold_button(
     base.bg(p.surface)
         .text_color(p.ink)
         .cursor_pointer()
+        .on_hover(MainView::cat_watches(cx))
         .focus(|s| s.border_2().border_color(depth(3)))
         .on_mouse_down(
             MouseButton::Left,
