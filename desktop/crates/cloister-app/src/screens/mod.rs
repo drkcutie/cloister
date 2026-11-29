@@ -1,11 +1,14 @@
-//! The main window. One view, [`MainView`], picks the screen: Today (Begin, with the Depth
-//! Rating prompt when one is owed, or the running Deep Session), the Day Plan, the Weekly
-//! Review, the Garth, the cloister (or a Friend's shared Garth opened from it), or one of the
-//! Settings pages (Workday, Blocking, Cloister, Cat & Garth, Devices & Account), chosen in the
-//! sidebar. A celebration, when one is owed, plays over whichever is showing.
+//! The main window. One view, [`MainView`], draws where the app model's [`Navigation`] is:
+//! Today (Begin, with the Depth Rating prompt when one is owed, or the running Deep Session),
+//! the Day Plan, the Weekly Review, the Garth, the cloister (or a Friend's shared Garth opened
+//! from it), or Settings on one of its tabs (Workday, Blocking, Cloister, Cat & Garth,
+//! Devices & Account). A celebration, when one is owed, plays over whichever is showing.
 //!
-//! To add a screen: add a module here with a `render_*` function taking `&mut MainView`
-//! (or a separate `Render` entity if it owns inputs), and choose it in `MainView::render`.
+//! To add a screen: add it to the model first (see `cloister_app_model::Navigation`'s docs),
+//! then a module here with a `render` function taking `&mut MainView` (or a separate `Render`
+//! entity if it owns inputs), drawn in `MainView::render`'s match. What a screen loads when
+//! it opens goes in `MainView::navigate`. A Settings tab's content goes in the
+//! `Screen::Settings` arm, wrapped by `settings::tabbed`.
 
 mod begin;
 mod blocklists;
@@ -31,8 +34,8 @@ use std::time::{Duration, Instant};
 use chrono::Utc;
 use cloister_app_model::{
     cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
-    CloisterSettings, FriendGarth, GarthScreen, Hold, InviteHold, Length, Moment, Notice,
-    SettingsForm, SettingsSection, Sounds,
+    CloisterSettings, FriendGarth, GarthScreen, Hold, InviteHold, Length, Moment, Navigation,
+    Notice, Screen, SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -42,21 +45,11 @@ use crate::state::{Cloister, CloisterHandle};
 use crate::theme::{PaletteExt, SANS};
 use crate::ui;
 
-/// The screen picked in the sidebar (a running Deep Session takes over Today).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Screen {
-    Today,
-    DayPlan,
-    WeeklyReview,
-    Garth,
-    Cloister,
-    /// A Settings page: Workday, Blocking (the Blocklists) or Devices & Account.
-    Settings(SettingsSection),
-}
-
 pub struct MainView {
     cloister: Entity<Cloister>,
-    screen: Screen,
+    /// The screen picked in the sidebar (a running Deep Session takes over Today), and the
+    /// Settings tab. The model decides.
+    nav: Navigation,
     /// The site or app being added on the Blocking page (to the default Blocklist).
     entry: Entity<InputState>,
     /// The entry whose "Move to" choices are showing: (Blocklist, kind, entry).
@@ -185,17 +178,7 @@ impl MainView {
         MainView {
             cloister,
             // Opening on another screen helps screenshots and manual checks.
-            screen: match std::env::var("CLOISTER_SCREEN").as_deref() {
-                Ok("blocklists" | "blocking") => Screen::Settings(SettingsSection::Blocking),
-                Ok("devices") => Screen::Settings(SettingsSection::DevicesAndAccount),
-                Ok("cat-garth") => Screen::Settings(SettingsSection::CatAndGarth),
-                Ok("cloister") => Screen::Cloister,
-                Ok("cloister-settings") => Screen::Settings(SettingsSection::Cloister),
-                Ok("day-plan") => Screen::DayPlan,
-                Ok("weekly-review") => Screen::WeeklyReview,
-                Ok("settings" | "workday") => Screen::Settings(SettingsSection::Workday),
-                _ => Screen::Today,
-            },
+            nav: Navigation::opening(&std::env::var("CLOISTER_SCREEN").unwrap_or_default()),
             entry,
             moving: None,
             picking_app: false,
@@ -239,12 +222,34 @@ impl MainView {
         cx.notify();
     }
 
+    /// Show a sidebar screen (Settings reopens on the tab you left).
     pub(crate) fn show(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
-        self.screen = screen;
+        let mut nav = self.nav;
+        nav.show(screen);
+        self.navigate(nav, window, cx);
+    }
+
+    /// Show Settings on `section`.
+    pub(crate) fn show_tab(
+        &mut self,
+        section: SettingsSection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut nav = self.nav;
+        nav.show_tab(section);
+        self.navigate(nav, window, cx);
+    }
+
+    /// Go to `nav`, loading what that screen or tab shows.
+    fn navigate(&mut self, nav: Navigation, window: &mut Window, cx: &mut Context<Self>) {
+        self.nav = nav;
+        let screen = nav.screen();
+        let tab = nav.settings_tab();
         if screen == Screen::DayPlan && self.day_plan.is_none() {
             self.day_plan = Some(cx.new(|cx| day_plan::DayPlanView::new(window, cx)));
         }
-        if screen == Screen::Settings(SettingsSection::Workday) {
+        if tab == Some(SettingsSection::Workday) {
             self.settings = None;
             self.settings_notice = None;
             if let Some(device) = self.cloister.read(cx).signed_in_device() {
@@ -255,7 +260,7 @@ impl MainView {
                 self.settings = Some(form);
             }
         }
-        if screen == Screen::Settings(SettingsSection::CatAndGarth) {
+        if tab == Some(SettingsSection::CatAndGarth) {
             self.cat_notice = None;
             if let Some(device) = self.cloister.read(cx).signed_in_device().cloned() {
                 self.garth_screen.refresh(&device);
@@ -271,10 +276,7 @@ impl MainView {
             self.check_celebrations(window, cx);
         }
         self.friend_garth = None;
-        if matches!(
-            screen,
-            Screen::Cloister | Screen::Settings(SettingsSection::Cloister)
-        ) {
+        if screen == Screen::Cloister || tab == Some(SettingsSection::Cloister) {
             self.cloister_settings.notice = None;
             if let Some(device) = self.cloister.read(cx).signed_in_device().cloned() {
                 self.cloister_settings.refresh(&device);
@@ -353,7 +355,7 @@ impl MainView {
                 .map(|r| r.date)
                 .max()
         });
-        let weekly_review = (self.screen == Screen::WeeklyReview).then(|| {
+        let weekly_review = (self.nav.screen() == Screen::WeeklyReview).then(|| {
             use chrono::Datelike;
             let today = chrono::Local::now().date_naive();
             today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()))
@@ -501,7 +503,7 @@ impl Render for MainView {
             .bg(p.ground)
             .text_color(p.ink)
             .font_family(SANS);
-        let screen = match (self.screen, view.active.clone()) {
+        let screen = match (self.nav.screen(), view.active.clone()) {
             // The workday has ended: Night, and nothing to begin. A Block still running (a plain
             // one, or a Deep Session that began before Shutdown Time) stays the hero until it ends.
             (Screen::Today, None) if view.ended.is_some() && view.rating.is_none() => {
@@ -515,24 +517,25 @@ impl Render for MainView {
             (Screen::Today, None) => {
                 root.child(ui::fade_in("begin", begin::render(self, &view, window, cx)))
             }
-            (Screen::Settings(SettingsSection::Blocking), _) => {
-                let content = blocklists::render(self, window, cx);
+            (Screen::Settings, _) => {
+                let tab = self.nav.tab();
+                let content = match tab {
+                    SettingsSection::Workday => settings::render(self, cx),
+                    SettingsSection::Blocking => blocklists::render(self, window, cx),
+                    SettingsSection::Cloister => cloister_settings::render(self, cx),
+                    SettingsSection::CatAndGarth => cat_garth::render(self, cx),
+                    SettingsSection::DevicesAndAccount => devices::render(self, cx),
+                };
+                let page = settings::tabbed(self, content, cx);
                 root.child(ui::fade_in(
-                    "blocking",
-                    sidebar::with_sidebar(self, &view, content, cx),
+                    SharedString::from(format!("settings-{}", tab.title())),
+                    sidebar::with_sidebar(self, &view, page, cx),
                 ))
             }
             (Screen::WeeklyReview, _) => {
                 let content = weekly_review::render(self, cx);
                 root.child(ui::fade_in(
                     "weekly-review",
-                    sidebar::with_sidebar(self, &view, content, cx),
-                ))
-            }
-            (Screen::Settings(SettingsSection::Workday), _) => {
-                let content = settings::render(self, cx);
-                root.child(ui::fade_in(
-                    "workday",
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }
@@ -551,31 +554,10 @@ impl Render for MainView {
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }
-            (Screen::Settings(SettingsSection::Cloister), _) => {
-                let content = cloister_settings::render(self, cx);
-                root.child(ui::fade_in(
-                    "cloister-settings",
-                    sidebar::with_sidebar(self, &view, content, cx),
-                ))
-            }
             (Screen::Cloister, _) => {
                 let content = cloister::render(self, cx);
                 root.child(ui::fade_in(
                     "cloister",
-                    sidebar::with_sidebar(self, &view, content, cx),
-                ))
-            }
-            (Screen::Settings(SettingsSection::CatAndGarth), _) => {
-                let content = cat_garth::render(self, cx);
-                root.child(ui::fade_in(
-                    "cat-garth",
-                    sidebar::with_sidebar(self, &view, content, cx),
-                ))
-            }
-            (Screen::Settings(SettingsSection::DevicesAndAccount), _) => {
-                let content = devices::render(self, cx);
-                root.child(ui::fade_in(
-                    "devices-account",
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }
@@ -647,17 +629,10 @@ pub fn open_main_window(cx: &mut App) {
     if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| {
             let mut view = MainView::new(window, cx);
-            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garth|settings` opens on that screen.
-            let open = match std::env::var("CLOISTER_OPEN").as_deref() {
-                Ok("day-plan") => Some(Screen::DayPlan),
-                Ok("weekly-review") => Some(Screen::WeeklyReview),
-                Ok("garth") => Some(Screen::Garth),
-                Ok("settings") => Some(Screen::Settings(SettingsSection::Workday)),
-                Ok("cat-garth") => Some(Screen::Settings(SettingsSection::CatAndGarth)),
-                _ => None,
-            };
-            if let Some(screen) = open {
-                view.show(screen, window, cx);
+            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garth|settings|...` opens
+            // on that screen, loading it as a click would (names as in `Navigation::opening`).
+            if let Ok(name) = std::env::var("CLOISTER_OPEN") {
+                view.navigate(Navigation::opening(&name), window, cx);
             }
             view
         })
