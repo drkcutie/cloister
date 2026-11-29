@@ -5,7 +5,7 @@
 //! [`CatNameForm`]: cloister_app_model::CatNameForm
 //! [`Sounds`]: cloister_app_model::Sounds
 
-use cloister_app_model::{cat_view, CatScene, Notice, SettingsSection};
+use cloister_app_model::{cat_view, CatScene, Notice};
 use gpui_kit::component::input::Input;
 use gpui_kit::*;
 
@@ -15,7 +15,7 @@ use crate::ui;
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let column = super::settings::page(&p, SettingsSection::CatAndGarth);
+    let column = super::settings::page();
     if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(sound_card(this, cx)).child(ui::notice(
             &p,

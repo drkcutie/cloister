@@ -18,6 +18,7 @@ mod garth;
 mod garth_sharing;
 mod hold;
 mod installed_apps;
+mod navigation;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
@@ -52,6 +53,7 @@ pub use garth::{
 pub use garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
 pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
+pub use navigation::{Icon, IconWeight, Navigation, Screen, SettingsTab, SidebarEntry};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,

@@ -1,7 +1,9 @@
 //! The running Deep Session: the Intent as hero, a fixed-width countdown, when it ends, and
 //! that it can't be cancelled. There is no stop control anywhere.
 
-use cloister_app_model::{cat_view, format, ActiveSession, CatScene, View};
+use cloister_app_model::{
+    cat_view, format, ActiveSession, CatScene, Screen, SettingsSection, View,
+};
 use gpui_kit::*;
 
 use super::{rating, MainView};
@@ -52,21 +54,15 @@ pub fn render(
                         .items_center()
                         .gap(space::S6)
                         .child(ui::wordmark(&p, 24.))
-                        .child(nav_link(&p, "Day Plan", super::Screen::DayPlan, cx))
-                        .child(nav_link(
-                            &p,
-                            "Blocking",
-                            super::Screen::Settings(cloister_app_model::SettingsSection::Blocking),
-                            cx,
-                        ))
-                        .child(nav_link(
-                            &p,
-                            "Devices & Account",
-                            super::Screen::Settings(
-                                cloister_app_model::SettingsSection::DevicesAndAccount,
-                            ),
-                            cx,
-                        )),
+                        .child(nav_link(&p, "Day Plan", cx, |this, window, cx| {
+                            this.show(Screen::DayPlan, window, cx)
+                        }))
+                        .child(nav_link(&p, "Blocking", cx, |this, window, cx| {
+                            this.show_tab(SettingsSection::Blocking, window, cx)
+                        }))
+                        .child(nav_link(&p, "Devices & Account", cx, |this, window, cx| {
+                            this.show_tab(SettingsSection::DevicesAndAccount, window, cx)
+                        })),
                 )
                 .child(
                     div()
@@ -186,8 +182,8 @@ pub fn render(
 fn nav_link(
     p: &crate::theme::Palette,
     label: &'static str,
-    screen: super::Screen,
     cx: &mut Context<MainView>,
+    go: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
 ) -> impl IntoElement {
     Type::Body
         .apply(div())
@@ -196,6 +192,6 @@ fn nav_link(
         .text_color(p.ink_2)
         .underline()
         .cursor_pointer()
-        .on_click(cx.listener(move |this, _, window, cx| this.show(screen, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| go(this, window, cx)))
         .child(label)
 }
