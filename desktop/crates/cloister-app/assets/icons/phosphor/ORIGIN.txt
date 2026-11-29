@@ -11,7 +11,7 @@ the app tints them from the palette (GPUI's svg element).
   regular/sun.svg              fill/sun-fill.svg              Today
   regular/calendar-check.svg   fill/calendar-check-fill.svg   Day Plan
   regular/chart-bar.svg        fill/chart-bar-fill.svg        Weekly Review
-  regular/plant.svg            fill/plant-fill.svg            Garth
+  regular/plant.svg            fill/plant-fill.svg            Garden
   regular/users-three.svg      fill/users-three-fill.svg      Cloister
   regular/gear-six.svg         fill/gear-six-fill.svg         Settings
 

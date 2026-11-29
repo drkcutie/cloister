@@ -1,6 +1,6 @@
 {
   "name": "weekly-review-once-per-week",
-  "description": "An open Weekly Review looks over the pieces the Garth gained this week, once per week on each Device, and plays nothing for a week with no new piece.",
+  "description": "An open Weekly Review looks over the pieces the Garden gained this week, once per week on each Device, and plays nothing for a week with no new piece.",
   "steps": [
     {
       "garth": { "deep_minutes": 180, "this_week": ["herb_bed_1", "bench_1"], "milestones": [],
@@ -14,9 +14,9 @@
     {
       "moment": { "weekly_review": "2026-01-05" },
       "owed": { "kind": "weekly_review", "pieces": ["herb_bed_1", "bench_1"], "day": "2026-01-05", "motion": "full",
-        "headline": "Your Garth grew by 2 pieces this week.",
+        "headline": "Your Garden grew by 2 pieces this week.",
         "words": "A week of deep work, and every piece of it stays.",
-        "announcement": "Weekly Review. This week your Garth gained a herb bed and a bench." }
+        "announcement": "Weekly Review. This week your Garden gained a herb bed and a bench." }
     },
     { "moment": { "weekly_review": "2026-01-05" }, "owed": null },
     {

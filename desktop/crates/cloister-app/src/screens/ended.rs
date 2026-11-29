@@ -18,7 +18,7 @@ pub fn render(
     let p = cx.palette();
     let notice = this.cloister.read(cx).notice.clone();
     // The Cat as the backend has it now: asleep in Evening Lockdown and on Rest Days.
-    let cat = cat_view(CatScene::Garth, &this.garth_screen.garth().cat);
+    let cat = cat_view(CatScene::Garden, &this.garden_screen.garden().cat);
     let content = div().size_full().flex().justify_center().child(
         div()
             .w_full()

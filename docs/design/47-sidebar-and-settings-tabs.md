@@ -20,7 +20,7 @@ fill is the single bold thing; the rest stays disciplined.
 │ ☀  Today                 │  ← entries, 40 px rows, 2 px apart
 │ ▦  Day Plan              │     (until Today shows the plan, #48)
 │ ▥  Weekly Review         │
-│ ✿  Garth                 │
+│ ✿  Garden                 │
 │ ⚇  Cloister              │
 │ ⚙  Settings              │
 │                          │
@@ -45,7 +45,7 @@ fill is the single bold thing; the rest stays disciplined.
   | Today         | `sun`            | the day you're in                     |
   | Day Plan      | `calendar-check` | one day's planned Slots               |
   | Weekly Review | `chart-bar`      | the week's Deep Hours, looked back on |
-  | Garth         | `plant`          | it grows a piece at a time            |
+  | Garden         | `plant`          | it grows a piece at a time            |
   | Cloister      | `users-three`    | your Friends                          |
   | Settings      | `gear-six`       | the plain, expected mark              |
 
@@ -56,7 +56,7 @@ fill is the single bold thing; the rest stays disciplined.
 ```
   Settings                                     Display, 48/52, serif
 
-  Workday   Blocking   Cloister   Cat & Garth   Devices & Account
+  Workday   Blocking   Cloister   Cat & Garden   Devices & Account
   ═══════───────────────────────────────────────────────────────  1 px line, 2 px accent under the tab
 
   The shape of your day: your Workdays, when …  the tab's line (Body, ink_2)
@@ -73,7 +73,7 @@ fill is the single bold thing; the rest stays disciplined.
 - Leaving Settings and coming back reopens the tab you were on (for the window's life).
 - Links elsewhere (the running Deep Session's "Blocking" and "Devices & Account") open
   Settings on that tab.
-- "Cat & Garth" keeps the glossary's current word; the Garden rename changes it with the rest.
+- "Cat & Garden" keeps the glossary's current word; the Garden rename changes it with the rest.
 
 ## Motion
 

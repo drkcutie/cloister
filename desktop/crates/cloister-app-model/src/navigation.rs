@@ -28,7 +28,7 @@ pub enum Screen {
     Today,
     DayPlan,
     WeeklyReview,
-    Garth,
+    Garden,
     Cloister,
     /// One screen; its sections are tabs ([`Navigation::tab`]).
     Settings,
@@ -40,7 +40,7 @@ impl Screen {
         Screen::Today,
         Screen::DayPlan,
         Screen::WeeklyReview,
-        Screen::Garth,
+        Screen::Garden,
         Screen::Cloister,
         Screen::Settings,
     ];
@@ -50,7 +50,7 @@ impl Screen {
             Screen::Today => "Today",
             Screen::DayPlan => "Day Plan",
             Screen::WeeklyReview => "Weekly Review",
-            Screen::Garth => "Garth",
+            Screen::Garden => "Garden",
             Screen::Cloister => "Cloister",
             Screen::Settings => "Settings",
         }
@@ -61,7 +61,7 @@ impl Screen {
             Screen::Today => Icon::Sun,
             Screen::DayPlan => Icon::CalendarCheck,
             Screen::WeeklyReview => Icon::ChartBar,
-            Screen::Garth => Icon::Plant,
+            Screen::Garden => Icon::Plant,
             Screen::Cloister => Icon::UsersThree,
             Screen::Settings => Icon::GearSix,
         }
@@ -171,12 +171,12 @@ impl Navigation {
         match name {
             "day-plan" => nav.show(Screen::DayPlan),
             "weekly-review" => nav.show(Screen::WeeklyReview),
-            "garth" => nav.show(Screen::Garth),
+            "garden" => nav.show(Screen::Garden),
             "cloister" => nav.show(Screen::Cloister),
             "settings" | "workday" => nav.show_tab(SettingsSection::Workday),
             "blocking" | "blocklists" => nav.show_tab(SettingsSection::Blocking),
             "cloister-settings" => nav.show_tab(SettingsSection::Cloister),
-            "cat-garth" => nav.show_tab(SettingsSection::CatAndGarth),
+            "cat-garden" => nav.show_tab(SettingsSection::CatAndGarden),
             "devices" => nav.show_tab(SettingsSection::DevicesAndAccount),
             _ => {}
         }

@@ -12,7 +12,7 @@
       "owed": { "kind": "shutdown_complete", "pieces": [], "day": "2026-01-05", "motion": "full",
         "headline": "Shutdown complete. The lamps are lit.",
         "words": "Your Cat settles in for the night. Well done today.",
-        "announcement": "Shutdown complete. The lamps in your Garth are lit and your Cat settles in." }
+        "announcement": "Shutdown complete. The lamps in your Garden are lit and your Cat settles in." }
     },
     { "moment": { "ritual_completed": "2026-01-05" }, "owed": null },
     { "reopen": true, "moment": { "ritual_completed": "2026-01-05" }, "owed": null },
@@ -24,7 +24,7 @@
       "owed": { "kind": "shutdown_complete", "pieces": [], "day": "2026-01-06",
         "headline": "Shutdown complete. The lamps are lit.",
         "words": "Pumpkin settles in for the night. Well done today.",
-        "announcement": "Shutdown complete. The lamps in your Garth are lit and Pumpkin settles in." }
+        "announcement": "Shutdown complete. The lamps in your Garden are lit and Pumpkin settles in." }
     },
     { "device": "phone", "moment": { "ritual_completed": "2026-01-06" }, "owed": null },
     {

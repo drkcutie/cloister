@@ -26,7 +26,7 @@ pub fn render(
         _ => "Distraction List blocked.".to_string(),
     };
     // The Cat, asleep in a corner, breathing slowly. It never reacts during a Deep Session.
-    let cat = cat_view(CatScene::DeepSession, &this.garth_screen.garth().cat);
+    let cat = cat_view(CatScene::DeepSession, &this.garden_screen.garden().cat);
     div()
         .size_full()
         .relative()

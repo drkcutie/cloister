@@ -1,20 +1,20 @@
-//! A Friend's Garth, opened from their name on the Cloister screen while they share it: their
-//! courtyard alone on the screen, only to look at. Nothing here ranks it, counts it against
+//! A Friend's Garden, opened from their name on the Cloister screen while they share it: their
+//! Garden alone on the screen, only to look at. Nothing here ranks it, counts it against
 //! yours or puts it beside anyone else's (ADR 0006). The page logic is in cloister-app-model
-//! ([`FriendGarth`]); the art is the Garth screen's.
+//! ([`FriendGarden`]); the art is the Garden screen's.
 //!
-//! [`FriendGarth`]: cloister_app_model::FriendGarth
+//! [`FriendGarden`]: cloister_app_model::FriendGarden
 
-use cloister_app_model::FriendGarth;
+use cloister_app_model::FriendGarden;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::garth::{courtyard, label};
+use super::garden::{label, scene};
 use super::MainView;
 use crate::theme::{radius, space, PaletteExt, Type};
 use crate::ui;
 
-pub fn render(this: &mut MainView, friend: &FriendGarth, cx: &mut Context<MainView>) -> Div {
+pub fn render(this: &mut MainView, friend: &FriendGarden, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let state = this.cloister.read(cx);
     let zone = state.today().zone();
@@ -34,7 +34,7 @@ pub fn render(this: &mut MainView, friend: &FriendGarth, cx: &mut Context<MainVi
         .cursor_pointer()
         .child("Back to the cloister")
         .on_click(cx.listener(|this, _, _, cx| {
-            this.friend_garth = None;
+            this.friend_garden = None;
             cx.notify();
         }));
     let column = div()
@@ -72,7 +72,7 @@ pub fn render(this: &mut MainView, friend: &FriendGarth, cx: &mut Context<MainVi
                 .child(Type::Body.apply(div()).child(page.summary.clone()))
                 .children(page.this_week.clone().map(|w| label(&p, w))),
         )
-        .child(courtyard(&p, night, &page.pieces))
+        .child(scene(&p, night, &page.pieces))
         .when(!page.milestones.is_empty(), |d| {
             d.child(
                 div()

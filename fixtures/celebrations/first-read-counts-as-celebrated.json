@@ -1,6 +1,6 @@
 {
   "name": "first-read-counts-as-celebrated",
-  "description": "The first Garth a Device reads is its starting point: nothing that grew before plays, and only a piece earned after it does.",
+  "description": "The first Garden a Device reads is its starting point: nothing that grew before plays, and only a piece earned after it does.",
   "steps": [
     {
       "garth": { "deep_minutes": 120, "this_week": ["flagstone_1", "herb_bed_1"], "milestones": [],
@@ -20,9 +20,9 @@
           { "id": "bench_1", "earned_at": "2026-01-07T10:00:00Z" }
         ] },
       "owed": { "kind": "deep_session_ended", "pieces": ["bench_1"], "day": null, "motion": "full",
-        "headline": "A bench settles into your Garth.",
+        "headline": "A bench settles into your Garden.",
         "words": "Good, deep work.",
-        "announcement": "Deep Session ended. A bench was added to your Garth." }
+        "announcement": "Deep Session ended. A bench was added to your Garden." }
     },
     { "owed": null }
   ]

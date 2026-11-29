@@ -1,36 +1,36 @@
-//! The Garth screen: the backend's Garth (`public.garth`) as the screen shows it, with a fake
+//! The Garden screen: the backend's Garden (`public.garden`) as the screen shows it, with a fake
 //! account standing in for the signed-in Device.
 
 use std::cell::RefCell;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use cloister_app_model::{
-    piece_kind, week_growth, CatArt, GarthAccount, GarthScreen, NoticeKind, Zone,
+    piece_kind, week_growth, CatArt, GardenAccount, GardenScreen, NoticeKind, Zone,
 };
-use cloister_sync::{Cat, Garth, GarthPiece, Milestone, Pose};
+use cloister_sync::{Cat, Garden, GardenPiece, Milestone, Pose};
 
 fn t(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
 }
 
-fn piece(id: &str, earned_at: &str) -> GarthPiece {
-    GarthPiece {
+fn piece(id: &str, earned_at: &str) -> GardenPiece {
+    GardenPiece {
         id: id.into(),
         earned_at: t(earned_at),
     }
 }
 
-/// The account: answers with its Garth, or is offline.
-struct Fake(RefCell<Result<Garth, String>>);
+/// The account: answers with its Garden, or is offline.
+struct Fake(RefCell<Result<Garden, String>>);
 
-impl GarthAccount for Fake {
-    fn garth(&self) -> Result<Garth, String> {
+impl GardenAccount for Fake {
+    fn garden(&self) -> Result<Garden, String> {
         self.0.borrow().clone()
     }
 }
 
-fn grown() -> Garth {
-    Garth {
+fn grown() -> Garden {
+    Garden {
         deep_minutes: 500,
         pieces: vec![
             piece("flagstone_1", "2026-01-05T10:00:00Z"),
@@ -67,8 +67,8 @@ fn a_piece_is_drawn_by_its_kind_whatever_its_lap() {
 }
 
 #[test]
-fn the_garth_shows_every_piece_in_the_order_it_was_earned() {
-    let mut screen = GarthScreen::default();
+fn the_garden_shows_every_piece_in_the_order_it_was_earned() {
+    let mut screen = GardenScreen::default();
     screen.refresh(&Fake(RefCell::new(Ok(grown()))));
     let page = screen.page(&Zone::Utc);
 
@@ -106,17 +106,17 @@ fn the_garth_shows_every_piece_in_the_order_it_was_earned() {
 }
 
 #[test]
-fn an_empty_garth_says_how_it_grows_and_never_scolds() {
-    let mut screen = GarthScreen::default();
-    screen.refresh(&Fake(RefCell::new(Ok(Garth {
+fn an_empty_garden_says_how_it_grows_and_never_scolds() {
+    let mut screen = GardenScreen::default();
+    screen.refresh(&Fake(RefCell::new(Ok(Garden {
         deep_minutes: 45,
-        ..Garth::default()
+        ..Garden::default()
     }))));
     let page = screen.page(&Zone::Utc);
     assert!(page.pieces.is_empty());
     assert_eq!(
         page.summary,
-        "Your Garth grows a piece with every Deep Hour, and never loses one."
+        "Your Garden grows a piece with every Deep Hour, and never loses one."
     );
     assert_eq!(page.next_piece, "15m of deep work to the next piece.");
     assert_eq!(page.this_week, None, "no week line when nothing grew");
@@ -124,9 +124,9 @@ fn an_empty_garth_says_how_it_grows_and_never_scolds() {
 }
 
 #[test]
-fn offline_the_garth_last_read_stays_with_a_calm_notice() {
+fn offline_the_garden_last_read_stays_with_a_calm_notice() {
     let account = Fake(RefCell::new(Ok(grown())));
-    let mut screen = GarthScreen::default();
+    let mut screen = GardenScreen::default();
     screen.refresh(&account);
     *account.0.borrow_mut() = Err("offline".into());
     screen.refresh(&account);
@@ -141,25 +141,25 @@ fn offline_the_garth_last_read_stays_with_a_calm_notice() {
 }
 
 #[test]
-fn the_weekly_review_shows_what_the_garth_grew_this_week() {
+fn the_weekly_review_shows_what_the_garden_grew_this_week() {
     let growth = week_growth(&grown(), &Zone::Utc);
-    assert_eq!(growth.line, "Your Garth grew by 3 pieces this week.");
+    assert_eq!(growth.line, "Your Garden grew by 3 pieces this week.");
     let ids: Vec<_> = growth.pieces.iter().map(|p| p.id.as_str()).collect();
     assert_eq!(ids, ["climbing_rose_1", "milestone_7", "flagstone_2"]);
     assert!(growth.pieces.iter().all(|p| p.new_this_week));
     assert!(growth.pieces[1].milestone);
 
-    let one = Garth {
+    let one = Garden {
         this_week: vec!["herb_bed_1".into()],
         ..grown()
     };
     assert_eq!(
         week_growth(&one, &Zone::Utc).line,
-        "Your Garth grew by 1 piece this week."
+        "Your Garden grew by 1 piece this week."
     );
 
-    // A week that grew nothing says what is so; nothing in the Garth goes.
-    let quiet = Garth {
+    // A week that grew nothing says what is so; nothing in the Garden goes.
+    let quiet = Garden {
         this_week: vec![],
         ..grown()
     };

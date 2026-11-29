@@ -16,7 +16,7 @@ fn the_sidebar_lists_the_screens_with_settings_as_one_entry() {
             "Today",
             "Day Plan",
             "Weekly Review",
-            "Garth",
+            "Garden",
             "Cloister",
             "Settings"
         ]
@@ -90,7 +90,7 @@ fn settings_has_its_five_sections_as_tabs_in_order() {
             ("Workday", true),
             ("Blocking", false),
             ("Cloister", false),
-            ("Cat & Garth", false),
+            ("Cat & Garden", false),
             ("Devices & Account", false),
         ]
     );
@@ -126,11 +126,11 @@ fn choosing_a_tab_opens_settings_on_it() {
 #[test]
 fn settings_reopens_on_the_tab_you_left() {
     let mut nav = Navigation::default();
-    nav.show_tab(SettingsSection::CatAndGarth);
-    nav.show(Screen::Garth);
-    assert_eq!(nav.screen(), Screen::Garth);
+    nav.show_tab(SettingsSection::CatAndGarden);
+    nav.show(Screen::Garden);
+    assert_eq!(nav.screen(), Screen::Garden);
     nav.show(Screen::Settings);
-    assert_eq!(nav.tab(), SettingsSection::CatAndGarth);
+    assert_eq!(nav.tab(), SettingsSection::CatAndGarden);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
     assert_eq!(opened("today"), (Screen::Today, None));
     assert_eq!(opened("day-plan"), (Screen::DayPlan, None));
     assert_eq!(opened("weekly-review"), (Screen::WeeklyReview, None));
-    assert_eq!(opened("garth"), (Screen::Garth, None));
+    assert_eq!(opened("garden"), (Screen::Garden, None));
     assert_eq!(opened("cloister"), (Screen::Cloister, None));
     assert_eq!(
         opened("settings"),
@@ -174,8 +174,8 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
         (Screen::Settings, Some(SettingsSection::Cloister))
     );
     assert_eq!(
-        opened("cat-garth"),
-        (Screen::Settings, Some(SettingsSection::CatAndGarth))
+        opened("cat-garden"),
+        (Screen::Settings, Some(SettingsSection::CatAndGarden))
     );
     assert_eq!(
         opened("devices"),

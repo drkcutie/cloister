@@ -1,4 +1,4 @@
-//! The celebration layer (ADR 0006): over the ended, Garth and Weekly Review screens and the
+//! The celebration layer (ADR 0006): over the ended, Garden and Weekly Review screens and the
 //! ritual kiosk, it plays the one celebration the model says is owed ([`Celebrations`]) with
 //! warm words, and announces itself to screen readers. One click or one key dismisses it.
 //! Under reduce-motion every celebration is a simple fade.
@@ -71,7 +71,7 @@ fn arrive(
         .into_any_element()
 }
 
-/// A lamp of the Garth, lit (or not yet).
+/// A lamp of the Garden, lit (or not yet).
 fn lamp(p: &Palette, lit: f32) -> Div {
     let stone = p.art.lamp_post;
     div()
@@ -163,7 +163,7 @@ pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView)
                     .border_color(p.brass)
                     .rounded(radius::CONTROL)
                     .children(
-                        crate::screens::garth::piece_art(p, night, &piece.kind)
+                        crate::screens::garden::piece_art(p, night, &piece.kind)
                             .into_iter()
                             .map(|part| part.ml(px((size - 96.) / 2.)).mt(px((size - 96.) / 2.))),
                     ),

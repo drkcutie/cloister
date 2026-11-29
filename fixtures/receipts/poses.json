@@ -1,6 +1,6 @@
 {
   "name": "poses",
-  "description": "A Friend's Cat shows with its name (null while unnamed) and takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), calm (today's ritual completed, from then until local midnight, Evening Lockdown or not), asleep (a Rest Day, or Evening Lockdown after midnight or before the ritual), away (the latest Receipt is Fell Off) and idle; the viewer's own Cat in public.garth() takes the same pose.",
+  "description": "A Friend's Cat shows with its name (null while unnamed) and takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), calm (today's ritual completed, from then until local midnight, Evening Lockdown or not), asleep (a Rest Day, or Evening Lockdown after midnight or before the ritual), away (the latest Receipt is Fell Off) and idle; the viewer's own Cat in public.garden() takes the same pose.",
   "friends": [
     {
       "name": "ana",
