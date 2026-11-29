@@ -126,9 +126,17 @@ fn row_level_security_hides_an_unshared_garth_from_friends_and_non_friends() {
     assert_eq!(db.visible_rows("garth_shares"), 0, "nothing is shared yet");
 
     db.expect(json!({"type": "share_garth"}), None);
-    assert_eq!(db.visible_rows("garth_shares"), 1, "your own sharing switch");
+    assert_eq!(
+        db.visible_rows("garth_shares"),
+        1,
+        "your own sharing switch"
+    );
     db.act_as(&ben);
-    assert_eq!(db.visible_rows("garth_shares"), 1, "a Friend sees Ada shares");
+    assert_eq!(
+        db.visible_rows("garth_shares"),
+        1,
+        "a Friend sees Ada shares"
+    );
     assert!(db.friend_garth(&ada).is_some());
     // Shared with the cloister only: Cy, outside it, still sees nothing.
     db.act_as(&cy);

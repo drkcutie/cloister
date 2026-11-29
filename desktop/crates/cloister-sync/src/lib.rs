@@ -25,7 +25,7 @@ pub use device::{
     new_block_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary, Platform,
     SyncEvent, SyncHandle, SyncOptions, SyncStatus, STALE_AFTER,
 };
-pub use garth::{Garth, GarthPiece, Milestone};
+pub use garth::{Garth, GarthCommand, GarthPiece, Milestone};
 pub use loopback::LoopbackRedirect;
 pub use mirror::Mirror;
 

@@ -899,7 +899,11 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
         }
         if account.shares_garth {
             act_as(&mut tx, &id);
-            let answer = query_json(&mut tx, "select public.command($1)", &[&json!({"type": "share_garth"})]);
+            let answer = query_json(
+                &mut tx,
+                "select public.command($1)",
+                &[&json!({"type": "share_garth"})],
+            );
             if answer["outcome"] != "accepted" {
                 return Err(format!("{name}: {} share_garth: {answer}", account.name));
             }

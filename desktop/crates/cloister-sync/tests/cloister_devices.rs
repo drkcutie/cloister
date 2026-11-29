@@ -7,7 +7,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use cloister_core::Command;
-use cloister_sync::{CloisterCommand, CommandOutcome, Device, DeviceInfo, InvitePreview, Platform};
+use cloister_sync::{
+    CloisterCommand, CommandOutcome, Device, DeviceInfo, GarthCommand, InvitePreview, Platform,
+};
 
 fn signed_in(dir: &Path, name: &str) -> Device {
     let backend = common::backend();
@@ -164,4 +166,43 @@ fn a_device_reads_its_own_garth() {
     assert!(garth.pieces.is_empty() && garth.milestones.is_empty());
     assert!(garth.this_week.is_empty());
     assert_eq!(ben.garth().unwrap(), cloister_sync::Garth::default());
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn a_device_opens_a_friends_garth_only_while_they_share_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
+    ada.send_cloister(&CloisterCommand::StartCloister { display_name: None })
+        .unwrap();
+    ada.send_cloister(&CloisterCommand::CreateInvite).unwrap();
+    let token = ada.cloister().unwrap().cloister.unwrap().invites[0]
+        .token
+        .clone();
+    ben.send_cloister(&CloisterCommand::AcceptInvite {
+        token,
+        display_name: None,
+    })
+    .unwrap();
+    let ada_id = ada.cloister().unwrap().cloister.unwrap().friends[0]
+        .account
+        .clone();
+
+    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None, "off by default");
+    assert_eq!(ben.garth_shares().unwrap(), Vec::<String>::new());
+
+    assert_eq!(
+        ada.send_garth(GarthCommand::ShareGarth).unwrap(),
+        CommandOutcome::Accepted
+    );
+    assert_eq!(ada.garth_shares().unwrap(), [ada_id.clone()]);
+    assert_eq!(ben.garth_shares().unwrap(), [ada_id.clone()]);
+    assert_eq!(
+        ben.friend_garth(&ada_id).unwrap(),
+        Some(ada.garth().unwrap())
+    );
+
+    ada.send_garth(GarthCommand::StopSharingGarth).unwrap();
+    assert_eq!(ben.friend_garth(&ada_id).unwrap(), None);
+    assert!(ben.garth_shares().unwrap().is_empty());
 }

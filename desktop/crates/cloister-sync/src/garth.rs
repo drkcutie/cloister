@@ -1,12 +1,15 @@
 //! The signed-in account's own Garth (`public.garth`, `fixtures/garth`). The backend derives it
 //! from the account's Deep Sessions and Receipts every time it is read, so it is the same on every
 //! Device and only ever grows; nothing here works it out, works offline or is mirrored.
+//!
+//! Sharing it with your cloister ([`GarthCommand`]) is off by default. A Friend who shares can
+//! be read one at a time ([`Device::friend_garth`]), never in the cloister view.
 
 use chrono::{DateTime, NaiveDate, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{Device, Error, Result};
+use crate::{CommandOutcome, Device, Error, Result};
 
 /// What `public.garth` returns.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
@@ -39,11 +42,46 @@ pub struct Milestone {
     pub earned_at: DateTime<Utc>,
 }
 
+/// Sharing your Garth with your cloister, in the backend's JSON form. Off until you share it;
+/// both apply at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum GarthCommand {
+    ShareGarth,
+    StopSharingGarth,
+}
+
 impl Device {
     /// The account's Garth as the backend sees it now.
     pub fn garth(&self) -> Result<Garth> {
         let v = self.rpc("garth", json!({}))?;
         serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
+    }
+
+    /// Share or stop sharing your Garth. Online only: the backend decides.
+    pub fn send_garth(&self, command: GarthCommand) -> Result<CommandOutcome> {
+        let answer = self.rpc("command", json!({ "cmd": command }))?;
+        CommandOutcome::from_answer(&answer)
+    }
+
+    /// The Garth of `account` (a Friend's account id), or None unless they are in your
+    /// cloister and share it (`public.friend_garth`).
+    pub fn friend_garth(&self, account: &str) -> Result<Option<Garth>> {
+        let v = self.rpc("friend_garth", json!({ "account": account }))?;
+        serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
+    }
+
+    /// The accounts sharing their Garth that you may know of: yours, if you share it, and each
+    /// Friend in your cloister who does.
+    pub fn garth_shares(&self) -> Result<Vec<String>> {
+        #[derive(Deserialize)]
+        struct Row {
+            user_id: String,
+        }
+        let rows = self.select("garth_shares?select=user_id")?;
+        let rows: Vec<Row> =
+            serde_json::from_value(rows).map_err(|e| Error::Protocol(e.to_string()))?;
+        Ok(rows.into_iter().map(|r| r.user_id).collect())
     }
 }
 
@@ -73,5 +111,23 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 1, 13).unwrap()
         );
         assert_eq!(garth.this_week, ["milestone_7"]);
+    }
+
+    #[test]
+    fn sharing_commands_are_sent_in_the_backends_form() {
+        assert_eq!(
+            serde_json::to_value(GarthCommand::ShareGarth).unwrap(),
+            json!({"type": "share_garth"})
+        );
+        assert_eq!(
+            serde_json::to_value(GarthCommand::StopSharingGarth).unwrap(),
+            json!({"type": "stop_sharing_garth"})
+        );
+    }
+
+    #[test]
+    fn a_hidden_garth_reads_as_none() {
+        let hidden: Option<Garth> = serde_json::from_value(json!(null)).unwrap();
+        assert_eq!(hidden, None);
     }
 }

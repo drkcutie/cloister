@@ -348,6 +348,13 @@ impl Device {
         )
     }
 
+    /// Read `path_and_query` of the REST API as the signed-in account (online only):
+    /// row-level security decides which rows come back.
+    pub(crate) fn select(&self, path_and_query: &str) -> Result<serde_json::Value> {
+        let session = self.session()?;
+        self.online(self.inner.backend.rest_get(&session, path_and_query))
+    }
+
     /// Re-read the account's Blocks into the mirror. Returns whether anything changed.
     pub fn pull(&self) -> Result<bool> {
         self.flush_queue()?;
