@@ -1,0 +1,54 @@
+{
+  "name": "unplanned-and-plain-blocks",
+  "description": "Deep minutes done count the deep Slots of the saved or Schedule-filled plan and unplanned Deep Sessions, but not plain Blocks.",
+  "friends": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [
+          { "id": "deep-extra", "starts_at": "2026-01-05T13:00:00Z", "ends_at": "2026-01-05T13:30:00Z", "blocklists": ["social"], "deep": true },
+          { "id": "plain-1", "starts_at": "2026-01-05T14:00:00Z", "ends_at": "2026-01-05T16:00:00Z", "blocklists": ["social"], "deep": false },
+          { "id": "plain-2", "starts_at": "2026-01-06T10:00:00Z", "ends_at": "2026-01-06T12:00:00Z", "blocklists": ["social"], "deep": false }
+        ],
+        "day_plans": [
+          { "date": "2026-01-05", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "planned_deep_minutes": 60,
+            "slots": [
+              { "id": "s1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T10:00:00Z", "label": "Write", "deep": true },
+              { "id": "s2", "starts_at": "2026-01-05T10:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "label": "Admin", "deep": false }
+            ] }
+        ],
+        "schedules": [
+          { "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [
+              { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
+              { "starts": "10:00", "ends": "17:00", "label": "Shallow work", "deep": false }
+            ] }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "rituals": [
+          { "date": "2026-01-05", "completed_at": "2026-01-05T17:10:00Z" },
+          { "date": "2026-01-06", "completed_at": "2026-01-06T17:05:00Z" }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-06T18:00:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "streak": 2,
+          "decoration_level": 1,
+          "receipts": [
+            { "date": "2026-01-06", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
+            { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 90, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 2, "workdays": 5, "missed_rituals": 0, "shutdown_delays": 0, "breaches": 0 }
+        }
+      }
+    }
+  ]
+}

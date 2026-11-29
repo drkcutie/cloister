@@ -2,34 +2,11 @@
 //! tampered client writing to tables directly (ADR 0004). Needs a local Supabase
 //! (`backend/scripts/test.sh`).
 
+mod common;
+
+use common::db::{act_as, connect, new_account};
 use postgres::{Client, NoTls, Transaction};
 use serde_json::{json, Value};
-
-fn connect() -> Client {
-    let url = std::env::var("CLOISTER_DB_URL")
-        .unwrap_or_else(|_| "postgresql://postgres:postgres@127.0.0.1:56422/postgres".into());
-    Client::connect(&url, NoTls).expect("local Supabase database")
-}
-
-fn new_user(tx: &mut Transaction, email: &str) -> String {
-    tx.query_one(
-        "insert into auth.users (id, email) values (gen_random_uuid(), $1) returning id::text",
-        &[&email],
-    )
-    .unwrap()
-    .get(0)
-}
-
-fn act_as(tx: &mut Transaction, user_id: &str) {
-    tx.batch_execute("reset role").unwrap();
-    let claims = json!({ "sub": user_id, "role": "authenticated" }).to_string();
-    tx.execute(
-        "select set_config('request.jwt.claims', $1, true)",
-        &[&claims],
-    )
-    .unwrap();
-    tx.batch_execute("set local role authenticated").unwrap();
-}
 
 fn command(tx: &mut Transaction, cmd: Value) -> Value {
     tx.query_one("select public.command($1)", &[&cmd])
@@ -57,8 +34,8 @@ fn try_sql(tx: &mut Transaction, sql: &str) -> Option<(String, String)> {
 fn each_user_sees_only_their_own_blocks_and_devices() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "a@rules.test");
-    let b = new_user(&mut tx, "b@rules.test");
+    let a = new_account(&mut tx, "a@rules.test");
+    let b = new_account(&mut tx, "b@rules.test");
     act_as(&mut tx, &a);
     let started = command(
         &mut tx,
@@ -97,7 +74,7 @@ fn each_user_sees_only_their_own_blocks_and_devices() {
 fn a_tampered_client_cant_write_blocks_directly() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "tamper@rules.test");
+    let a = new_account(&mut tx, "tamper@rules.test");
     act_as(&mut tx, &a);
     command(
         &mut tx,
@@ -119,8 +96,8 @@ fn a_tampered_client_cant_write_blocks_directly() {
 fn devices_change_only_through_their_own_heartbeat() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "heartbeat-a@rules.test");
-    let b = new_user(&mut tx, "heartbeat-b@rules.test");
+    let a = new_account(&mut tx, "heartbeat-a@rules.test");
+    let b = new_account(&mut tx, "heartbeat-b@rules.test");
     let id = "5b0b8c1e-3a43-4b6e-9a55-0d2b0a7c1f10";
     let beat = |name: &str, platform: &str, enforcing: bool| {
         format!(
@@ -194,7 +171,7 @@ fn devices_change_only_through_their_own_heartbeat() {
 fn the_triggers_hold_even_for_privileged_writes() {
     let mut client = connect();
     let mut tx = client.transaction().unwrap();
-    let a = new_user(&mut tx, "owner@rules.test");
+    let a = new_account(&mut tx, "owner@rules.test");
     act_as(&mut tx, &a);
     command(
         &mut tx,

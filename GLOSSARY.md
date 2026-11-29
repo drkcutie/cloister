@@ -115,3 +115,37 @@ _Avoid_: Weekly report, stats, retro
 **Deep Hours**:
 The total length of **Deep Sessions** over a period, planned or unplanned and whatever their **Depth Rating**, tracked against a weekly target.
 _Avoid_: Focus time, productive hours
+
+### Accountability
+
+**cloister**:
+A group of up to 8 **Friends** who see each other's **Receipts** and hold each other to their own plans. You belong to at most one. Written lowercase to tell it apart from the app.
+_Avoid_: Group, circle, order, crew, pod, team
+
+**Friend**:
+A person in your **cloister**. Every Friend sees every other Friend's **Receipts**; nobody watches without being watched.
+_Avoid_: Member, partner, follower, monk
+
+**Receipt**:
+One **Workday** or **Rest Day** of a **Friend**, as the **cloister** sees it, posted once that day closes. It shows only whether you showed up for your own plan, never what you worked on.
+_Avoid_: Chapter, post, status, report
+
+**Locked In**:
+A **Receipt**'s verdict when you kept your own plan that day: deep minutes were planned, most of them were done, and the **Shutdown Ritual** was completed.
+_Avoid_: Success, passed, productive
+
+**Fell Off**:
+A **Receipt**'s verdict on a **Workday** that wasn't **Locked In**. It is about the day, not the person.
+_Avoid_: Failed, slacked, strayed
+
+**Bell**:
+A single nudge one **Friend** rings at another's **Fell Off** **Receipt**.
+_Avoid_: Poke, ping, reaction, like
+
+**Streak**:
+Your count of consecutive **Workdays** that were **Locked In**. **Rest Days** never break it, and nobody else's day affects it.
+_Avoid_: Chain, combo
+
+**Host**:
+The **Friend** who runs a **cloister**: they can remove Friends. When the Host leaves, the longest-standing Friend becomes Host.
+_Avoid_: Admin, owner, founder, abbot

@@ -117,12 +117,28 @@ pub enum CommandOutcome {
     },
 }
 
+impl CommandOutcome {
+    /// From the backend's `{"outcome": ..., "reason": ...}`.
+    pub(crate) fn from_answer(answer: &serde_json::Value) -> Result<Self> {
+        match (answer["outcome"].as_str(), answer["reason"].as_str()) {
+            (Some("accepted"), _) => Ok(CommandOutcome::Accepted),
+            (Some("rejected"), Some(reason)) => Ok(CommandOutcome::Rejected {
+                reason: reason.to_string(),
+            }),
+            _ => Err(Error::Protocol(answer.to_string())),
+        }
+    }
+}
+
 /// Something the UI may want to redraw for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncEvent {
     /// The mirror (and so the Enforcement) changed.
     StateChanged,
     SyncStatusChanged(SyncStatus),
+    /// Something the cloister view shows may have changed (a Friend's Receipt, pose or
+    /// membership, or a Bell): read it again with [`Device::cloister`].
+    CloisterChanged,
 }
 
 #[derive(Debug, Clone)]
@@ -321,21 +337,18 @@ impl Device {
     }
 
     fn send_online(&self, command: &Command) -> Result<CommandOutcome> {
+        let answer = self.rpc("command", json!({ "cmd": command }))?;
+        CommandOutcome::from_answer(&answer)
+    }
+
+    /// Call the backend function `name` as the signed-in account (online only).
+    pub(crate) fn rpc(&self, name: &str, body: serde_json::Value) -> Result<serde_json::Value> {
         let session = self.session()?;
-        let answer = self.online(self.inner.backend.rest_post(
-            &session,
-            "rpc/command",
-            json!({ "cmd": command }),
-            None,
-        ))?;
-        let outcome = match (answer["outcome"].as_str(), answer["reason"].as_str()) {
-            (Some("accepted"), _) => CommandOutcome::Accepted,
-            (Some("rejected"), Some(reason)) => CommandOutcome::Rejected {
-                reason: reason.to_string(),
-            },
-            _ => return Err(Error::Protocol(answer.to_string())),
-        };
-        Ok(outcome)
+        self.online(
+            self.inner
+                .backend
+                .rest_post(&session, &format!("rpc/{name}"), body, None),
+        )
     }
 
     /// Re-read the account's Blocks into the mirror. Returns whether anything changed.
@@ -526,9 +539,15 @@ impl Device {
         self.set_status(SyncStatus::Online);
         let (mut last_pull, mut last_report) = (Instant::now(), Instant::now());
         while !stop.load(Ordering::SeqCst) {
-            if let Event::Changed = channel.next()? {
-                self.pull()?;
-                last_pull = Instant::now();
+            match channel.next()? {
+                Event::Changed(table) if table == "cloister_signals" => {
+                    self.emit(SyncEvent::CloisterChanged);
+                }
+                Event::Changed(_) => {
+                    self.pull()?;
+                    last_pull = Instant::now();
+                }
+                Event::Idle => {}
             }
             if last_pull.elapsed() >= options.poll_every {
                 self.pull()?;

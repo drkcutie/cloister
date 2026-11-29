@@ -7,6 +7,7 @@
 
 mod begin;
 mod blocklists;
+mod cloister;
 pub(crate) mod day_plan;
 mod devices;
 mod ended;
@@ -20,7 +21,9 @@ pub(crate) mod weekly_review;
 use std::time::{Duration, Instant};
 
 use chrono::Utc;
-use cloister_app_model::{BeginForm, Hold, Length, Notice, SettingsForm};
+use cloister_app_model::{
+    BeginForm, CloisterScreen, Hold, InviteHold, Length, Notice, SettingsForm,
+};
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
@@ -36,6 +39,7 @@ pub enum Screen {
     DayPlan,
     Blocklists,
     WeeklyReview,
+    Cloister,
     Devices,
     Settings,
 }
@@ -55,6 +59,12 @@ pub struct MainView {
     settings: Option<SettingsForm>,
     settings_time_zone: Entity<InputState>,
     settings_notice: Option<Notice>,
+    /// The Cloister screen: the backend's view of your cloister, and its two fields.
+    cloister_screen: CloisterScreen,
+    /// The read count of the shared cloister view this window last took.
+    cloister_seen: u64,
+    cloister_name: Entity<InputState>,
+    cloister_code: Entity<InputState>,
     form: BeginForm,
     intent: Entity<InputState>,
     custom: Entity<InputState>,
@@ -77,6 +87,9 @@ impl MainView {
         let extra = cx.new(|cx| InputState::new(window, cx).placeholder("example.com or Steam"));
         let settings_time_zone =
             cx.new(|cx| InputState::new(window, cx).placeholder("Europe/Paris"));
+        let cloister_name = cx.new(|cx| InputState::new(window, cx).placeholder("Your name"));
+        let cloister_code =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Invite code or link"));
         let subscriptions = vec![
             cx.observe(&cloister, |_, _, cx| cx.notify()),
             cx.subscribe_in(&settings_time_zone, window, |this, state, event, _, cx| {
@@ -118,6 +131,7 @@ impl MainView {
             screen: match std::env::var("CLOISTER_SCREEN").as_deref() {
                 Ok("blocklists") => Screen::Blocklists,
                 Ok("devices") => Screen::Devices,
+                Ok("cloister") => Screen::Cloister,
                 Ok("day-plan") => Screen::DayPlan,
                 Ok("weekly-review") => Screen::WeeklyReview,
                 Ok("settings") => Screen::Settings,
@@ -131,6 +145,10 @@ impl MainView {
             settings: None,
             settings_time_zone,
             settings_notice: None,
+            cloister_screen: CloisterScreen::default(),
+            cloister_seen: 0,
+            cloister_name,
+            cloister_code,
             form: BeginForm::default(),
             intent,
             custom,
@@ -163,6 +181,20 @@ impl MainView {
                 self.settings_time_zone
                     .update(cx, |s, cx| s.set_value(tz, window, cx));
                 self.settings = Some(form);
+            }
+        }
+        if screen == Screen::Cloister {
+            self.cloister_screen.notice = None;
+            if let Some(device) = self.cloister.read(cx).account().cloned() {
+                self.cloister_screen.refresh(&device);
+                // An invite pasted before signing in, waiting until now.
+                let hold = InviteHold::from_env();
+                if let Some(token) = hold.held() {
+                    if self.cloister_screen.view().cloister.is_none() {
+                        self.cloister_screen.look_up(&device, &token);
+                    }
+                    hold.release();
+                }
             }
         }
         self.confirm_quit_social = false;
@@ -306,6 +338,13 @@ impl Render for MainView {
                 let content = settings::render(self, cx);
                 root.child(ui::fade_in(
                     "settings",
+                    sidebar::with_sidebar(self, &view, content, cx),
+                ))
+            }
+            (Screen::Cloister, _) => {
+                let content = cloister::render(self, cx);
+                root.child(ui::fade_in(
+                    "cloister",
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }

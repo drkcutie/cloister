@@ -1,0 +1,86 @@
+{
+  "name": "missed-ritual-posts-at-next-workday-start",
+  "description": "A Workday's Receipt posts when its ritual is completed; a ritual nobody completes posts as a Missed Ritual at the next Workday Start, here after a weekend whose Rest Days post at the end of each local day.",
+  "friends": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-08T00:00:00Z",
+      "state": {
+        "blocks": [],
+        "schedules": [
+          { "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [
+              { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
+              { "starts": "10:00", "ends": "17:00", "label": "Shallow work", "deep": false }
+            ] }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-08T00:00:00Z",
+        "rituals": [{ "date": "2026-01-08", "completed_at": "2026-01-08T17:10:00Z" }]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-08T17:05:00Z",
+      "viewer": "ana",
+      "expect": { "ana": { "receipts": [], "streak": 0 } }
+    },
+    {
+      "at": "2026-01-09T17:30:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "streak": 1,
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 1, "workdays": 2, "missed_rituals": 0, "shutdown_delays": 0, "breaches": 0 }
+        }
+      }
+    },
+    {
+      "at": "2026-01-10T12:00:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-12T08:59:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "streak": 1,
+          "decoration_level": 1,
+          "receipts": [
+            { "date": "2026-01-11", "rest_day": true },
+            { "date": "2026-01-10", "rest_day": true },
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ],
+          "week": { "week_start": "2026-01-12", "locked_in": 0, "workdays": 5, "missed_rituals": 0, "shutdown_delays": 0, "breaches": 0 }
+        }
+      }
+    },
+    {
+      "at": "2026-01-12T09:00:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "streak": 0,
+          "decoration_level": 1,
+          "receipts": [
+            { "date": "2026-01-11", "rest_day": true },
+            { "date": "2026-01-10", "rest_day": true },
+            { "date": "2026-01-09", "rest_day": false, "verdict": "fell_off", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "missed", "shutdown_delay": false },
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ]
+        }
+      }
+    }
+  ]
+}

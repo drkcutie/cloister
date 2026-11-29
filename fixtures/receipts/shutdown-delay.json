@@ -1,0 +1,57 @@
+{
+  "name": "shutdown-delay",
+  "description": "A Receipt shows whether the day's Shutdown Delay was used; a delayed ritual's Receipt posts when it is completed, 30 minutes later than usual, and the weekly view counts the delay.",
+  "friends": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [],
+        "schedules": [
+          { "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [
+              { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
+              { "starts": "10:00", "ends": "17:00", "label": "Shallow work", "deep": false }
+            ] }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "shutdown_delays": [{ "date": "2026-01-05", "used_at": "2026-01-05T16:00:00Z" }]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-05T17:20:00Z",
+      "viewer": "ana",
+      "expect": { "ana": { "receipts": [] } }
+    },
+    {
+      "at": "2026-01-05T17:35:00Z",
+      "viewer": "ana",
+      "records": { "ana": { "rituals": [{ "date": "2026-01-05", "completed_at": "2026-01-05T17:35:00Z" }] } },
+      "expect": {
+        "ana": {
+          "receipts": [
+            { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": true }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-06T18:00:00Z",
+      "viewer": "ana",
+      "records": { "ana": { "rituals": [{ "date": "2026-01-06", "completed_at": "2026-01-06T17:05:00Z" }] } },
+      "expect": {
+        "ana": {
+          "streak": 2,
+          "receipts": [
+            { "date": "2026-01-06", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
+            { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": true }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 2, "workdays": 5, "missed_rituals": 0, "shutdown_delays": 1, "breaches": 0 }
+        }
+      }
+    }
+  ]
+}

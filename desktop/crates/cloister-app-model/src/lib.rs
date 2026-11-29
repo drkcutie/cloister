@@ -7,6 +7,8 @@
 
 mod begin;
 mod blocklists;
+mod cat;
+mod cloister;
 mod day_plan;
 mod devices;
 mod enforcer;
@@ -15,6 +17,7 @@ mod hold;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
+mod receipts;
 mod ritual;
 mod scoreboard;
 mod settings;
@@ -25,6 +28,11 @@ pub use blocklists::{
     site_input, takes_effect, title, Blocklists, BlocklistsView, EntryView, ListView,
     PendingChange, Rules, ServiceRules,
 };
+pub use cat::{cat, pose_words, CatRow};
+pub use cloister::{
+    cloister_refusal, parse_invite, BellLog, CloisterAccount, CloisterPage, CloisterScreen,
+    FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
+};
 pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP_MINUTES};
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
 pub use enforcer::{Enforcer, SocketEnforcer};
@@ -34,6 +42,9 @@ pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
     OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
+};
+pub use receipts::{
+    receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
 };
 pub use ritual::{
     deep_hours_this_week, shutdown_delay, shutdown_warning, use_shutdown_delay, warning_text,
