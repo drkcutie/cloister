@@ -1,5 +1,6 @@
 //! Seam A against the backend: runs every shared JSON scenario in `fixtures/rules` through the
-//! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase.
+//! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
+//! every scoreboard scenario in `fixtures/review` through `public.week_summary()`.
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -390,6 +391,87 @@ fn every_shared_fixture_passes_against_postgres() {
     assert!(
         failures.is_empty(),
         "{} fixture(s) failed against Postgres:\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewScenario {
+    name: String,
+    #[allow(dead_code)]
+    description: String,
+    state: Value,
+    at: String,
+    expect: Value,
+}
+
+fn run_review(client: &mut Client, path: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let scenario: ReviewScenario =
+        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let mut tx = client.transaction().map_err(|e| e.to_string())?;
+    sign_in_with_state(&mut tx, &scenario.name, &scenario.state);
+    tx.execute(
+        "select set_config('cloister.server_time', $1, true)",
+        &[&scenario.at],
+    )
+    .unwrap();
+    let got = tx
+        .query_one("select public.week_summary()", &[])
+        .map_err(|e| {
+            let detail = e
+                .as_db_error()
+                .map_or(e.to_string(), |d| d.message().to_string());
+            format!("{}: {detail}", scenario.name)
+        })?
+        .get::<_, Value>(0);
+    if got != scenario.expect {
+        return Err(format!(
+            "{}:\n want {}\n  got {got}",
+            scenario.name, scenario.expect
+        ));
+    }
+    // A Receipt's deep minutes done is one day of this counting.
+    let by_day: Vec<i32> = tx
+        .query(
+            "select cloister.deep_minutes_on((select auth.uid()), $1::text::date + n,
+                                            cloister.server_now())
+             from generate_series(0, 6) n order by n",
+            &[&scenario.expect["week_start"].as_str().unwrap_or_default()],
+        )
+        .map_err(|e| format!("{}: {e}", scenario.name))?
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    if serde_json::to_value(&by_day).unwrap() != scenario.expect["deep_minutes_by_day"] {
+        return Err(format!(
+            "{}: deep_minutes_on gives {by_day:?}, want {}",
+            scenario.name, scenario.expect["deep_minutes_by_day"]
+        ));
+    }
+    tx.rollback().map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn every_review_scenario_passes_against_postgres() {
+    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/review"))
+        .expect("fixtures/review exists")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no review fixtures found");
+    let mut client = connect();
+    let failures: Vec<String> = paths
+        .iter()
+        .filter_map(|p| run_review(&mut client, p).err())
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} review scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );
