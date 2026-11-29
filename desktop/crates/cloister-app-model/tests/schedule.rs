@@ -119,8 +119,14 @@ fn a_slot_is_added_in_the_first_free_hour_and_edited_in_quarter_hours_inside_the
     let a = form.add_slot(2).unwrap();
     let b = form.add_slot(2).unwrap();
     let slots = &form.week()[1].slots;
-    assert_eq!((slots[a].starts(), slots[a].ends()), ("09:00".into(), "10:00".into()));
-    assert_eq!((slots[b].starts(), slots[b].ends()), ("10:00".into(), "11:00".into()));
+    assert_eq!(
+        (slots[a].starts(), slots[a].ends()),
+        ("09:00".into(), "10:00".into())
+    );
+    assert_eq!(
+        (slots[b].starts(), slots[b].ends()),
+        ("10:00".into(), "11:00".into())
+    );
 
     form.move_slot(2, b, -24 * 60);
     assert_eq!(form.week()[1].slots[b].starts(), "09:00");
@@ -160,7 +166,10 @@ fn saving_puts_each_changed_workday_and_the_next_rituals_draft_follows_it() {
         .all(|c| matches!(c, Command::PutSchedule { days, .. } if days.len() == 1)));
     let state = backend.state().unwrap();
     assert_eq!(state.schedules.len(), 5);
-    assert!(state.schedules.iter().all(|s| SCHEDULE_IDS.contains(&s.id.as_str())));
+    assert!(state
+        .schedules
+        .iter()
+        .all(|s| SCHEDULE_IDS.contains(&s.id.as_str())));
 
     // The Shutdown Ritual's draft of Tuesday is filled from it.
     let mut flow = RitualFlow::open(&backend, Zone::Utc);

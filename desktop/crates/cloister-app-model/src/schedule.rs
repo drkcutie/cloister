@@ -317,7 +317,11 @@ impl ScheduleForm {
     pub fn commands(&self, state: &State, now: DateTime<Utc>) -> Vec<Command> {
         let changed = self.changed_days();
         let tz: Tz = self.time_zone.parse().unwrap_or(Tz::UTC);
-        let today = now.with_timezone(&tz).date_naive().weekday().number_from_monday() as u8;
+        let today = now
+            .with_timezone(&tz)
+            .date_naive()
+            .weekday()
+            .number_from_monday() as u8;
         let mut commands = vec![];
         // (day, its own Schedule) still to put, after every shared one has let go of it.
         let mut puts: Vec<(u8, Command)> = vec![];
@@ -363,9 +367,9 @@ impl ScheduleForm {
             }
         }
         for &day in &changed {
-            let kept = commands.iter().any(
-                |c| matches!(c, Command::PutSchedule { days, .. } if days == &vec![day]),
-            );
+            let kept = commands
+                .iter()
+                .any(|c| matches!(c, Command::PutSchedule { days, .. } if days == &vec![day]));
             if !kept && !puts.iter().any(|(d, _)| *d == day) {
                 puts.push((day, self.put(own(day), day)));
             }
@@ -446,9 +450,7 @@ impl ScheduleForm {
                 };
                 for k in 0..=28 {
                     let date = today + Duration::days(k);
-                    if date.weekday().number_from_monday() as u8 != day
-                        || (k == 0 && ended_today)
-                    {
+                    if date.weekday().number_from_monday() as u8 != day || (k == 0 && ended_today) {
                         continue;
                     }
                     if saved(&after, date) {

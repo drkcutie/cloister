@@ -26,6 +26,8 @@ use crate::settings::SettingsSection;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Screen {
     Today,
+    /// Your repeating week.
+    Schedule,
     DayPlan,
     WeeklyReview,
     Garden,
@@ -36,8 +38,9 @@ pub enum Screen {
 
 impl Screen {
     /// The sidebar's entries, in order.
-    pub const ALL: [Screen; 6] = [
+    pub const ALL: [Screen; 7] = [
         Screen::Today,
+        Screen::Schedule,
         Screen::DayPlan,
         Screen::WeeklyReview,
         Screen::Garden,
@@ -48,6 +51,7 @@ impl Screen {
     pub fn label(self) -> &'static str {
         match self {
             Screen::Today => "Today",
+            Screen::Schedule => "Schedule",
             Screen::DayPlan => "Day Plan",
             Screen::WeeklyReview => "Weekly Review",
             Screen::Garden => "Garden",
@@ -59,6 +63,7 @@ impl Screen {
     pub fn icon(self) -> Icon {
         match self {
             Screen::Today => Icon::Sun,
+            Screen::Schedule => Icon::CalendarDots,
             Screen::DayPlan => Icon::CalendarCheck,
             Screen::WeeklyReview => Icon::ChartBar,
             Screen::Garden => Icon::Plant,
@@ -72,6 +77,7 @@ impl Screen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
     Sun,
+    CalendarDots,
     CalendarCheck,
     ChartBar,
     Plant,
@@ -87,8 +93,9 @@ pub enum IconWeight {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 6] = [
+    pub const ALL: [Icon; 7] = [
         Icon::Sun,
+        Icon::CalendarDots,
         Icon::CalendarCheck,
         Icon::ChartBar,
         Icon::Plant,
@@ -100,6 +107,7 @@ impl Icon {
     pub fn name(self) -> &'static str {
         match self {
             Icon::Sun => "sun",
+            Icon::CalendarDots => "calendar-dots",
             Icon::CalendarCheck => "calendar-check",
             Icon::ChartBar => "chart-bar",
             Icon::Plant => "plant",
@@ -169,6 +177,7 @@ impl Navigation {
     pub fn opening(name: &str) -> Self {
         let mut nav = Navigation::default();
         match name {
+            "schedule" => nav.show(Screen::Schedule),
             "day-plan" => nav.show(Screen::DayPlan),
             "weekly-review" => nav.show(Screen::WeeklyReview),
             "garden" => nav.show(Screen::Garden),
