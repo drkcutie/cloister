@@ -416,13 +416,14 @@ impl MainView {
             view.rating.is_some(),
         );
         if seen != self.seen {
-            let ended = (self.seen.0.is_some() && seen.0.is_none()) || (self.seen.1 && !seen.1);
+            let block_ended = self.seen.0.is_some() && seen.0.is_none();
+            let rated = self.seen.1 && !seen.1;
             self.seen = seen;
-            if ended {
+            if block_ended || rated {
                 self.check_celebrations(window, cx);
-                if self.celebrating.is_none() && self.seen.0.is_none() {
+                if self.celebrating.is_none() && block_ended {
                     // Not left asleep: with no celebration (a plain Block, or offline) it still
-                    // wakes when the Block ends.
+                    // wakes when the Block ends. A Depth Rating given later isn't an end.
                     self.cat_event_now(CatEvent::DeepSessionEnded, crate::cat::reduce_motion());
                 }
             }
