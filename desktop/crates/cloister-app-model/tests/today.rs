@@ -1,0 +1,523 @@
+//! Today as home: what the page shows at each time of day, against a fake enforcement service
+//! and an account state decided by the rules engine, with a fixed clock (Monday 5 January 2026,
+//! UTC; Workdays Monday to Friday, 09:00 to 17:00).
+
+use std::cell::RefCell;
+use std::io;
+
+use chrono::{DateTime, Duration, NaiveDate, Utc};
+use cloister_app_model::{
+    AccountStatus, Enforcer, PlanBackend, RitualLink, SlotProgress, Today, TodayPage, WarningKind,
+    Zone,
+};
+use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
+use cloister_enforcer::ipc::{Request, Response};
+
+fn t(s: &str) -> DateTime<Utc> {
+    s.parse().unwrap()
+}
+
+fn monday() -> NaiveDate {
+    "2026-01-05".parse().unwrap()
+}
+
+/// The enforcement service, answering every status with what it was told.
+struct Service {
+    status: Option<Response>,
+}
+
+impl Enforcer for Service {
+    fn send(&self, _: &Request) -> io::Result<Response> {
+        self.status
+            .clone()
+            .ok_or_else(|| io::Error::other("not running"))
+    }
+}
+
+/// The account (the backend), deciding with the rules engine, at a fixed server time.
+struct Account {
+    state: RefCell<State>,
+    now: DateTime<Utc>,
+}
+
+impl PlanBackend for Account {
+    fn state(&self) -> Result<State, String> {
+        Ok(self.state.borrow().clone())
+    }
+
+    fn server_time(&self) -> DateTime<Utc> {
+        self.now
+    }
+
+    fn send(&self, command: &Command) -> Result<Option<String>, String> {
+        let decision = decide(&self.state.borrow(), command, self.now);
+        *self.state.borrow_mut() = decision.state;
+        Ok(match decision.outcome {
+            Outcome::Accepted => None,
+            Outcome::Rejected { reason } => Some(reason.code().to_string()),
+        })
+    }
+}
+
+/// A day at `now`: the account's state (settings from the Sunday before, plus `commands`
+/// sent at their times) and the service's view of it.
+struct Day {
+    account: Account,
+    blocks: Vec<Block>,
+    service_running: bool,
+}
+
+impl Day {
+    fn at(now: &str) -> Self {
+        let mut state = State::default();
+        let settings = Command::ChangeSettings {
+            workdays: vec![1, 2, 3, 4, 5],
+            workday_start: "09:00".into(),
+            shutdown_time: "17:00".into(),
+            time_zone: Some("UTC".into()),
+        };
+        state = accepted(&state, &settings, t("2026-01-01T12:00:00Z"));
+        Day {
+            account: Account {
+                state: RefCell::new(state),
+                now: t(now),
+            },
+            blocks: vec![],
+            service_running: true,
+        }
+    }
+
+    /// Send `command` to the account at `at`; it must be accepted.
+    fn sent(self, at: &str, command: Command) -> Self {
+        let next = accepted(&self.account.state.borrow(), &command, t(at));
+        *self.account.state.borrow_mut() = next;
+        self
+    }
+
+    fn plan(self, at: &str, date: &str, slots: &[(&str, &str, &str, bool)]) -> Self {
+        let d: NaiveDate = date.parse().unwrap();
+        let on = |hm: &str| t(&format!("{date}T{hm}:00Z"));
+        self.sent(
+            at,
+            Command::WriteDayPlan {
+                date: d,
+                starts_at: on("09:00"),
+                ends_at: on("17:00"),
+                slots: slots
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (a, b, label, deep))| SlotInput {
+                        id: format!("{date}-{i}"),
+                        starts_at: on(a),
+                        ends_at: on(b),
+                        label: label.to_string(),
+                        deep: *deep,
+                    })
+                    .collect(),
+            },
+        )
+    }
+
+    fn deep_block(mut self, id: &str, from: &str, to: &str, rated: bool) -> Self {
+        self.blocks.push(Block {
+            id: id.into(),
+            starts_at: t(from),
+            ends_at: t(to),
+            blocklists: vec![],
+            deep: true,
+            intent: Some("Draft the methods section".into()),
+            depth_rating: rated.then_some(4),
+            extra_domains: vec![],
+            extra_apps: vec![],
+            quit_social: false,
+        });
+        self
+    }
+
+    fn without_service(mut self) -> Self {
+        self.service_running = false;
+        self
+    }
+
+    fn today(&self) -> Today<Service> {
+        let state = self.account.state.borrow();
+        let now = self.account.now;
+        let status = self.service_running.then(|| Response::Status {
+            server_time: now,
+            blocks: self.blocks.clone(),
+            enforcement: Enforcement::default(),
+            blocklists: Default::default(),
+            lockdown: cloister_core::lockdown(&state, now),
+            next_workday_start: cloister_core::next_workday_start(&state, now),
+            settings: state.settings.clone(),
+            ritual_due_at: None,
+            shutdown_delays_left: 1,
+        });
+        let mut today = Today::new(Service { status }).in_zone(Zone::Utc);
+        today.refresh(now);
+        today
+    }
+
+    fn page_with(&self, account: AccountStatus) -> TodayPage {
+        let state = self.account.state.borrow().clone();
+        self.today().page(&state, self.account.now, &account)
+    }
+
+    fn page(&self) -> TodayPage {
+        self.page_with(AccountStatus {
+            online: Some(true),
+            streak: None,
+        })
+    }
+}
+
+fn accepted(state: &State, command: &Command, at: DateTime<Utc>) -> State {
+    let decision = decide(state, command, at);
+    assert_eq!(decision.outcome, Outcome::Accepted, "{command:?}");
+    decision.state
+}
+
+fn weekday_schedule() -> Command {
+    Command::PutSchedule {
+        schedule_id: "weekdays".into(),
+        time_zone: "UTC".into(),
+        days: vec![1, 2, 3, 4, 5],
+        starts: "09:00".into(),
+        ends: "17:00".into(),
+        slots: vec![ScheduleSlot {
+            starts: "09:00".into(),
+            ends: "11:00".into(),
+            label: "Deep work".into(),
+            deep: true,
+        }],
+    }
+}
+
+#[test]
+fn during_the_workday_today_shows_todays_plan_to_edit() {
+    let day = Day::at("2026-01-05T10:00:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("09:00", "10:30", "Draft the methods section", true),
+            ("11:00", "12:00", "Email", false),
+            ("14:00", "16:00", "Read the reviews", true),
+        ],
+    );
+    let page = day.page();
+    assert_eq!(page.title, "Monday 5 January");
+    assert_eq!(page.plan.date, monday());
+    assert_eq!(page.plan.heading, "Today's plan");
+    assert!(page.plan.editable);
+    assert_eq!(page.plan.empty, None);
+    assert!(!page.plan_today());
+    assert_eq!(
+        (page.plan.starts.as_str(), page.plan.ends.as_str()),
+        ("09:00", "17:00")
+    );
+    assert_eq!(page.plan.now_at, Some(1.0 / 8.0));
+
+    let rows = &page.plan.slots;
+    assert_eq!(rows.len(), 3);
+    assert_eq!(rows[0].time, "09:00 – 10:30");
+    assert_eq!(rows[0].label, "Draft the methods section");
+    assert_eq!(rows[0].progress, SlotProgress::UnderWay);
+    assert_eq!(rows[0].note.as_deref(), Some("Deep Session under way."));
+    assert_eq!(rows[1].progress, SlotProgress::Ahead);
+    assert_eq!(rows[1].note, None, "a plain Slot is only a label");
+    assert_eq!(rows[2].span, (5.0 / 8.0, 7.0 / 8.0));
+    assert!(page.ended.is_none());
+    assert!(page.ritual.is_none());
+}
+
+#[test]
+fn deep_slots_say_they_start_their_deep_session_on_their_own() {
+    let day = Day::at("2026-01-05T08:30:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("09:00", "11:00", "Deep work", true),
+            ("11:00", "12:00", "Email", false),
+        ],
+    );
+    // Before Workday Start: still today's plan, read-only until the workday begins.
+    let page = day.page();
+    assert_eq!(page.plan.heading, "Today's plan");
+    let deep = &page.plan.slots[0];
+    assert!(deep.deep);
+    assert_eq!(deep.progress, SlotProgress::Ahead);
+    assert_eq!(
+        deep.note.as_deref(),
+        Some("Starts its Deep Session at 09:00 on its own.")
+    );
+
+    let later = Day::at("2026-01-05T12:30:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[("09:00", "11:00", "Deep work", true)],
+    );
+    let done = &later.page().plan.slots[0];
+    assert_eq!(done.progress, SlotProgress::Done);
+    assert_eq!(done.note.as_deref(), Some("Done."));
+}
+
+#[test]
+fn a_schedule_draft_is_todays_plan_and_with_neither_today_says_plan_today() {
+    let scheduled =
+        Day::at("2026-01-05T10:00:00Z").sent("2026-01-02T12:00:00Z", weekday_schedule());
+    let page = scheduled.page();
+    assert_eq!(page.plan.slots.len(), 1);
+    assert_eq!(page.plan.slots[0].label, "Deep work");
+    assert!(!page.plan_today());
+
+    let empty = Day::at("2026-01-05T10:00:00Z").page();
+    assert!(empty.plan.editable);
+    assert!(empty.plan.slots.is_empty());
+    assert_eq!(
+        empty.plan.empty.as_deref(),
+        Some("Nothing is planned today.")
+    );
+    assert!(empty.plan_today());
+}
+
+#[test]
+fn after_shutdown_time_today_shows_tomorrows_plan_read_only_and_the_ritual() {
+    let day = Day::at("2026-01-05T17:30:00Z")
+        .plan(
+            "2026-01-04T20:00:00Z",
+            "2026-01-05",
+            &[("09:00", "11:00", "Deep work", true)],
+        )
+        .plan(
+            "2026-01-05T12:00:00Z",
+            "2026-01-06",
+            &[
+                ("09:00", "12:00", "Write the results", true),
+                ("12:00", "17:00", "Meetings and email", false),
+            ],
+        );
+    let page = day.page();
+    assert_eq!(page.plan.date, "2026-01-06".parse::<NaiveDate>().unwrap());
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+    assert!(!page.plan_today());
+    assert_eq!(page.plan.slots[0].label, "Write the results");
+    assert_eq!(page.plan.now_at, None);
+    assert_eq!(
+        page.ended.as_ref().unwrap().headline,
+        "The workday has ended."
+    );
+    assert_eq!(page.shutdown, None);
+    assert_eq!(page.ritual, Some(RitualLink::Due));
+    assert_eq!(RitualLink::Due.text(), "Begin the Shutdown Ritual");
+
+    // Once the ritual is complete, Today says so instead.
+    let done = day
+        .sent(
+            "2026-01-05T17:10:00Z",
+            Command::CaptureLooseEnd {
+                loose_end_id: "le-1".into(),
+                text: "Reply to Ana".into(),
+            },
+        )
+        .sent(
+            "2026-01-05T17:20:00Z",
+            Command::CompleteRitual {
+                typed: cloister_core::SHUTDOWN_COMPLETE.into(),
+                weekly_target: None,
+            },
+        );
+    assert_eq!(done.page().ritual, Some(RitualLink::Completed));
+    assert_eq!(RitualLink::Completed.text(), "Shutdown complete.");
+}
+
+#[test]
+fn friday_evening_shows_mondays_plan_or_says_it_isnt_written_yet() {
+    let friday = Day::at("2026-01-09T18:00:00Z");
+    let page = friday.page();
+    assert_eq!(page.plan.date, "2026-01-12".parse::<NaiveDate>().unwrap());
+    assert_eq!(page.plan.heading, "Monday's plan");
+    assert!(!page.plan.editable);
+    assert_eq!(
+        page.plan.empty.as_deref(),
+        Some("Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual.")
+    );
+
+    // A Rest Day: the next Workday's plan.
+    let saturday = Day::at("2026-01-10T12:00:00Z").page();
+    assert_eq!(saturday.plan.heading, "Monday's plan");
+    assert!(saturday.ended.as_ref().unwrap().rest_day);
+}
+
+#[test]
+fn time_until_shutdown_time_counts_down_and_follows_a_shutdown_delay() {
+    let day = Day::at("2026-01-05T14:45:00Z");
+    assert_eq!(
+        day.page().shutdown.as_deref(),
+        Some("Shutdown Time in 2h 15m, at 17:00.")
+    );
+
+    let delayed =
+        Day::at("2026-01-05T16:50:00Z").sent("2026-01-05T16:45:00Z", Command::UseShutdownDelay {});
+    assert_eq!(
+        delayed.page().shutdown.as_deref(),
+        Some("Shutdown Ritual in 40m, at 17:30, after today's Shutdown Delay.")
+    );
+}
+
+#[test]
+fn deep_hours_today_and_this_week_are_set_against_planned_deep_minutes() {
+    let day = Day::at("2026-01-06T15:00:00Z")
+        .plan(
+            "2026-01-04T20:00:00Z",
+            "2026-01-05",
+            &[("09:00", "12:00", "Deep work", true)],
+        )
+        .plan(
+            "2026-01-05T20:00:00Z",
+            "2026-01-06",
+            &[
+                ("09:00", "11:00", "Deep work", true),
+                ("13:00", "14:00", "Read", true),
+            ],
+        )
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:30:00Z", true);
+    let page = day.page();
+    assert_eq!(page.today.figure, "1.5");
+    assert_eq!(page.today.against, "of 3 Deep Hours planned today");
+    assert_eq!(page.week.figure, "4.5");
+    // Monday 3 + Tuesday 3, and nothing planned yet for the rest of the week.
+    assert_eq!(page.week.against, "of 6 planned this week");
+
+    let none = Day::at("2026-01-05T10:00:00Z").page();
+    assert_eq!(none.today.figure, "0");
+    assert_eq!(none.today.against, "Deep Hours today, none planned");
+    assert_eq!(none.week.against, "Deep Hours this week, none planned");
+}
+
+#[test]
+fn the_streak_is_shown_small_and_only_once_there_is_one() {
+    let day = Day::at("2026-01-05T10:00:00Z");
+    let with = |streak| {
+        day.page_with(AccountStatus {
+            online: Some(true),
+            streak,
+        })
+        .streak
+    };
+    assert_eq!(with(Some(4)).as_deref(), Some("Streak 4"));
+    assert_eq!(with(Some(0)), None);
+    assert_eq!(with(None), None);
+}
+
+#[test]
+fn warnings_appear_only_when_something_is_wrong() {
+    let calm = Day::at("2026-01-05T10:00:00Z").deep_block(
+        "rated",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:45:00Z",
+        true,
+    );
+    assert!(calm.page().warnings.is_empty());
+
+    let owed = Day::at("2026-01-05T10:00:00Z").deep_block(
+        "unrated",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:45:00Z",
+        false,
+    );
+    let warnings = owed.page().warnings;
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(warnings[0].kind, WarningKind::DepthRatingOwed);
+    assert_eq!(
+        warnings[0].text,
+        "A Depth Rating is owed for “Draft the methods section”, 09:00 – 09:45."
+    );
+
+    let offline = Day::at("2026-01-05T10:00:00Z").page_with(AccountStatus {
+        online: Some(false),
+        streak: None,
+    });
+    assert_eq!(
+        offline.warnings.iter().map(|w| w.kind).collect::<Vec<_>>(),
+        [WarningKind::DeviceOffline]
+    );
+
+    let stopped = Day::at("2026-01-05T10:00:00Z").without_service().page();
+    assert_eq!(
+        stopped.warnings.iter().map(|w| w.kind).collect::<Vec<_>>(),
+        [WarningKind::ServiceNotRunning]
+    );
+    assert_eq!(
+        stopped.warnings[0].text,
+        "The enforcement service isn't running on this Device. Blocks start once it is."
+    );
+
+    // Not signed in: nothing to be offline from.
+    let signed_out = Day::at("2026-01-05T10:00:00Z").page_with(AccountStatus::default());
+    assert!(signed_out.warnings.is_empty());
+}
+
+#[test]
+fn editing_todays_plan_on_today_follows_the_day_plan_rules() {
+    let day = Day::at("2026-01-05T10:00:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("09:00", "11:00", "Deep work", true),
+            ("14:00", "15:00", "Read", true),
+        ],
+    );
+    let page = day.page();
+    let mut editor = page
+        .editor(&day.account, Zone::Utc)
+        .expect("today is editable");
+    assert_eq!(editor.date(), monday());
+
+    // The started deep Slot can't change.
+    assert!(editor.is_locked(0, day.account.now));
+    assert!(!editor.is_locked(1, day.account.now));
+
+    // Planned Deep Minutes only go up: shrinking is refused, moving is fine.
+    editor.resize_slot(1, -30);
+    assert_eq!(
+        editor.check(&day.account).map(|n| n.text).as_deref(),
+        Some("This Slot can be moved, not removed.")
+    );
+    editor.resize_slot(1, 30);
+    editor.move_slot(1, 60);
+    assert_eq!(editor.check(&day.account), None);
+    // Adding a deep Slot raises them.
+    let i = editor.add_slot();
+    editor.set_label(i, "Outline the talk");
+    editor.set_deep(i, true);
+    assert_eq!(
+        editor.save(&day.account).map(|n| n.kind),
+        Some(cloister_app_model::NoticeKind::Recorded)
+    );
+    assert_eq!(day.page().plan.slots.len(), 3);
+    assert_eq!(
+        day.account.state().unwrap().day_plans[0].planned_deep_minutes,
+        180 + 60
+    );
+
+    // Tomorrow, after Shutdown Time, is read-only.
+    let evening = Day::at("2026-01-05T17:30:00Z");
+    assert!(evening.page().editor(&evening.account, Zone::Utc).is_none());
+}
+
+#[test]
+fn deep_hours_today_count_from_the_start_of_the_local_day() {
+    let day = Day::at("2026-01-06T10:00:00Z")
+        .deep_block("late", "2026-01-05T23:00:00Z", "2026-01-05T23:30:00Z", true)
+        .deep_block(
+            "early",
+            "2026-01-06T06:00:00Z",
+            "2026-01-06T06:30:00Z",
+            true,
+        );
+    let view = day.today().view(day.account.now);
+    assert_eq!(view.deep_hours_today, Duration::minutes(30));
+    assert_eq!(view.deep_hours_this_week, Duration::minutes(60));
+}

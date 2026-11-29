@@ -1,6 +1,8 @@
 //! The main window. One view, [`MainView`], draws where the app model's [`Navigation`] is:
-//! Today (Begin, with the Depth Rating prompt when one is owed, or the running Deep Session),
-//! the Day Plan, the Weekly Review, the Garden, the cloister (or a Friend's shared Garden opened
+//! Today (the day and its plan, or after Shutdown Time the next Workday's; the running Deep
+//! Session takes it over; its plan opens in the Day Plan editor and Begin in the Begin form),
+//! the Schedule (your repeating week), the Weekly Review, the Garden, the cloister (or a
+//! Friend's shared Garden opened
 //! from it), or Settings on one of its tabs (Workday, Blocking, Cloister, Cat & Garden,
 //! Devices & Account). A celebration, when one is owed, plays over whichever is showing.
 //!
@@ -17,14 +19,15 @@ mod cloister;
 mod cloister_settings;
 pub(crate) mod day_plan;
 mod devices;
-mod ended;
 mod friend_garden;
 pub(crate) mod garden;
 mod onboarding;
 mod rating;
+mod schedule;
 mod session;
 mod settings;
 mod sidebar;
+mod today;
 pub(crate) mod weekly_review;
 
 pub(crate) use begin::quiet_button;
@@ -33,17 +36,19 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use cloister_app_model::{
-    cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
-    CloisterSettings, FriendGarden, GardenScreen, Hold, InviteHold, Length, Moment, Navigation,
-    Notice, Screen, SettingsForm, SettingsSection, Sounds,
+    cat_view, posed_cat_view, BeginForm, CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm,
+    CatScene, Celebration, CelebrationKind, Celebrations, CloisterScreen, CloisterSettings,
+    FriendGarden, GardenScreen, Hold, InviteHold, Length, Moment, Navigation, Notice, Screen,
+    SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 
 use crate::state::{Cloister, CloisterHandle};
-use crate::theme::{PaletteExt, SANS};
+use crate::theme::{space, PaletteExt, SANS};
 use crate::ui;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 
 pub struct MainView {
     cloister: Entity<Cloister>,
@@ -61,7 +66,14 @@ pub struct MainView {
     extra: Entity<InputState>,
     /// The Quit-Social Block's "can't be undone" confirmation is showing.
     confirm_quit_social: bool,
+    /// The Day Plan editor, opened from Today (kept while the window lives).
     day_plan: Option<Entity<day_plan::DayPlanView>>,
+    /// Today shows the Day Plan editor instead of the day (until "Back to Today").
+    editing_plan: bool,
+    /// Today shows the Begin form (#49 makes it a dialog over Today).
+    beginning: bool,
+    /// The Schedule screen while it is open (reopened each time it is shown).
+    schedule: Option<(Entity<schedule::ScheduleView>, Subscription)>,
     /// The Settings form while that screen is open (reopened each time it is shown).
     settings: Option<SettingsForm>,
     settings_time_zone: Entity<InputState>,
@@ -87,6 +99,9 @@ pub struct MainView {
     cat_name: Entity<InputState>,
     cat_form: Option<CatNameForm>,
     cat_notice: Option<Notice>,
+    /// Your Cat as it keeps you company: the sidebar's, the running Deep Session's and the
+    /// celebration's (Begin settles it, a Deep Session's end wakes it). The model decides.
+    cat: CatCompanion,
     /// The Garden sharing switch, and whose names on the Cloister screen open a Garden.
     cloister_settings: CloisterSettings,
     /// A Friend's shared Garden opened from their name; shown over the Cloister screen.
@@ -186,6 +201,9 @@ impl MainView {
             extra,
             confirm_quit_social: false,
             day_plan: None,
+            editing_plan: false,
+            beginning: false,
+            schedule: None,
             settings: None,
             settings_time_zone,
             settings_notice: None,
@@ -202,6 +220,7 @@ impl MainView {
             cat_name,
             cat_form: None,
             cat_notice: None,
+            cat: CatCompanion::new(CatArt::Idle),
             cloister_settings: CloisterSettings::default(),
             friend_garden: None,
             form: BeginForm::default(),
@@ -244,10 +263,15 @@ impl MainView {
     /// Go to `nav`, loading what that screen or tab shows.
     fn navigate(&mut self, nav: Navigation, window: &mut Window, cx: &mut Context<Self>) {
         self.nav = nav;
+        // A main button it was looking at may be gone.
+        self.cat_event(CatEvent::Idle, cx);
         let screen = nav.screen();
         let tab = nav.settings_tab();
-        if screen == Screen::DayPlan && self.day_plan.is_none() {
-            self.day_plan = Some(cx.new(|cx| day_plan::DayPlanView::new(window, cx)));
+        self.editing_plan = false;
+        self.beginning = false;
+        self.schedule = None;
+        if screen == Screen::Schedule {
+            self.open_schedule(window, cx);
         }
         if tab == Some(SettingsSection::Workday) {
             self.settings = None;
@@ -305,6 +329,69 @@ impl MainView {
         self.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
     }
 
+    /// The Schedule screen, opened on the account as last synced.
+    fn open_schedule(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<schedule::ScheduleView> {
+        let device = self.cloister.read(cx).signed_in_device().cloned();
+        let view = cx.new(|cx| schedule::ScheduleView::new(device, window, cx));
+        // Its "Settings ▸ Workday" link.
+        let open_workday = cx.subscribe_in(
+            &view,
+            window,
+            |this, _, _: &schedule::OpenWorkday, window, cx| {
+                this.show_tab(SettingsSection::Workday, window, cx)
+            },
+        );
+        self.schedule = Some((view.clone(), open_workday));
+        view
+    }
+
+    /// What is going on around the Cat now.
+    fn cat_moment(&self, cx: &App) -> CatMoment {
+        let deep_session = self.cloister.read(cx).view().active.is_some_and(|a| a.deep);
+        CatMoment {
+            deep_session,
+            reduce_motion: crate::cat::reduce_motion(),
+        }
+    }
+
+    /// Tell the Cat what happened; it reacts as the model says.
+    pub(crate) fn cat_event(&mut self, event: CatEvent, cx: &mut Context<Self>) {
+        let moment = self.cat_moment(cx);
+        if self.cat.react(event, moment, Instant::now()) {
+            cx.notify();
+        }
+    }
+
+    /// For a main button's `on_hover`: the Cat perks up and looks toward it while the pointer
+    /// is over it. Main buttons are to the right of the sidebar's Cat.
+    pub(crate) fn cat_watches(
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let view = cx.weak_entity();
+        move |hovered: &bool, _: &mut Window, cx: &mut App| {
+            let event = if *hovered {
+                CatEvent::HoverMainButton(cloister_app_model::Glance::Right)
+            } else {
+                CatEvent::Idle
+            };
+            let _ = view.update(cx, |this, cx| this.cat_event(event, cx));
+        }
+    }
+
+    /// Your Cat at `size` px, as it is now (its resting pose is the Garden's).
+    pub(crate) fn cat_figure(&mut self, size: f32, id: &str, cx: &mut Context<Self>) -> AnyElement {
+        let garden_cat = self.garden_screen.garden().cat.clone();
+        self.cat
+            .set_resting(cat_view(CatScene::Garden, &garden_cat).art);
+        let frame = self.cat.frame(self.cat_moment(cx), Instant::now());
+        let view = posed_cat_view(&garden_cat, frame.art);
+        crate::cat::companion(&cx.palette(), &view, frame, size, id)
+    }
+
     fn save_cat_name(&mut self, cx: &mut Context<Self>) {
         let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
@@ -328,6 +415,11 @@ impl MainView {
             self.seen = seen;
             if ended {
                 self.check_celebrations(window, cx);
+                if self.celebrating.is_none() && self.seen.0.is_none() {
+                    // Not left asleep: with no celebration (a plain Block, or offline) it still
+                    // wakes when the Block ends.
+                    self.cat_event_now(CatEvent::DeepSessionEnded, crate::cat::reduce_motion());
+                }
             }
         }
     }
@@ -368,6 +460,16 @@ impl MainView {
             reduce_motion: crate::cat::reduce_motion(),
         };
         self.celebrating = self.celebrations.owed(&moment, self.garden_screen.garden());
+        // It wakes and stretches while the piece arrives; at Shutdown complete it curls up.
+        match self.celebrating.as_ref().map(|c| c.kind) {
+            Some(CelebrationKind::DeepSessionEnded) => {
+                self.cat_event_now(CatEvent::DeepSessionEnded, moment.reduce_motion)
+            }
+            Some(CelebrationKind::ShutdownComplete) => {
+                self.cat_event_now(CatEvent::ShutdownComplete, moment.reduce_motion)
+            }
+            _ => {}
+        }
         if let Some(celebration) = &self.celebrating {
             self.sounds
                 .play(celebration, &moment, &crate::sound::Speakers);
@@ -396,25 +498,47 @@ impl MainView {
         cx.notify();
     }
 
-    /// The Day Plan screen on the next Workday: today before Workday Start, else tomorrow.
-    fn show_next_day_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show(Screen::DayPlan, window, cx);
-        let next = self
-            .cloister
-            .read(cx)
-            .view()
-            .ended
-            .and_then(|e| e.next_workday_start);
-        let today = chrono::Local::now().date_naive();
-        let day = match next {
-            Some(t) if t.with_timezone(&chrono::Local).date_naive() == today => {
-                day_plan::Day::Today
-            }
-            _ => day_plan::Day::Tomorrow,
-        };
-        if let Some(plan) = &self.day_plan {
-            plan.update(cx, |plan, cx| plan.show(day, cx));
+    /// Open the Day Plan editor on Today (it keeps its Today/Tomorrow switch, and the Day Plan
+    /// rules).
+    pub(crate) fn edit_plan(
+        &mut self,
+        day: day_plan::Day,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show(Screen::Today, window, cx);
+        self.editing_plan = true;
+        let plan = self
+            .day_plan
+            .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
+            .clone();
+        plan.update(cx, |plan, cx| plan.show(day, cx));
+        cx.notify();
+    }
+
+    /// Back from the editor or the Begin form to Today.
+    pub(crate) fn back_to_today(&mut self, cx: &mut Context<Self>) {
+        self.editing_plan = false;
+        self.beginning = false;
+        cx.notify();
+    }
+
+    /// "Begin a Deep Session" on Today: the Begin form, with the Intent focused.
+    pub(crate) fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.beginning = true;
+        self.intent.update(cx, |s, cx| s.focus(window, cx));
+        cx.notify();
+    }
+
+    /// The way into the Shutdown Ritual from Today: its window, as the ritual launch agent
+    /// opens it. It stays only while the ritual is due.
+    pub(crate) fn open_ritual(&mut self, cx: &mut Context<Self>) {
+        let opened = std::env::current_exe()
+            .and_then(|exe| std::process::Command::new(exe).arg("--ritual").spawn());
+        if let Err(e) = opened {
+            eprintln!("cloister-app: opening the Shutdown Ritual failed: {e}");
         }
+        cx.notify();
     }
 
     /// Add what is typed or pasted on the Blocking page to the default Blocklist.
@@ -483,10 +607,23 @@ impl MainView {
         cx.notify();
     }
 
+    /// The Cat reacts to `event`, outside a Deep Session (one has just ended, or is about to
+    /// begin).
+    fn cat_event_now(&mut self, event: CatEvent, reduce_motion: bool) {
+        let moment = CatMoment {
+            deep_session: false,
+            reduce_motion,
+        };
+        self.cat.react(event, moment, Instant::now());
+    }
+
     fn commit(&mut self, cx: &mut Context<Self>) {
         let form = self.form.clone();
         let started = self.cloister.update(cx, |c, cx| c.begin(&form, cx));
         if started {
+            self.beginning = false;
+            // Begin: it settles down to sleep, before the Deep Session's no-reaction rule.
+            self.cat_event_now(CatEvent::BeginPressed, crate::cat::reduce_motion());
             self.form.long_confirmed = false;
             self.form.extra_domains.clear();
             self.form.extra_apps.clear();
@@ -504,18 +641,50 @@ impl Render for MainView {
             .text_color(p.ink)
             .font_family(SANS);
         let screen = match (self.nav.screen(), view.active.clone()) {
-            // The workday has ended: Night, and nothing to begin. A Block still running (a plain
-            // one, or a Deep Session that began before Shutdown Time) stays the hero until it ends.
-            (Screen::Today, None) if view.ended.is_some() && view.rating.is_none() => {
-                let ended = view.ended.clone().expect("checked");
-                root.child(ui::fade_in("ended", ended::render(self, &view, &ended, cx)))
+            // Today's plan in the editor; also reached from a running Deep Session.
+            (Screen::Today, _) if self.editing_plan => {
+                let plan = self
+                    .day_plan
+                    .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
+                    .clone();
+                let side = sidebar::render(self, &view, cx);
+                let back = div().px(space::S12).pt(space::S6).flex().child(
+                    Button::new("back-to-today")
+                        .link()
+                        .label("Back to Today")
+                        .on_click(cx.listener(|this, _, _, cx| this.back_to_today(cx))),
+                );
+                root.child(ui::fade_in(
+                    "day-plan",
+                    div().size_full().flex().child(side).child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .flex_col()
+                            .child(back)
+                            .child(div().flex_1().min_h_0().child(plan)),
+                    ),
+                ))
             }
+            // A Block running (a plain one, or a Deep Session that began before Shutdown Time)
+            // is the hero until it ends.
             (Screen::Today, Some(active)) => root.child(ui::fade_in(
                 SharedString::from(format!("session-{}", active.block_id)),
                 session::render(self, &active, &view, window, cx),
             )),
-            (Screen::Today, None) => {
+            (Screen::Today, None) if self.beginning && view.ended.is_none() => {
                 root.child(ui::fade_in("begin", begin::render(self, &view, window, cx)))
+            }
+            (Screen::Today, None) => {
+                let page = self.cloister.read(cx).today_page();
+                let key = if page.ended.is_some() {
+                    "ended"
+                } else {
+                    "today"
+                };
+                root.child(ui::fade_in(key, today::render(self, &view, &page, cx)))
             }
             (Screen::Settings, _) => {
                 let tab = self.nav.tab();
@@ -530,6 +699,16 @@ impl Render for MainView {
                 root.child(ui::fade_in(
                     SharedString::from(format!("settings-{}", tab.title())),
                     sidebar::with_sidebar(self, &view, page, cx),
+                ))
+            }
+            (Screen::Schedule, _) => {
+                let schedule = match self.schedule.as_ref() {
+                    Some((view, _)) => view.clone(),
+                    None => self.open_schedule(window, cx),
+                };
+                root.child(ui::fade_in(
+                    "schedule",
+                    sidebar::with_sidebar(self, &view, div().child(schedule), cx),
                 ))
             }
             (Screen::WeeklyReview, _) => {
@@ -561,31 +740,12 @@ impl Render for MainView {
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }
-            (Screen::DayPlan, _) => {
-                let plan = self
-                    .day_plan
-                    .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
-                    .clone();
-                let side = sidebar::render(self, &view, cx);
-                root.child(ui::fade_in(
-                    "day-plan",
-                    div()
-                        .size_full()
-                        .flex()
-                        .child(side)
-                        .child(div().flex_1().min_w_0().h_full().child(plan)),
-                ))
-            }
         };
         // Nothing celebrates while a Block runs (the model says so too).
         let celebrating = self.celebrating.clone().filter(|_| view.active.is_none());
         screen.relative().children(celebrating.map(|c| {
-            let scene = match c.kind {
-                cloister_app_model::CelebrationKind::DeepSessionEnded => CatScene::Ended,
-                _ => CatScene::Garden,
-            };
-            let cat = cat_view(scene, &self.garden_screen.garden().cat);
-            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, &cat)
+            let cat = self.cat_figure(96., "celebration", cx);
+            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, cat)
                 .track_focus(&self.celebration_focus)
                 .on_click(cx.listener(|this, _, window, cx| this.dismiss_celebration(window, cx)))
                 .on_key_down(
@@ -623,7 +783,7 @@ pub fn open_main_window(cx: &mut App) {
     if let Err(e) = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| {
             let mut view = MainView::new(window, cx);
-            // Development aid: `CLOISTER_OPEN=day-plan|weekly-review|garden|settings|...` opens
+            // Development aid: `CLOISTER_OPEN=weekly-review|garden|settings|...` opens
             // on that screen, loading it as a click would (names as in `Navigation::opening`).
             if let Ok(name) = std::env::var("CLOISTER_OPEN") {
                 view.navigate(Navigation::opening(&name), window, cx);

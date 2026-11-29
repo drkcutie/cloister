@@ -17,9 +17,10 @@ use std::time::{Duration, Instant};
 
 use cloister_app_model::format::hours;
 use cloister_app_model::{
-    cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatScene, Celebration,
-    CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend,
-    RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
+    cat_view, posed_cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatArt,
+    CatCompanion, CatEvent, CatMoment, CatScene, Celebration, CelebrationKind, Celebrations,
+    Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend, RitualFlow, RitualStep,
+    SocketEnforcer, Sounds, Zone,
 };
 use cloister_core::RitualScreen;
 use cloister_enforcer::ipc::{Request, Response};
@@ -150,6 +151,8 @@ pub struct RitualView {
     garden: Garden,
     /// The Garden was read from the backend (offline, the Weekly Review shows no growth).
     garden_read: bool,
+    /// The Cat in the celebration: it curls up at "Shutdown complete".
+    cat: CatCompanion,
     /// When the ritual was completed here: the window stays for its celebration.
     completed: Option<Instant>,
     _sync: Option<SyncHandle>,
@@ -220,6 +223,7 @@ impl RitualView {
             sounds: Sounds::from_env(),
             garden: Garden::default(),
             garden_read: false,
+            cat: CatCompanion::new(CatArt::Calm),
             completed: None,
             _sync: sync,
             _hold_task: None,
@@ -350,6 +354,14 @@ impl RitualView {
         };
         self.celebrating = self.celebrations.owed(&moment, &self.garden);
         if let Some(celebration) = &self.celebrating {
+            if celebration.kind == CelebrationKind::ShutdownComplete {
+                let cat_moment = CatMoment {
+                    deep_session: false,
+                    reduce_motion: moment.reduce_motion,
+                };
+                self.cat
+                    .react(CatEvent::ShutdownComplete, cat_moment, Instant::now());
+            }
             self.sounds
                 .play(celebration, &moment, &crate::sound::Speakers);
             self.celebration_focus.focus(window, cx);
@@ -468,8 +480,16 @@ impl RitualView {
         let p = cx.palette();
         let overlay = self.celebrating.clone().map(|c| {
             // At "Shutdown complete" the Cat curls up for the night.
-            let cat = cat_view(CatScene::Kiosk, &self.garden.cat);
-            crate::celebration::layer(&p, true, &c, &cat)
+            self.cat
+                .set_resting(cat_view(CatScene::Kiosk, &self.garden.cat).art);
+            let moment = CatMoment {
+                deep_session: false,
+                reduce_motion: crate::cat::reduce_motion(),
+            };
+            let frame = self.cat.frame(moment, Instant::now());
+            let cat = posed_cat_view(&self.garden.cat, frame.art);
+            let cat = crate::cat::companion(&p, &cat, frame, 96., "celebration");
+            crate::celebration::layer(&p, true, &c, cat)
                 .track_focus(&self.celebration_focus)
                 .on_click(
                     cx.listener(|this, _, window, cx| view(this).dismiss_celebration(window, cx)),

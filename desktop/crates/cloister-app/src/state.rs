@@ -9,7 +9,7 @@ use chrono::Utc;
 use cloister_app_model::{
     devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, BellLog,
     Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
-    SocketEnforcer, Suggestion, SystemApps, Today, View,
+    SocketEnforcer, Suggestion, SystemApps, Today, TodayPage, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{
@@ -202,6 +202,30 @@ impl Cloister {
 
     pub fn view(&self) -> View {
         self.today.view(Utc::now())
+    }
+
+    /// The Today page now: the service's view with the account's Day Plans and settings (as
+    /// last synced), whether this Device is online, and your Streak once the cloister view
+    /// has said it.
+    pub fn today_page(&self) -> TodayPage {
+        let state = self
+            .account
+            .as_ref()
+            .and_then(|device| device.state().ok())
+            .unwrap_or_default();
+        let streak = self.cloister.as_ref().and_then(|(_, view)| {
+            view.cloister
+                .as_ref()?
+                .friends
+                .iter()
+                .find(|f| f.you)
+                .map(|f| f.streak)
+        });
+        let account = cloister_app_model::AccountStatus {
+            online: self.sync_status().map(|s| s == SyncStatus::Online),
+            streak,
+        };
+        self.today.page(&state, Utc::now(), &account)
     }
 
     /// Whether the app wears Night (Evening Lockdown, Rest Days).

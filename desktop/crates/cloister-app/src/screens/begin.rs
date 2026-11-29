@@ -2,6 +2,7 @@
 
 use cloister_app_model::{format, BeginForm, Length, Missing, Notice, View};
 use cloister_core::EntryKind;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -42,6 +43,14 @@ fn main_column(
         .flex()
         .flex_col()
         .gap(px(28.))
+        .child(
+            div().flex().child(
+                Button::new("begin-back")
+                    .link()
+                    .label("Back to Today")
+                    .on_click(cx.listener(|this, _, _, cx| this.back_to_today(cx))),
+            ),
+        )
         .child(
             div()
                 .flex()
@@ -567,6 +576,7 @@ fn hold_button(
     base.bg(p.surface)
         .text_color(p.ink)
         .cursor_pointer()
+        .on_hover(MainView::cat_watches(cx))
         .focus(|s| s.border_2().border_color(depth(3)))
         .on_mouse_down(
             MouseButton::Left,

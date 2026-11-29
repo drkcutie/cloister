@@ -14,7 +14,7 @@
 //!    `ORIGIN.txt`. The app's asset source (`cloister-app/src/icons.rs`) embeds every [`Icon`].
 //! 4. In `cloister-app/src/screens/mod.rs`, draw it in `MainView::render`'s match.
 //!
-//! Removing one (Day Plan, once Today shows the plan) is the reverse.
+//! Removing one is the reverse (the Day Plan went this way: Today shows the plan, #48).
 //!
 //! **Adding a Settings tab**: add a [`SettingsSection`] (in `settings.rs`) to
 //! [`SettingsSection::ALL`] with its title, line and fields; the tab row follows it. Draw it
@@ -26,7 +26,8 @@ use crate::settings::SettingsSection;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Screen {
     Today,
-    DayPlan,
+    /// Your repeating week.
+    Schedule,
     WeeklyReview,
     Garden,
     Cloister,
@@ -38,7 +39,7 @@ impl Screen {
     /// The sidebar's entries, in order.
     pub const ALL: [Screen; 6] = [
         Screen::Today,
-        Screen::DayPlan,
+        Screen::Schedule,
         Screen::WeeklyReview,
         Screen::Garden,
         Screen::Cloister,
@@ -48,7 +49,7 @@ impl Screen {
     pub fn label(self) -> &'static str {
         match self {
             Screen::Today => "Today",
-            Screen::DayPlan => "Day Plan",
+            Screen::Schedule => "Schedule",
             Screen::WeeklyReview => "Weekly Review",
             Screen::Garden => "Garden",
             Screen::Cloister => "Cloister",
@@ -59,7 +60,7 @@ impl Screen {
     pub fn icon(self) -> Icon {
         match self {
             Screen::Today => Icon::Sun,
-            Screen::DayPlan => Icon::CalendarCheck,
+            Screen::Schedule => Icon::CalendarDots,
             Screen::WeeklyReview => Icon::ChartBar,
             Screen::Garden => Icon::Plant,
             Screen::Cloister => Icon::UsersThree,
@@ -72,7 +73,7 @@ impl Screen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
     Sun,
-    CalendarCheck,
+    CalendarDots,
     ChartBar,
     Plant,
     UsersThree,
@@ -89,7 +90,7 @@ pub enum IconWeight {
 impl Icon {
     pub const ALL: [Icon; 6] = [
         Icon::Sun,
-        Icon::CalendarCheck,
+        Icon::CalendarDots,
         Icon::ChartBar,
         Icon::Plant,
         Icon::UsersThree,
@@ -100,7 +101,7 @@ impl Icon {
     pub fn name(self) -> &'static str {
         match self {
             Icon::Sun => "sun",
-            Icon::CalendarCheck => "calendar-check",
+            Icon::CalendarDots => "calendar-dots",
             Icon::ChartBar => "chart-bar",
             Icon::Plant => "plant",
             Icon::UsersThree => "users-three",
@@ -169,7 +170,7 @@ impl Navigation {
     pub fn opening(name: &str) -> Self {
         let mut nav = Navigation::default();
         match name {
-            "day-plan" => nav.show(Screen::DayPlan),
+            "schedule" => nav.show(Screen::Schedule),
             "weekly-review" => nav.show(Screen::WeeklyReview),
             "garden" => nav.show(Screen::Garden),
             "cloister" => nav.show(Screen::Cloister),

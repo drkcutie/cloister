@@ -14,7 +14,7 @@ fn the_sidebar_lists_the_screens_with_settings_as_one_entry() {
         labels(&nav),
         [
             "Today",
-            "Day Plan",
+            "Schedule",
             "Weekly Review",
             "Garden",
             "Cloister",
@@ -36,7 +36,7 @@ fn each_entry_has_its_own_icon() {
         icons,
         [
             Icon::Sun,
-            Icon::CalendarCheck,
+            Icon::CalendarDots,
             Icon::ChartBar,
             Icon::Plant,
             Icon::UsersThree,
@@ -149,7 +149,8 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
         (nav.screen(), nav.settings_tab())
     };
     assert_eq!(opened("today"), (Screen::Today, None));
-    assert_eq!(opened("day-plan"), (Screen::DayPlan, None));
+    // The Day Plan is on Today now.
+    assert_eq!(opened("day-plan"), (Screen::Today, None));
     assert_eq!(opened("weekly-review"), (Screen::WeeklyReview, None));
     assert_eq!(opened("garden"), (Screen::Garden, None));
     assert_eq!(opened("cloister"), (Screen::Cloister, None));
@@ -182,4 +183,15 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
         (Screen::Settings, Some(SettingsSection::DevicesAndAccount))
     );
     assert_eq!(opened("nonsense"), (Screen::Today, None));
+}
+
+#[test]
+fn schedule_follows_today_and_opens_by_name() {
+    let nav = Navigation::opening("schedule");
+    assert_eq!(nav.screen(), Screen::Schedule);
+    assert_eq!(Screen::ALL[1], Screen::Schedule);
+    assert_eq!(
+        Screen::Schedule.icon().path(IconWeight::Fill),
+        "icons/phosphor/fill/calendar-dots-fill.svg"
+    );
 }

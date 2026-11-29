@@ -22,10 +22,11 @@ mod mirrors;
 mod scenes;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cloister_app_model::{
-    day_name, install_service_command, open_account, AccountRules, CatNameForm, Enforcer, Notice,
+    cat_view, day_name, install_service_command, open_account, posed_cat_view, AccountRules,
+    CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, CatScene, Enforcer, Glance, Notice,
     NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
     Progress, ServiceStatus, ServiceWatch, SettingsForm, SignInForm, SocketEnforcer, Stage,
     StageState, WorkdaysForm, LEARN,
@@ -111,6 +112,8 @@ pub struct OnboardingView {
     /// Your Cat's name (optional).
     cat: CatNameForm,
     cat_name: Entity<InputState>,
+    /// The Cat on the naming step: it perks up when you reach for Continue (#51).
+    companion: CatCompanion,
     day_plan: Option<Entity<DayPlanView>>,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
@@ -189,6 +192,7 @@ impl OnboardingView {
             shutdown,
             cat: CatNameForm::open(&cloister_sync::Cat::default()),
             cat_name,
+            companion: CatCompanion::new(CatArt::Waking),
             day_plan: None,
             _task: None,
             _link: None,
@@ -550,6 +554,13 @@ impl OnboardingView {
     }
 }
 
+fn cat_moment() -> CatMoment {
+    CatMoment {
+        deep_session: false,
+        reduce_motion: crate::cat::reduce_motion(),
+    }
+}
+
 fn service_running() -> bool {
     matches!(
         SocketEnforcer::from_env().send(&Request::Status),
@@ -750,14 +761,27 @@ impl OnboardingView {
                 ))
             })
             .when(show_continue, |d| {
-                d.child(controls::primary(
-                    p,
-                    "continue",
-                    label,
-                    enabled,
-                    cx,
-                    cx.listener(|this, _, window, cx| this.next(window, cx)),
-                ))
+                d.child(
+                    controls::primary(
+                        p,
+                        "continue",
+                        label,
+                        enabled,
+                        cx,
+                        cx.listener(|this, _, window, cx| this.next(window, cx)),
+                    )
+                    // The Cat is in the right pane: it looks left, toward Continue (#51).
+                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                        let event = if *hovered {
+                            CatEvent::HoverMainButton(Glance::Left)
+                        } else {
+                            CatEvent::Idle
+                        };
+                        if this.companion.react(event, cat_moment(), Instant::now()) {
+                            cx.notify();
+                        }
+                    })),
+                )
             })
     }
 
@@ -897,7 +921,7 @@ impl OnboardingView {
                 self.render_workdays(p, cx),
                 mirrors::week(p, &self.workdays),
             ),
-            _ => (self.render_cat_name(p), mirrors::cat(p, &self.cat.name)),
+            _ => (self.render_cat_name(p), self.cat_mirror(p)),
         };
         self.two_panes(&format!("{step:?}"), left, right, p, cx)
     }
@@ -1064,6 +1088,25 @@ impl OnboardingView {
             self.workdays.summary(),
             self.workdays.time_zone
         )))
+    }
+
+    /// The Cat called what you typed, posed by its companion: it perks up when you reach for
+    /// Continue (#51).
+    fn cat_mirror(&mut self, p: &Palette) -> Div {
+        let mut cat = cloister_sync::Cat::default();
+        let typed = self.cat.name.trim();
+        if !typed.is_empty() {
+            cat.name = Some(typed.to_string());
+        }
+        self.companion
+            .set_resting(cat_view(CatScene::Ended, &cat).art);
+        let frame = self.companion.frame(cat_moment(), Instant::now());
+        let view = posed_cat_view(&cat, frame.art);
+        mirrors::cat(
+            p,
+            crate::cat::companion(p, &view, frame, 160., "onboarding"),
+            typed,
+        )
     }
 
     /// Your Cat's name: optional, so Continue reads "Skip" while it is empty.

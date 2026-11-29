@@ -2,7 +2,7 @@
 //! `docs/design/53-onboarding-set-up.md`). Hand-drawn because they are pictures, not controls:
 //! no gpui-kit component draws two Devices, a week or the Cat (ADR 0006 surfaces).
 
-use cloister_app_model::{cat_view, day_name, CatScene, ServiceStatus, WorkdaysForm};
+use cloister_app_model::{day_name, ServiceStatus, WorkdaysForm};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -167,24 +167,15 @@ pub fn week(p: &Palette, form: &WorkdaysForm) -> Div {
     div().flex().gap(space::S2).children((1..=7u8).map(column))
 }
 
-/// Your Cat, called what you typed.
-pub fn cat(p: &Palette, typed: &str) -> Div {
-    let mut cat = cloister_sync::Cat::default();
+/// Your Cat (drawn by the caller, posed by its companion), called what you typed.
+pub fn cat(p: &Palette, figure: AnyElement, typed: &str) -> Div {
     let typed = typed.trim();
-    if !typed.is_empty() {
-        cat.name = Some(typed.to_string());
-    }
-    let view = cat_view(CatScene::Ended, &cat);
     div()
         .flex()
         .flex_col()
         .items_center()
         .gap(space::S6)
-        .child(
-            div()
-                .size(px(160.))
-                .child(crate::cat::figure(p, &view, 160., "onboarding")),
-        )
+        .child(figure)
         .child(if typed.is_empty() {
             Type::Title
                 .apply(div())
