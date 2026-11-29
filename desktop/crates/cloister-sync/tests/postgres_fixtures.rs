@@ -2,7 +2,8 @@
 //! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
 //! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
 //! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garth
-//! scenario in `fixtures/garth` through `public.garth()`.
+//! scenario in `fixtures/garth` through `public.garth()` (a Friend's, through
+//! `public.friend_garth()`).
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -816,6 +817,11 @@ struct GarthScenario {
 struct GarthAccount {
     name: String,
     state: Value,
+    /// In the scenario's one cloister from then (the first such account is its Host).
+    joined_at: Option<String>,
+    /// Shares its Garth with its cloister from the start (by its own `share_garth`).
+    #[serde(default)]
+    shares_garth: bool,
 }
 
 #[derive(Deserialize)]
@@ -824,10 +830,17 @@ struct GarthStep {
     at: String,
     #[serde(default)]
     records: BTreeMap<String, Value>,
+    /// Commands each account sends now, every one expected to be accepted.
+    #[serde(default)]
+    commands: BTreeMap<String, Vec<Value>>,
+    #[serde(default)]
     expect: BTreeMap<String, ExpectGarth>,
+    /// viewer -> account -> that account's Garth as the viewer reads it: null when hidden.
+    #[serde(default)]
+    seen_by: BTreeMap<String, BTreeMap<String, Option<ExpectGarth>>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct ExpectGarth {
     deep_minutes: Option<Value>,
@@ -853,11 +866,45 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
     let name = &scenario.name;
     let mut tx = client.transaction().map_err(|e| e.to_string())?;
     let mut ids = BTreeMap::new();
+    let mut cloister: Option<String> = None;
     for account in &scenario.accounts {
         let state: State = serde_json::from_value(account.state.clone())
             .map_err(|e| format!("{name}: {}: state: {e}", account.name))?;
         let id = new_account(&mut tx, &format!("{name}-{}@fixtures.test", account.name));
         write_records(&mut tx, &id, &state, true);
+        if let Some(joined_at) = &account.joined_at {
+            let cloister = cloister.get_or_insert_with(|| {
+                tx.query_one(
+                    "insert into public.cloisters (created_at) values ('2026-01-01T00:00:00Z')
+                     returning id::text",
+                    &[],
+                )
+                .unwrap()
+                .get::<_, String>(0)
+            });
+            // Written as-is, like the records: the join is a given.
+            tx.batch_execute("set local session_replication_role = replica")
+                .unwrap();
+            tx.execute(
+                "insert into public.cloister_memberships
+                   (user_id, cloister_id, display_name, joined_at, is_host)
+                 values ($1::text::uuid, $2::text::uuid, $3, $4::text::timestamptz,
+                         not exists (select 1 from public.cloister_memberships m
+                                     where m.cloister_id = $2::text::uuid))",
+                &[&id, &*cloister, &account.name, joined_at],
+            )
+            .unwrap();
+            tx.batch_execute("set local session_replication_role = origin")
+                .unwrap();
+        }
+        if account.shares_garth {
+            act_as(&mut tx, &id);
+            let answer = query_json(&mut tx, "select public.command($1)", &[&json!({"type": "share_garth"})]);
+            if answer["outcome"] != "accepted" {
+                return Err(format!("{name}: {} share_garth: {answer}", account.name));
+            }
+            tx.batch_execute("reset role").unwrap();
+        }
         ids.insert(account.name.clone(), id);
     }
     // Every account's pieces so far: a later step must still hold every one (it never shrinks).
@@ -872,9 +919,31 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 serde_json::from_value(records.clone()).map_err(|e| at(format!("records: {e}")))?;
             write_records(&mut tx, id, &state, false);
         }
-        if let Some(unknown) = step.expect.keys().find(|a| !ids.contains_key(*a)) {
-            return Err(at(format!("expectation for unknown account {unknown}")));
+        let named = step
+            .expect
+            .keys()
+            .chain(step.commands.keys())
+            .chain(step.seen_by.keys())
+            .chain(step.seen_by.values().flat_map(|v| v.keys()));
+        if let Some(unknown) = named.into_iter().find(|a| !ids.contains_key(*a)) {
+            return Err(at(format!("unknown account {unknown}")));
         }
+        for (account, commands) in &step.commands {
+            act_as(&mut tx, &ids[account]);
+            tx.execute(
+                "select set_config('cloister.server_time', $1, true)",
+                &[&step.at],
+            )
+            .unwrap();
+            for command in commands {
+                let answer = query_json(&mut tx, "select public.command($1)", &[command]);
+                if answer["outcome"] != "accepted" {
+                    return Err(at(format!("{account} {command}: {answer}")));
+                }
+            }
+        }
+        // Every account's own Garth this step, to compare with what Friends are shown.
+        let mut own: BTreeMap<String, Value> = BTreeMap::new();
         for (account, id) in &ids {
             act_as(&mut tx, id);
             tx.execute(
@@ -894,27 +963,68 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 return Err(at(format!("{account} lost the piece {lost}: {garth}")));
             }
             held.insert(account.clone(), now);
-            let Some(want) = step.expect.get(account) else {
-                continue;
-            };
-            for (key, want) in [
-                ("deep_minutes", &want.deep_minutes),
-                ("pieces", &want.pieces),
-                ("milestones", &want.milestones),
-                ("this_week", &want.this_week),
-            ] {
-                if let Some(want) = want {
-                    if &garth[key] != want {
-                        return Err(at(format!(
-                            "{account} {key}:\n want {want}\n  got {}",
-                            garth[key]
-                        )));
+            if let Some(want) = step.expect.get(account) {
+                check_garth(&garth, want).map_err(|e| at(format!("{account} {e}")))?;
+            }
+            own.insert(account.clone(), garth);
+        }
+        for (viewer, seen) in &step.seen_by {
+            act_as(&mut tx, &ids[viewer]);
+            tx.execute(
+                "select set_config('cloister.server_time', $1, true)",
+                &[&step.at],
+            )
+            .unwrap();
+            // The cloister view never carries a Garth, shared or not: it is opened on its own.
+            let view = query_json(&mut tx, "select public.cloister_view()", &[]);
+            if view.to_string().contains("\"pieces\"") {
+                return Err(at(format!("a Garth in {viewer}'s cloister view: {view}")));
+            }
+            for (account, want) in seen {
+                let got = tx
+                    .query_one(
+                        "select public.friend_garth($1::text::uuid)",
+                        &[&ids[account]],
+                    )
+                    .map_err(|e| at(db_message(e)))?
+                    .get::<_, Option<Value>>(0);
+                let who = format!("{account}'s Garth seen by {viewer}");
+                match (want, got) {
+                    (None, None) => {}
+                    (None, Some(got)) => return Err(at(format!("{who}: want hidden, got {got}"))),
+                    (Some(_), None) => return Err(at(format!("{who}: want shown, got hidden"))),
+                    (Some(want), Some(got)) => {
+                        // Shared means the very Garth its owner sees, nothing more or less.
+                        if got != own[account] {
+                            return Err(at(format!(
+                                "{who}:\n {got}\n is not their own\n {}",
+                                own[account]
+                            )));
+                        }
+                        check_garth(&got, want).map_err(|e| at(format!("{who} {e}")))?;
                     }
                 }
             }
         }
     }
     tx.rollback().map_err(|e| e.to_string())
+}
+
+/// The keys `want` holds, compared exactly.
+fn check_garth(garth: &Value, want: &ExpectGarth) -> Result<(), String> {
+    for (key, want) in [
+        ("deep_minutes", &want.deep_minutes),
+        ("pieces", &want.pieces),
+        ("milestones", &want.milestones),
+        ("this_week", &want.this_week),
+    ] {
+        if let Some(want) = want {
+            if &garth[key] != want {
+                return Err(format!("{key}:\n want {want}\n  got {}", garth[key]));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[test]

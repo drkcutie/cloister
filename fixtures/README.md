@@ -513,6 +513,34 @@ account held at an earlier step is gone: the Garth never shrinks.
 - `pieces`: growth and Milestone pieces together, by `earned_at` then id. `this_week`: the ids of those earned in
   the account's local ISO week holding server time, in the same order.
 
+**Sharing with the cloister.** A Garth is hidden from everyone else until its owner shares it (off by default).
+A scenario may put accounts in one cloister and have them share, and ask what each sees of another's Garth:
+
+```jsonc
+{
+  "accounts": [
+    { "name": "ana", "joined_at": "2026-01-05T00:00:00Z",  // optional: in the scenario's one cloister from then
+      "shares_garth": true,                                // optional: shares from the start (its own share_garth)
+      "state": { ... } }
+  ],
+  "steps": [
+    { "at": "2026-01-06T09:00:00Z",
+      "commands": { "ana": [{ "type": "stop_sharing_garth" }] },  // optional: sent now, each must be accepted
+      "seen_by": {                                          // viewer -> account -> what the viewer reads
+        "ben": { "ana": null,                               // null: hidden
+                 "cy": { "deep_minutes": 60 } } } }         // shown: only the keys present are checked
+  ]
+}
+```
+
+- The commands are `share_garth` and `stop_sharing_garth` (no other keys). Both apply at once and repeating either
+  changes nothing.
+- A viewer reads another account's Garth through `public.friend_garth(account)`. It is shown only while that account
+  is a Friend in the viewer's cloister (a membership past its leave isn't) and shares it; then it is exactly the
+  Garth its owner reads, which the runner checks. Anyone outside the cloister reads null, shared or not.
+- The cloister view (`public.cloister_view()`, so every Receipt scenario) never carries a Garth; the runner checks
+  it holds no `pieces` for each viewer.
+
 ## Adding a scenario
 
 1. Name the rule in one sentence; that is the `description`.
