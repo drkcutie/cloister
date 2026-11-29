@@ -54,8 +54,9 @@ pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
-    day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
-    OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
+    day_name, distraction_list, install_service_command, Category, LearnStep, Onboarding,
+    OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm, Progress, Scene, SignInForm,
+    Stage, StageState, WorkdaysForm, LEARN,
 };
 pub use receipts::{
     receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
