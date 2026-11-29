@@ -26,6 +26,7 @@ macro_rules! phosphor {
 fn svg_bytes(icon: Icon, weight: IconWeight) -> &'static [u8] {
     let (regular, fill) = match icon {
         Icon::Sun => phosphor!("sun"),
+        Icon::CalendarDots => phosphor!("calendar-dots"),
         Icon::ChartBar => phosphor!("chart-bar"),
         Icon::Plant => phosphor!("plant"),
         Icon::UsersThree => phosphor!("users-three"),

@@ -26,6 +26,8 @@ use crate::settings::SettingsSection;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Screen {
     Today,
+    /// Your repeating week.
+    Schedule,
     WeeklyReview,
     Garden,
     Cloister,
@@ -35,8 +37,9 @@ pub enum Screen {
 
 impl Screen {
     /// The sidebar's entries, in order.
-    pub const ALL: [Screen; 5] = [
+    pub const ALL: [Screen; 6] = [
         Screen::Today,
+        Screen::Schedule,
         Screen::WeeklyReview,
         Screen::Garden,
         Screen::Cloister,
@@ -46,6 +49,7 @@ impl Screen {
     pub fn label(self) -> &'static str {
         match self {
             Screen::Today => "Today",
+            Screen::Schedule => "Schedule",
             Screen::WeeklyReview => "Weekly Review",
             Screen::Garden => "Garden",
             Screen::Cloister => "Cloister",
@@ -56,6 +60,7 @@ impl Screen {
     pub fn icon(self) -> Icon {
         match self {
             Screen::Today => Icon::Sun,
+            Screen::Schedule => Icon::CalendarDots,
             Screen::WeeklyReview => Icon::ChartBar,
             Screen::Garden => Icon::Plant,
             Screen::Cloister => Icon::UsersThree,
@@ -68,6 +73,7 @@ impl Screen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Icon {
     Sun,
+    CalendarDots,
     ChartBar,
     Plant,
     UsersThree,
@@ -82,8 +88,9 @@ pub enum IconWeight {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 5] = [
+    pub const ALL: [Icon; 6] = [
         Icon::Sun,
+        Icon::CalendarDots,
         Icon::ChartBar,
         Icon::Plant,
         Icon::UsersThree,
@@ -94,6 +101,7 @@ impl Icon {
     pub fn name(self) -> &'static str {
         match self {
             Icon::Sun => "sun",
+            Icon::CalendarDots => "calendar-dots",
             Icon::ChartBar => "chart-bar",
             Icon::Plant => "plant",
             Icon::UsersThree => "users-three",
@@ -162,6 +170,7 @@ impl Navigation {
     pub fn opening(name: &str) -> Self {
         let mut nav = Navigation::default();
         match name {
+            "schedule" => nav.show(Screen::Schedule),
             "weekly-review" => nav.show(Screen::WeeklyReview),
             "garden" => nav.show(Screen::Garden),
             "cloister" => nav.show(Screen::Cloister),

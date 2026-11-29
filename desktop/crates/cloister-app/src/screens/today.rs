@@ -4,10 +4,11 @@
 //! is one link away. The app model's `TodayPage` decides all of it; this only draws.
 //!
 //! Buttons and links are gpui-kit `Button`s styled by the theme; the day line is hand-drawn,
-//! since no component draws a proportional band of Slots.
+//! since no component draws a proportional band of Slots. The Cat keeps company from the
+//! sidebar, and perks up at the Begin button.
 
 use cloister_app_model::{
-    cat_view, CatScene, PlanView, RitualLink, SlotProgress, SlotRow, TodayPage, View, WarningKind,
+    PlanView, RitualLink, SlotProgress, SlotRow, TodayPage, View, WarningKind,
 };
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -35,13 +36,10 @@ pub fn render(
         .flex_col()
         .gap(px(28.))
         .children(ended.as_ref().map(|ended| {
-            // The Cat as the backend has it now: asleep in Evening Lockdown and on Rest Days.
-            let cat = cat_view(CatScene::Garden, &this.garden_screen.garden().cat);
             div()
                 .flex()
                 .flex_col()
                 .gap(space::S4)
-                .child(crate::cat::figure(&p, &cat, 88., "ended"))
                 .child(if ended.rest_day {
                     div().flex().child(ui::tag(&p, "Rest Day"))
                 } else {
@@ -84,6 +82,7 @@ pub fn render(
                 div().flex().child(
                     Button::new("begin")
                         .primary()
+                        .on_hover(MainView::cat_watches(cx))
                         .h(space::TARGET)
                         .px(space::S6)
                         .label("Begin a Deep Session")

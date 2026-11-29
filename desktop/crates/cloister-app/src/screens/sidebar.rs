@@ -1,7 +1,7 @@
 //! The sidebar beside every screen except the running Deep Session: the wordmark, the
 //! screens (from the model's `Navigation::sidebar`, each with its Phosphor icon, filled when
 //! selected; Settings is one of them), this week's Deep Hours and, when signed in, whether
-//! this Device is online.
+//! this Device is online, then your Cat in its spot at the bottom (#51).
 
 use cloister_app_model::{format, View};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -123,4 +123,10 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> D
                 s == cloister_sync::SyncStatus::Online,
             ))
         }))
+        // The Cat's spot: always the very bottom, left-aligned with the entries.
+        .child(
+            div()
+                .px(space::S3)
+                .child(this.cat_figure(56., "sidebar", cx)),
+        )
 }

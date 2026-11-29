@@ -55,8 +55,7 @@ percentages, no gauges.
 - **Editing**: "Edit plan" / "Plan today" open the Day Plan editor (timeline, Today/Tomorrow,
   the ratchet's notices) in the content column, with "Back to Today" above it. Its rules are
   unchanged: a started deep Slot can't change; Planned Deep Minutes only go up.
-- **After Shutdown Time** (Evening Lockdown, Rest Days; Night theme): the Cat asleep (88 px),
-  "Evening Lockdown" or the Rest Day tag, "The workday has ended.", the next Workday Start,
+- **After Shutdown Time** (Evening Lockdown, Rest Days; Night theme): "Evening Lockdown" or the Rest Day tag, "The workday has ended.", the next Workday Start,
   then **"Tomorrow's plan"** (or "Monday's plan") read-only: the same rows, no edit link, no
   Begin. Under it, while the ritual is due, the link "Begin the Shutdown Ritual"; once done, a
   brass "Shutdown complete." line. No plan yet: "Nothing is planned for Tue 6 Jan yet. It's
@@ -79,15 +78,16 @@ percentages, no gauges.
 
 - "Begin a Deep Session" is gpui-kit's `Button` (primary); "Plan today" is `Button` (outline);
   "Edit plan", "Back to Today" and "Begin the Shutdown Ritual" are `Button` (link). They take
-  Cloister's look from `theme.rs`, which now sets gpui-kit's primary (accent, `depth(5)` on
-  hover, `on_deep` text) and link colours (`ink_2`, `ink` on hover).
+  Cloister's look from `theme.rs`, which sets gpui-kit's primary (`depth(4)`, `depth(5)` on
+  hover, `on_deep` text) and link colours (#50 did this; Today uses it as is).
 - Hand-drawn, because no component covers them: **the day line** (a proportional band of Slots
   with a now tick; gpui-kit's progress bar has a single fill), the Slot rows (plain text on a
   line, too light for a table or list component), the Deep tag (the same as the editor's), and
-  the Cat. The warnings reuse `ui::notice`, and the Depth Rating card is the existing one.
+  nothing else. The warnings reuse `ui::notice`, and the Depth Rating card is the existing one.
 - Later passes could move the Slot rows to gpui-kit's description list and the tag to its `Tag`.
 
 ## Sidebar
 
-- The Day Plan entry and its `calendar-check` icon go. Today · Weekly Review · Garden ·
-  Cloister · Settings (Schedule and the Cat arrive in #50 and #51).
+- The Day Plan entry and its `calendar-check` icon go: Today, Schedule (#50), Weekly Review,
+  Garden, Cloister, Settings. The Cat (#51) keeps company at the bottom of the sidebar, so
+  Today draws no Cat of its own; it perks up when Begin is hovered.

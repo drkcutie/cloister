@@ -1,20 +1,31 @@
-//! First run: the philosophy (three screens), sign-in, installing the enforcement service with
-//! one administrator prompt, the Distraction List, Workdays and times, naming your Cat (you can
-//! skip it) and the first Day Plan.
+//! First run, full screen, in three stages (Learn · Set up · Try it; design:
+//! `docs/design/52-onboarding-learn.md`):
+//! - Learn: "What pulls you away?" (the opener), then four illustrated two-pane steps.
+//! - Set up: sign-in, installing the enforcement service with one administrator prompt,
+//!   Workdays and times, naming your Cat (you can skip that one). Today's screens, inside the
+//!   new shell, until #53 redesigns them.
+//! - Try it: the first Day Plan for now, until #54 replaces it with the 1-minute Block.
+//!
 //! What to show and what is allowed comes from `cloister_app_model::Onboarding`; this file only
 //! draws it and runs the slow parts (email, the admin prompt) in the background.
 //!
+//! The window covers the primary display as the ritual's does, without the kiosk lock: Quit
+//! leaves, and every finished step is written to the `OnboardingJournal`, so reopening resumes.
 //! Shown instead of the main window until it is finished once (`OnboardingMarker`).
-//! `CLOISTER_ONBOARDING=always` shows it again; `=off` skips it. Development aid:
-//! `CLOISTER_ONBOARDING_STEP=sign-in|service|distraction-list|workdays|cat-name` opens on that
+//! `CLOISTER_ONBOARDING=always` shows it again from the start; `=off` skips it. Development aid:
+//! `CLOISTER_ONBOARDING_STEP=opener|learn-1..4|sign-in|service|workdays|cat-name` opens on that
 //! step.
 
+mod scenes;
+
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cloister_app_model::{
-    cat_view, day_name, distraction_list, install_service_command, open_account, CatNameForm,
-    CatScene, Enforcer, Notice, NoticeKind, Onboarding, OnboardingMarker, OnboardingStep, Progress,
-    SettingsForm, SignInForm, SocketEnforcer, WorkdaysForm, PHILOSOPHY,
+    cat_view, day_name, install_service_command, open_account, posed_cat_view, AccountRules,
+    CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, CatScene, Enforcer, Glance, Notice,
+    NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
+    Progress, SettingsForm, SignInForm, SocketEnforcer, Stage, StageState, WorkdaysForm, LEARN,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -25,14 +36,21 @@ use gpui_kit::*;
 use super::begin::quiet_button;
 use super::day_plan::{Day, DayPlanView};
 use crate::state::{Cloister, CloisterHandle};
-use crate::theme::{radius, space, Palette, PaletteExt, Type, SANS};
+use crate::theme::{depth, radius, space, Palette, PaletteExt, Type, SANS};
 use crate::ui;
 
 /// How long a sign-in link stays worth waiting for.
 const LINK_WAIT: Duration = Duration::from_secs(15 * 60);
 
+/// Set once onboarding finishes in this run, so `CLOISTER_ONBOARDING=always` doesn't open it
+/// again in place of the main window.
+static FINISHED: AtomicBool = AtomicBool::new(false);
+
 /// Whether onboarding should open instead of the main window.
 pub fn wanted() -> bool {
+    if FINISHED.load(Ordering::Relaxed) {
+        return false;
+    }
     match std::env::var("CLOISTER_ONBOARDING").as_deref() {
         Ok("off") => false,
         Ok("always") => true,
@@ -40,8 +58,39 @@ pub fn wanted() -> bool {
     }
 }
 
+/// Open onboarding over the whole primary display.
+pub fn open(cx: &mut App) {
+    let Some(display) = cx
+        .primary_display()
+        .or_else(|| cx.displays().into_iter().next())
+    else {
+        eprintln!("cloister-app: no display to open onboarding on");
+        return;
+    };
+    let options = WindowOptions {
+        // Not a pop-up and no kiosk lock: you can leave, and come back to the same step.
+        kind: WindowKind::Normal,
+        focus: true,
+        ..crate::ritual::covering(display.as_ref())
+    };
+    let opened = gpui_kit::open_window(options, cx, |window, cx| {
+        // Where the OS has no way to place a window over everything (Linux), ask once.
+        if cfg!(target_os = "linux") && !window.is_fullscreen() {
+            window.toggle_fullscreen();
+        }
+        cx.new(|cx| OnboardingView::new(window, cx))
+    });
+    if let Err(e) = opened {
+        eprintln!("cloister-app: opening onboarding failed: {e}");
+    }
+    cx.activate(true);
+}
+
 pub struct OnboardingView {
     flow: Onboarding,
+    /// Finished steps and the opener's answers, kept across quitting.
+    journal: OnboardingJournal,
+    opener: OpenerForm,
     /// This Device's account (None without a configured backend).
     device: Option<Device>,
     sign_in: SignInForm,
@@ -57,6 +106,8 @@ pub struct OnboardingView {
     /// Your Cat's name (optional).
     cat: CatNameForm,
     cat_name: Entity<InputState>,
+    /// The Cat on the naming step: it perks up when you reach for Continue (#51).
+    companion: CatCompanion,
     day_plan: Option<Entity<DayPlanView>>,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
@@ -111,25 +162,17 @@ impl OnboardingView {
                 }
             }),
         ];
-        let mut flow = Onboarding::new();
-        if let Ok(wanted) = std::env::var("CLOISTER_ONBOARDING_STEP") {
-            let name = |s: OnboardingStep| match s {
-                OnboardingStep::SignIn => "sign-in",
-                OnboardingStep::Service => "service",
-                OnboardingStep::DistractionList => "distraction-list",
-                OnboardingStep::Workdays => "workdays",
-                OnboardingStep::CatName => "cat-name",
-                _ => "",
-            };
-            while name(flow.step()) != wanted {
-                if flow.next(&Progress::default()).is_none() {
-                    flow = Onboarding::new();
-                    break;
-                }
-            }
-        }
-        OnboardingView {
-            flow,
+        // `always` is for looking at onboarding again: from the start, journal untouched.
+        let fresh = std::env::var("CLOISTER_ONBOARDING").as_deref() == Ok("always");
+        let journal = if fresh {
+            OnboardingJournal::default()
+        } else {
+            OnboardingJournal::load(&OnboardingJournal::path_from_env())
+        };
+        let mut this = OnboardingView {
+            flow: Onboarding::new(),
+            opener: OpenerForm::from_journal(&journal),
+            journal,
             device: open_account(),
             sign_in: SignInForm::default(),
             sent: false,
@@ -143,11 +186,37 @@ impl OnboardingView {
             shutdown,
             cat: CatNameForm::open(&cloister_sync::Cat::default()),
             cat_name,
+            companion: CatCompanion::new(CatArt::Waking),
             day_plan: None,
             _task: None,
             _link: None,
             _subscriptions: subscriptions,
+        };
+        this.flow = Onboarding::resume(&this.progress());
+        if let Ok(wanted) = std::env::var("CLOISTER_ONBOARDING_STEP") {
+            let name = |s: OnboardingStep| match s {
+                OnboardingStep::Opener => "opener".to_string(),
+                OnboardingStep::Learn(n) => format!("learn-{}", n + 1),
+                OnboardingStep::SignIn => "sign-in".into(),
+                OnboardingStep::Service => "service".into(),
+                OnboardingStep::Workdays => "workdays".into(),
+                OnboardingStep::CatName => "cat-name".into(),
+                OnboardingStep::DayPlan => "day-plan".into(),
+            };
+            let mut flow = Onboarding::new();
+            while name(flow.step()) != wanted {
+                if flow.next(&Progress::default()).is_none() {
+                    flow = Onboarding::new();
+                    break;
+                }
+            }
+            this.flow = flow;
         }
+        if this.flow.step() == OnboardingStep::DayPlan {
+            this.open_day_plan(window, cx);
+        }
+        this.apply_pulls();
+        this
     }
 
     fn progress(&self) -> Progress {
@@ -161,11 +230,54 @@ impl OnboardingView {
                     .as_ref()
                     .and_then(|d| d.state().ok())
                     .is_some_and(|s| s.settings_since.is_some()),
+            finished: self.journal.finished.clone(),
         }
+    }
+
+    fn save_journal(&self) {
+        if std::env::var("CLOISTER_ONBOARDING").as_deref() == Ok("always") {
+            return;
+        }
+        if let Err(e) = self.journal.save(&OnboardingJournal::path_from_env()) {
+            eprintln!("cloister-app: remembering onboarding's progress failed: {e}");
+        }
+    }
+
+    /// Send the opener's answers to the account once signed in (they wait in the journal till
+    /// then). Not sent yet stays in the journal and is tried again at the next step.
+    fn apply_pulls(&mut self) {
+        if self.journal.pulls.is_none() || self.journal.pulls_applied {
+            return;
+        }
+        let Some(device) = self.device.clone().filter(Device::is_signed_in) else {
+            return;
+        };
+        match self.opener.apply(&AccountRules(device)) {
+            Ok(()) => {
+                self.journal.pulls_applied = true;
+                self.save_journal();
+            }
+            Err(notice) => self.notice = Some(notice),
+        }
+    }
+
+    fn open_day_plan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let plan = cx.new(|cx| DayPlanView::new(window, cx));
+        plan.update(cx, |plan, cx| plan.show(Day::Tomorrow, cx));
+        self.day_plan = Some(plan);
     }
 
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.notice = None;
+        if self.flow.step() == OnboardingStep::Opener {
+            if !self.opener.can_continue() {
+                return;
+            }
+            if self.journal.pulls.as_ref() != Some(self.opener.ticked()) {
+                self.journal.pulls = Some(self.opener.ticked().clone());
+                self.journal.pulls_applied = false;
+            }
+        }
         if self.flow.step() == OnboardingStep::Workdays && !self.save_settings() {
             cx.notify();
             return;
@@ -175,15 +287,14 @@ impl OnboardingView {
             return;
         }
         self.service_running = service_running();
+        self.journal.finish(self.flow.step());
+        self.save_journal();
         match self.flow.next(&self.progress()) {
-            Some(OnboardingStep::DayPlan) => {
-                let plan = cx.new(|cx| DayPlanView::new(window, cx));
-                plan.update(cx, |plan, cx| plan.show(Day::Tomorrow, cx));
-                self.day_plan = Some(plan);
-            }
+            Some(OnboardingStep::DayPlan) => self.open_day_plan(window, cx),
             Some(_) => {}
             None => return self.finish(window, cx),
         }
+        self.apply_pulls();
         cx.notify();
     }
 
@@ -248,7 +359,14 @@ impl OnboardingView {
         if !typed.is_empty() {
             cat.name = Some(typed.to_string());
         }
-        let view = cat_view(CatScene::Ended, &cat);
+        let moment = CatMoment {
+            deep_session: false,
+            reduce_motion: crate::cat::reduce_motion(),
+        };
+        self.companion
+            .set_resting(cat_view(CatScene::Ended, &cat).art);
+        let frame = self.companion.frame(moment, std::time::Instant::now());
+        let view = posed_cat_view(&cat, frame.art);
         heading(
             p,
             "Your Cat",
@@ -256,18 +374,27 @@ impl OnboardingView {
             "Your Cat lives in your Garden, which grows with every Deep Hour. It keeps you \
              company, and it never minds a bad day. You can skip this and name it later.",
         )
-        .child(crate::cat::figure(p, &view, 96., "onboarding"))
+        .child(crate::cat::companion(p, &view, frame, 96., "onboarding"))
         .child(field(p, "Its name", &self.cat_name, 360.))
     }
 
     fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.apply_pulls();
         if let Err(e) = OnboardingMarker::from_env().mark_done() {
             eprintln!("cloister-app: remembering onboarding failed: {e}");
         }
+        FINISHED.store(true, Ordering::Relaxed);
         // The account may be new since the app started: start again from it.
         let cloister = cx.new(Cloister::new);
         cx.set_global(CloisterHandle(cloister));
-        window.replace_root(cx, super::MainView::new);
+        // Out of full screen and into the ordinary main window.
+        window.remove_window();
+        cx.defer(super::open_main_window);
+    }
+
+    fn quit(&mut self, cx: &mut Context<Self>) {
+        self.save_journal();
+        cx.quit();
     }
 
     fn send_link(&mut self, cx: &mut Context<Self>) {
@@ -500,101 +627,302 @@ impl Render for OnboardingView {
         let step = self.flow.step();
         let root = div()
             .size_full()
+            .flex()
+            .flex_col()
             .bg(p.ground)
             .text_color(p.ink)
-            .font_family(SANS);
+            .font_family(SANS)
+            .child(self.top_bar(&p, cx));
         if let (OnboardingStep::DayPlan, Some(plan)) = (step, self.day_plan.clone()) {
-            // The Day Plan editor takes the window, with Finish above it.
-            return root.flex().flex_col().child(
-                div()
-                    .px(space::S12)
-                    .pt(px(28.))
-                    .flex()
-                    .justify_between()
-                    .items_end()
-                    .child(heading(
-                        &p,
-                        "Last step",
-                        "Plan tomorrow",
-                        "Divide tomorrow into Slots. Deep Slots become Deep Sessions on their own.",
-                    ))
-                    .child(primary_button(
-                        &p,
-                        "finish",
-                        "Finish",
-                        true,
-                        cx.listener(|this, _, window, cx| this.finish(window, cx)),
-                    )),
-            )
-            .child(div().flex_1().min_h_0().child(plan));
+            // Try it, until #54: the Day Plan editor takes the window, with Finish above it.
+            return root
+                .child(
+                    div()
+                        .px(space::S12)
+                        .pt(space::S6)
+                        .flex()
+                        .justify_between()
+                        .items_end()
+                        .child(heading(
+                            &p,
+                            "Last step",
+                            "Plan tomorrow",
+                            "Divide tomorrow into Slots. Deep Slots become Deep Sessions on their own.",
+                        ))
+                        .child(primary_button(
+                            &p,
+                            "finish",
+                            "Finish",
+                            true,
+                            cx.listener(|this, _, window, cx| this.finish(window, cx)),
+                        )),
+                )
+                .child(div().flex_1().min_h_0().child(plan));
+        }
+        if let OnboardingStep::Learn(n) = step {
+            return root.child(self.render_learn(n, &p, cx));
         }
 
         let content = match step {
-            OnboardingStep::Philosophy(n) => {
-                let page = PHILOSOPHY[n];
-                heading(
-                    &p,
-                    &format!("Why Cloister is strict, {} of {}", n + 1, PHILOSOPHY.len()),
-                    page.title,
-                    page.body,
-                )
-            }
+            OnboardingStep::Opener => self.render_opener(&p, cx),
             OnboardingStep::SignIn => self.render_sign_in(&p, cx),
             OnboardingStep::Service => self.render_service(&p, cx),
-            OnboardingStep::DistractionList => render_distraction_list(&p),
             OnboardingStep::Workdays => self.render_workdays(&p, cx),
             OnboardingStep::CatName => self.render_cat_name(&p, cx),
-            OnboardingStep::DayPlan => div(),
+            OnboardingStep::Learn(_) | OnboardingStep::DayPlan => div(),
         };
-        let first = step == OnboardingStep::Philosophy(0);
+        root.child(
+            div().flex_1().min_h_0().flex().justify_center().child(
+                div()
+                    .id("onboarding")
+                    .overflow_y_scroll()
+                    .w_full()
+                    .max_w(px(720.))
+                    .px(space::S12)
+                    .py(space::S16)
+                    .flex()
+                    .flex_col()
+                    .gap(px(36.))
+                    .child(ui::fade_in(
+                        SharedString::from(format!("{step:?}")),
+                        content,
+                    ))
+                    .children(self.notice.as_ref().map(|n| ui::notice(&p, n)))
+                    .child(self.nav(&p, cx)),
+            ),
+        )
+    }
+}
+
+impl OnboardingView {
+    /// The wordmark, the stage strip and Quit. No skip.
+    fn top_bar(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let stages = self.flow.stages();
+        let strip = stages.iter().enumerate().fold(
+            div().flex().items_center().gap(space::S3),
+            |strip, (i, (stage, state))| {
+                let strip = if i > 0 {
+                    strip.child(div().w(space::S8).h(px(1.)).bg(p.line))
+                } else {
+                    strip
+                };
+                strip.child(stage_label(p, *stage, *state))
+            },
+        );
+        div()
+            .flex_none()
+            .px(space::S8)
+            .py(space::S6)
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(div().flex_1().child(ui::wordmark(p, 22.)))
+            .child(strip)
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .justify_end()
+                    .child(quiet_button(p, "quit", "Quit", {
+                        let view = cx.entity();
+                        move |_, _, cx| view.update(cx, |this, cx| this.quit(cx))
+                    })),
+            )
+    }
+
+    /// Back and Continue (or the step's own word for going on).
+    fn nav(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let step = self.flow.step();
         let can_continue = match step {
+            OnboardingStep::Opener => self.opener.can_continue(),
             // Signing in is the way past, unless there is no backend to sign in to.
             OnboardingStep::SignIn => self.device.is_none(),
             OnboardingStep::Service => !self.installing,
             _ => true,
         };
-        let nav = div()
+        div()
             .flex()
             .justify_between()
             .items_center()
-            .child(if first {
-                ui::wordmark(&p, 22.)
+            .child(if step == OnboardingStep::Opener {
+                div()
             } else {
-                div().child(quiet_button(&p, "back", "Back", {
+                div().child(quiet_button(p, "back", "Back", {
                     let view = cx.entity();
                     move |_, _, cx| view.update(cx, |this, cx| this.back(cx))
                 }))
             })
-            .child(primary_button(
-                &p,
-                "continue",
-                match step {
-                    OnboardingStep::Service if !self.service_running => "Not now",
-                    OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
-                    _ => "Continue",
-                },
-                can_continue,
-                cx.listener(|this, _, window, cx| this.next(window, cx)),
-            ));
-        root.flex().justify_center().child(
-            div()
-                .id("onboarding")
-                .overflow_y_scroll()
-                .w_full()
-                .max_w(px(720.))
-                .px(space::S12)
-                .py(px(64.))
-                .flex()
-                .flex_col()
-                .gap(px(36.))
-                .child(ui::fade_in(
-                    SharedString::from(format!("{step:?}")),
-                    content,
-                ))
-                .children(self.notice.as_ref().map(|n| ui::notice(&p, n)))
-                .child(nav),
-        )
+            .child(
+                primary_button(
+                    p,
+                    "continue",
+                    match step {
+                        // Until #53: the service can still wait.
+                        OnboardingStep::Service if !self.service_running => "Not now",
+                        OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
+                        _ => "Continue",
+                    },
+                    can_continue,
+                    cx.listener(|this, _, window, cx| this.next(window, cx)),
+                )
+                // The Cat is above and to the left: it looks right, toward Continue.
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    let event = if *hovered {
+                        CatEvent::HoverMainButton(Glance::Right)
+                    } else {
+                        CatEvent::Idle
+                    };
+                    let moment = CatMoment {
+                        deep_session: false,
+                        reduce_motion: crate::cat::reduce_motion(),
+                    };
+                    if this
+                        .companion
+                        .react(event, moment, std::time::Instant::now())
+                    {
+                        cx.notify();
+                    }
+                })),
+            )
     }
+
+    /// "What pulls you away?": tick the Distraction Lists that do.
+    fn render_opener(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let rows = self.opener.categories().iter().map(|category| {
+            let on = self.opener.is_ticked(&category.id);
+            let id = category.id.clone();
+            div()
+                .id(SharedString::from(format!("pull-{}", category.id)))
+                .min_h(px(64.))
+                .px(space::S3)
+                .flex()
+                .items_center()
+                .gap(space::S4)
+                .rounded(radius::CONTROL)
+                .border_b_1()
+                .border_color(p.line)
+                .cursor_pointer()
+                .when(on, |d| d.bg(depth(1)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.opener.toggle(&id);
+                    cx.notify();
+                }))
+                .child(ui::check_square(p, on))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            Type::Body
+                                .apply(div())
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(category.title.clone()),
+                        )
+                        .child(
+                            Type::Label
+                                .apply(div())
+                                .text_color(p.ink_2)
+                                .child(format!("{} and more", category.examples.join(", "))),
+                        ),
+                )
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap(space::S6)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S3)
+                    .child(Type::Display.apply(div()).child("What pulls you away?"))
+                    .child(Type::Body.apply(div()).text_color(p.ink_2).child(
+                        "Tick what you reach for when work gets hard. They stay \
+                                 blocked in every Deep Session.",
+                    )),
+            )
+            .child(div().flex().flex_col().children(rows))
+            .children(
+                self.opener
+                    .switched_off_note()
+                    .map(|note| Type::Label.apply(div()).text_color(p.ink_2).child(note)),
+            )
+    }
+
+    /// A Learn step: words and Back/Continue on the left, its scene on the right.
+    fn render_learn(&self, n: usize, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let step = LEARN[n];
+        let words = div()
+            .flex()
+            .flex_col()
+            .gap(space::S3)
+            .child(Type::Label.apply(div()).text_color(p.ink_2).child(format!(
+                "{} of {}",
+                n + 1,
+                LEARN.len()
+            )))
+            .child(Type::Display.apply(div()).child(step.title))
+            .child(Type::Body.apply(div()).text_color(p.ink_2).child(step.body));
+        div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .child(
+                div()
+                    .w(relative(0.44))
+                    .h_full()
+                    .px(space::S16)
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(
+                        div()
+                            .max_w(px(440.))
+                            .flex()
+                            .flex_col()
+                            .gap(px(36.))
+                            .child(ui::fade_in(SharedString::from(format!("learn-{n}")), words))
+                            .children(self.notice.as_ref().map(|notice| ui::notice(p, notice)))
+                            .child(self.nav(p, cx)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .h_full()
+                    .bg(p.sunk)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .p(space::S8)
+                    .child(ui::fade_in(
+                        SharedString::from(format!("scene-{n}")),
+                        scenes::scene(p, step.scene, &self.opener.example_site()),
+                    )),
+            )
+    }
+}
+
+/// One stage in the strip: done (ticked), current (underlined) or ahead (quiet).
+fn stage_label(p: &Palette, stage: Stage, state: StageState) -> Div {
+    let label = Type::Label.apply(div()).child(stage.label());
+    let label = match state {
+        StageState::Done => label.text_color(p.ink_2),
+        StageState::Current => label
+            .text_color(p.ink)
+            .font_weight(FontWeight::SEMIBOLD)
+            .border_b_2()
+            .border_color(depth(4)),
+        StageState::Ahead => label.text_color(p.ink_3),
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(space::S2)
+        .when(state == StageState::Done, |d| {
+            d.child(ui::check_square(p, true))
+        })
+        .child(label)
 }
 
 impl OnboardingView {
@@ -771,43 +1099,4 @@ impl OnboardingView {
             self.workdays.time_zone
         )))
     }
-}
-
-fn render_distraction_list(p: &Palette) -> Div {
-    let rows = distraction_list().into_iter().map(|category| {
-        div()
-            .min_h(px(56.))
-            .flex()
-            .items_center()
-            .gap(space::S4)
-            .border_b_1()
-            .border_color(p.line)
-            .child(ui::check_square(p, true))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        Type::Body
-                            .apply(div())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(category.title),
-                    )
-                    .child(
-                        Type::Label
-                            .apply(div())
-                            .text_color(p.ink_2)
-                            .child(format!("{} and more", category.examples.join(", "))),
-                    ),
-            )
-    });
-    heading(
-        p,
-        "The Distraction List",
-        "Blocked in every Deep Session",
-        "Social media, news, video, shopping and forums are on from the start, on every Device. \
-         Add sites and apps on the Blocklists screen at any time; switching a category off \
-         takes effect the next day.",
-    )
-    .child(div().flex().flex_col().children(rows))
 }

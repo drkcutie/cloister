@@ -508,7 +508,7 @@ Garden is derived by the backend from what it has recorded (ADR 0004), so there 
 
 | Implementation | Runner |
 | --- | --- |
-| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker), through `public.garden()`, and again through the Garth names (`public.garth()`, `friend_garth`, `share_garth`, `stop_sharing_garth`) until they are dropped |
+| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker), through `public.garden()` (a Friend's, through `public.friend_garden()`) |
 
 ```jsonc
 {

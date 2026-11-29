@@ -12,7 +12,14 @@ fn the_sidebar_lists_the_screens_with_settings_as_one_entry() {
     let nav = Navigation::default();
     assert_eq!(
         labels(&nav),
-        ["Today", "Weekly Review", "Garden", "Cloister", "Settings"]
+        [
+            "Today",
+            "Schedule",
+            "Weekly Review",
+            "Garden",
+            "Cloister",
+            "Settings"
+        ]
     );
     let screens: Vec<Screen> = nav.sidebar().iter().map(|e| e.screen).collect();
     assert_eq!(screens, Screen::ALL);
@@ -29,6 +36,7 @@ fn each_entry_has_its_own_icon() {
         icons,
         [
             Icon::Sun,
+            Icon::CalendarDots,
             Icon::ChartBar,
             Icon::Plant,
             Icon::UsersThree,
@@ -175,4 +183,15 @@ fn the_app_can_open_on_a_named_screen_or_tab() {
         (Screen::Settings, Some(SettingsSection::DevicesAndAccount))
     );
     assert_eq!(opened("nonsense"), (Screen::Today, None));
+}
+
+#[test]
+fn schedule_follows_today_and_opens_by_name() {
+    let nav = Navigation::opening("schedule");
+    assert_eq!(nav.screen(), Screen::Schedule);
+    assert_eq!(Screen::ALL[1], Screen::Schedule);
+    assert_eq!(
+        Screen::Schedule.icon().path(IconWeight::Fill),
+        "icons/phosphor/fill/calendar-dots-fill.svg"
+    );
 }

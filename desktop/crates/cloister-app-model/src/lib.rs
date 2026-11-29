@@ -8,6 +8,7 @@
 mod begin;
 mod blocklists;
 mod cat;
+mod cat_reactions;
 mod celebrations;
 mod cloister;
 mod day_plan;
@@ -24,6 +25,7 @@ pub use cloister_enforcer::notify;
 mod onboarding;
 mod receipts;
 mod ritual;
+mod schedule;
 mod scoreboard;
 mod settings;
 mod sound;
@@ -35,8 +37,12 @@ pub use blocklists::{
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
 pub use cat::{
-    cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
-    CatView, CAT_NAME_MAX,
+    cat, cat_view, named_cat, pose_words, posed_cat_view, CatAccount, CatArt, CatNameForm, CatRow,
+    CatScene, CatView, CAT_NAME_MAX,
+};
+pub use cat_reactions::{
+    cat_reaction, idle_motion, CatCompanion, CatEvent, CatFrame, CatMoment, CatReaction, CatTween,
+    Glance, IdleMotion, CAT_REACTION_HOLD,
 };
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{
@@ -56,8 +62,9 @@ pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use navigation::{Icon, IconWeight, Navigation, Screen, SettingsTab, SidebarEntry};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
-    day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
-    OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
+    day_name, distraction_list, install_service_command, Category, LearnStep, Onboarding,
+    OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm, Progress, Scene, SignInForm,
+    Stage, StageState, WorkdaysForm, LEARN,
 };
 pub use receipts::{
     receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
@@ -67,6 +74,7 @@ pub use ritual::{
     DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,
     DEFAULT_WEEKLY_TARGET,
 };
+pub use schedule::{ScheduleChange, ScheduleDay, ScheduleForm, WeekSlot, SCHEDULE_IDS};
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
 pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
