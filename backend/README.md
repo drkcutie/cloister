@@ -44,6 +44,11 @@ Mailpit at http://127.0.0.1:56424.
 - `public.week_summary()` gives the signed-in user's scoreboard and Weekly Review figures for this
   week, counted as the engines count them (`cloister.week_summary`, `cloister.deep_minutes_on`,
   `cloister.is_missed_ritual`). The fixture runner checks it against `fixtures/review`.
+- `public.cloister_view()` gives the signed-in user's cloister: its Friends and, for each, their
+  Receipts, Streak, decoration level and weekly figures. These are derived from the records above
+  every time it is read (`cloister.receipt`, `cloister.track_record`, `cloister.friend_days`), never
+  sent up by a client, and only from the later of the viewer's and the Friend's join dates. The
+  fixture runner checks it against `fixtures/receipts`.
 
 ## Sign-in setup
 

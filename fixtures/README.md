@@ -384,6 +384,82 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 | Kotlin (Android) | `android/core/src/test/.../ReviewFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
 | Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker): server time pinned to `at`, the account signed in with `state`; it also checks each day of `deep_minutes_by_day` against `cloister.deep_minutes_on`, the per-day count a Receipt uses. |
 
+## Receipt scenarios (`fixtures/receipts`)
+
+`fixtures/receipts/*.json` pin what a cloister shows of each Friend's days (GLOSSARY "Accountability"):
+**Receipts**, **Streaks**, decoration levels and the weekly view. Receipts are derived by the backend from what it
+has recorded (ADR 0004), so there is one implementation and one runner:
+
+| Implementation | Runner |
+| --- | --- |
+| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker), through `public.cloister_view()` |
+
+```jsonc
+{
+  "name": "streak-and-decorations",        // unique, matches the file name
+  "description": "One sentence: the rule this scenario pins down.",
+  "friends": [                              // everyone in one cloister, in join order
+    { "name": "ana",                        // also the Friend's display name
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": { ... } }                    // that account's records, in the State form above
+  ],
+  "steps": [
+    { "at": "2026-01-12T18:00:00Z",         // server time
+      "viewer": "ana",                      // whose cloister view is read
+      "records": { "ana": { ... } },        // optional: records reaching the backend now (State form, e.g. a late
+                                            // Deep Session or a ritual completion queued offline), kept for later steps
+      "expect": {                           // every Friend in the cloister, by name
+        "ana": { "streak": 6, "decoration_level": 2, "receipts": [ ... ], "week": { ... } }
+      } }
+  ]
+}
+```
+
+Within a Friend, only the keys present are checked; `receipts` and `week` are compared exactly. A state is a given,
+not a command, so it is written as-is (a Day Plan may state more `planned_deep_minutes` than its deep Slots hold, to
+stand for planned deep time that wasn't done).
+
+**Receipt** (newest first; the Friend's local dates of the last 14 days, today included):
+
+```json
+{ "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "line": "locked_in_3",
+  "deep_minutes": 80, "planned_deep_minutes": 100, "ritual": "completed", "shutdown_delay": false }
+{ "date": "2026-01-10", "rest_day": true, "line": "rest_day_2" }
+```
+
+- A Receipt exists for each local date of the Friend once it has closed, under the Friend's own Workdays, settings
+  and time zone (as `write_day_plan` sees them): a **Workday** when its ritual is completed (`ritual: "completed"`),
+  or at the next Workday Start when it became a Missed Ritual (`"missed"`); a **Rest Day** at the end of that local
+  day. Days before `settings_since` have none (a Workday needs a ritual; a Rest Day must end after it).
+- `deep_minutes` is `cloister.deep_minutes_on` for the date up to server time (as in `fixtures/review`: deep Blocks
+  and deep Slots, not plain Blocks; a session over midnight split by local day), so a posted Receipt still counts
+  the rest of its day. `planned_deep_minutes` is the saved Day Plan's, else the Schedule's for the date, else 0.
+- `verdict`: `locked_in` when `planned_deep_minutes >= 1`, `deep_minutes >= 80%` of it and the ritual was
+  completed; otherwise `fell_off`. A client shows "nothing planned" when `planned_deep_minutes` is 0.
+- `line` is a copy key from a fixed set, chosen from (account, date) so every viewer sees the same one:
+  `locked_in_1` to `locked_in_6`, `fell_off_1` to `fell_off_6`, `rest_day_1` to `rest_day_4`. The wording lives in
+  each client's copy layer and is about the day, never the person. Scenarios leave `line` out; the runner checks it
+  is a key of the Receipt's kind and the same for every viewer and step while the verdict stays.
+
+**Streak**: the consecutive Locked In Workday Receipts ending at the latest one; Rest Days are skipped and a Fell
+Off day resets it to 0. **decoration_level**: how many of 1, 3, 7, 14, 30, 60, 100, 200, 365 the Friend's total
+Locked In days ever reach (0 to 9). Neither depends on the cloister or on join dates.
+
+**week**: the Friend's ISO week (local) holding server time:
+
+```json
+{ "week_start": "2026-01-05", "locked_in": 2, "workdays": 5, "missed_rituals": 1, "shutdown_delays": 0, "breaches": 0 }
+```
+
+`workdays` counts the week's Workdays that have a ritual (future ones too); `missed_rituals`, `shutdown_delays` and
+`breaches` count as in `fixtures/review`. Breaches appear only as this count.
+
+**Who sees what.** A viewer sees a Friend's Receipts and weekly figures only for that Friend's local dates on or
+after the later of their two `joined_at` (their own from their own). Streak and decoration level are always whole.
+The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
+every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
+`text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does.
+
 ## Adding a scenario
 
 1. Name the rule in one sentence; that is the `description`.

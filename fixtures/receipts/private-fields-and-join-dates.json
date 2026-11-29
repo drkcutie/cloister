@@ -1,0 +1,115 @@
+{
+  "name": "private-fields-and-join-dates",
+  "description": "A Friend sees another Friend's Receipts and weekly figures only from the later of their two join dates (their own from their own), Breaches only as a weekly count, and never an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time.",
+  "friends": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [
+          { "id": "b1", "starts_at": "2026-01-07T13:00:00Z", "ends_at": "2026-01-07T13:45:00Z", "blocklists": ["social"], "deep": true,
+            "intent": "Write the novel", "depth_rating": 4 }
+        ],
+        "day_plans": [
+          { "date": "2026-01-05", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "planned_deep_minutes": 60,
+            "slots": [
+              { "id": "m1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T10:00:00Z", "label": "Secret project X", "deep": true, "depth_rating": 3 },
+              { "id": "m2", "starts_at": "2026-01-05T10:00:00Z", "ends_at": "2026-01-05T17:00:00Z", "label": "Lawyer call", "deep": false }
+            ] },
+          { "date": "2026-01-07", "starts_at": "2026-01-07T09:00:00Z", "ends_at": "2026-01-07T17:00:00Z", "planned_deep_minutes": 60,
+            "slots": [
+              { "id": "w1", "starts_at": "2026-01-07T09:00:00Z", "ends_at": "2026-01-07T10:00:00Z", "label": "Secret project X", "deep": true, "depth_rating": 5 },
+              { "id": "w2", "starts_at": "2026-01-07T10:00:00Z", "ends_at": "2026-01-07T17:00:00Z", "label": "Lawyer call", "deep": false }
+            ] },
+          { "date": "2026-01-08", "starts_at": "2026-01-08T09:00:00Z", "ends_at": "2026-01-08T17:00:00Z", "planned_deep_minutes": 60,
+            "slots": [
+              { "id": "h1", "starts_at": "2026-01-08T09:00:00Z", "ends_at": "2026-01-08T10:00:00Z", "label": "Secret project X", "deep": true },
+              { "id": "h2", "starts_at": "2026-01-08T10:00:00Z", "ends_at": "2026-01-08T17:00:00Z", "label": "Lawyer call", "deep": false }
+            ] },
+          { "date": "2026-01-09", "starts_at": "2026-01-09T09:00:00Z", "ends_at": "2026-01-09T17:00:00Z", "planned_deep_minutes": 60,
+            "slots": [
+              { "id": "f1", "starts_at": "2026-01-09T09:00:00Z", "ends_at": "2026-01-09T10:00:00Z", "label": "Secret project X", "deep": true },
+              { "id": "f2", "starts_at": "2026-01-09T10:00:00Z", "ends_at": "2026-01-09T17:00:00Z", "label": "Lawyer call", "deep": false }
+            ] }
+        ],
+        "blocklist_entries": [{ "blocklist": "social", "kind": "domain", "entry": "secret.example" }],
+        "breaches": [
+          { "id": "p0", "kind": "app_blocker_turned_off", "occurred_at": "2026-01-06T10:00:00Z" },
+          { "id": "p1", "kind": "vpn_turned_off", "occurred_at": "2026-01-08T10:00:00Z" }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-05T00:00:00Z",
+        "loose_ends": [{ "id": "l1", "text": "Call the lawyer about the lease", "captured_at": "2026-01-08T17:05:00Z" }],
+        "rituals": [
+          { "date": "2026-01-05", "completed_at": "2026-01-05T17:40:00Z" },
+          { "date": "2026-01-07", "completed_at": "2026-01-07T17:10:00Z" },
+          { "date": "2026-01-08", "completed_at": "2026-01-08T17:10:00Z" }
+        ],
+        "shutdown_delays": [{ "date": "2026-01-05", "used_at": "2026-01-05T16:00:00Z" }]
+      }
+    },
+    {
+      "name": "ben",
+      "joined_at": "2026-01-07T00:00:00Z",
+      "state": {
+        "blocks": [
+          { "id": "x1", "starts_at": "2026-01-08T10:00:00Z", "ends_at": "2026-01-08T11:00:00Z", "blocklists": ["social"], "deep": true,
+            "intent": "Tax return", "depth_rating": 2 }
+        ],
+        "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+        "settings_since": "2026-01-07T00:00:00Z",
+        "loose_ends": [{ "id": "l9", "text": "Call mum", "captured_at": "2026-01-07T17:02:00Z" }],
+        "rituals": [{ "date": "2026-01-07", "completed_at": "2026-01-07T17:10:00Z" }]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-09T18:00:00Z",
+      "viewer": "ben",
+      "expect": {
+        "ana": {
+          "streak": 2,
+          "decoration_level": 2,
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
+            { "date": "2026-01-07", "rest_day": false, "verdict": "locked_in", "deep_minutes": 105, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 2, "workdays": 3, "missed_rituals": 0, "shutdown_delays": 0, "breaches": 1 }
+        },
+        "ben": {
+          "streak": 0,
+          "decoration_level": 0,
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "fell_off", "deep_minutes": 60, "planned_deep_minutes": 0, "ritual": "missed", "shutdown_delay": false },
+            { "date": "2026-01-07", "rest_day": false, "verdict": "fell_off", "deep_minutes": 0, "planned_deep_minutes": 0, "ritual": "completed", "shutdown_delay": false }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 0, "workdays": 3, "missed_rituals": 1, "shutdown_delays": 0, "breaches": 0 }
+        }
+      }
+    },
+    {
+      "at": "2026-01-09T18:00:00Z",
+      "viewer": "ana",
+      "expect": {
+        "ana": {
+          "streak": 2,
+          "decoration_level": 2,
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
+            { "date": "2026-01-07", "rest_day": false, "verdict": "locked_in", "deep_minutes": 105, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
+            { "date": "2026-01-06", "rest_day": false, "verdict": "fell_off", "deep_minutes": 0, "planned_deep_minutes": 0, "ritual": "missed", "shutdown_delay": false },
+            { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": true }
+          ],
+          "week": { "week_start": "2026-01-05", "locked_in": 3, "workdays": 5, "missed_rituals": 1, "shutdown_delays": 1, "breaches": 2 }
+        },
+        "ben": {
+          "receipts": [
+            { "date": "2026-01-08", "rest_day": false, "verdict": "fell_off", "deep_minutes": 60, "planned_deep_minutes": 0, "ritual": "missed", "shutdown_delay": false },
+            { "date": "2026-01-07", "rest_day": false, "verdict": "fell_off", "deep_minutes": 0, "planned_deep_minutes": 0, "ritual": "completed", "shutdown_delay": false }
+          ]
+        }
+      }
+    }
+  ]
+}

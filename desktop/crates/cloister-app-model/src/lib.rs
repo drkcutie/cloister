@@ -16,6 +16,7 @@ mod hold;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
+mod receipts;
 mod ritual;
 mod scoreboard;
 mod settings;
@@ -40,6 +41,7 @@ pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
     OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
 };
+pub use receipts::{receipt_row, verdict_line, week_row, ReceiptRow, ReceiptVerdict, WeekRow};
 pub use ritual::{
     deep_hours_this_week, shutdown_delay, shutdown_warning, use_shutdown_delay, warning_text,
     DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,
