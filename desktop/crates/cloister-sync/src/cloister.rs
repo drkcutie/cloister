@@ -1,0 +1,132 @@
+//! The signed-in account's cloister: its Friends, its Host and your open invites. Everything is
+//! decided by the backend (`public.command`, `public.cloister_view`, `public.invite_preview`);
+//! nothing here works offline, and nothing is mirrored.
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::{CommandOutcome, Device, Error, Result};
+
+/// A cloister command, in the backend's JSON form. Rejection codes: `already_in_cloister`,
+/// `invite_invalid`, `invite_expired`, `cloister_full`, `not_a_friend`, `not_host`,
+/// `invalid_command`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum CloisterCommand {
+    /// Start a cloister and become its Host. Without a display name, the email's local part.
+    StartCloister {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        display_name: Option<String>,
+    },
+    /// An invite for 7 days; it shows up in [`CloisterInfo::invites`].
+    CreateInvite,
+    AcceptInvite {
+        token: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        display_name: Option<String>,
+    },
+    /// Takes effect at your next Workday Start.
+    LeaveCloister,
+    /// Host only; at once.
+    RemoveFriend { account: String },
+    /// Forget "you were removed".
+    DismissRemovalNotice,
+}
+
+/// What `public.cloister_view` returns.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
+pub struct CloisterView {
+    pub cloister: Option<CloisterInfo>,
+    /// When the Host removed you, until dismissed or you join another cloister.
+    pub removed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CloisterInfo {
+    pub id: String,
+    pub created_at: DateTime<Utc>,
+    /// Longest-standing first.
+    pub friends: Vec<Friend>,
+    /// Your own invites that are still open, newest first.
+    pub invites: Vec<Invite>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Friend {
+    /// The account id, for [`CloisterCommand::RemoveFriend`].
+    pub account: String,
+    pub display_name: String,
+    pub host: bool,
+    pub you: bool,
+    pub joined_at: DateTime<Utc>,
+    /// Set once they chose to leave: when it takes effect.
+    pub leaving_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Invite {
+    pub token: String,
+    pub expires_at: DateTime<Utc>,
+}
+
+/// What an invited person sees before accepting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum InvitePreview {
+    Open {
+        friends: Vec<PreviewFriend>,
+        expires_at: DateTime<Utc>,
+        /// The name Friends will see unless you choose another.
+        your_display_name: String,
+    },
+    /// The code accepting would be refused with.
+    Refused { reason: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct PreviewFriend {
+    pub display_name: String,
+    pub host: bool,
+}
+
+impl Device {
+    /// Send a cloister command. Online only: the backend decides.
+    pub fn send_cloister(&self, command: &CloisterCommand) -> Result<CommandOutcome> {
+        let answer = self.rpc("command", json!({ "cmd": command }))?;
+        CommandOutcome::from_answer(&answer)
+    }
+
+    /// The account's cloister as the backend sees it now.
+    pub fn cloister(&self) -> Result<CloisterView> {
+        let v = self.rpc("cloister_view", json!({}))?;
+        serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
+    }
+
+    /// Who is in the cloister `token` opens, or why it can't be joined.
+    pub fn preview_invite(&self, token: &str) -> Result<InvitePreview> {
+        #[derive(Deserialize)]
+        struct You {
+            display_name: String,
+        }
+        #[derive(Deserialize)]
+        struct Answer {
+            outcome: String,
+            reason: Option<String>,
+            friends: Option<Vec<PreviewFriend>>,
+            expires_at: Option<DateTime<Utc>>,
+            you: Option<You>,
+        }
+        let v = self.rpc("invite_preview", json!({ "token": token }))?;
+        let a: Answer =
+            serde_json::from_value(v.clone()).map_err(|e| Error::Protocol(e.to_string()))?;
+        match (a.outcome.as_str(), a.reason, a.friends, a.expires_at, a.you) {
+            ("accepted", _, Some(friends), Some(expires_at), Some(you)) => Ok(InvitePreview::Open {
+                friends,
+                expires_at,
+                your_display_name: you.display_name,
+            }),
+            ("rejected", Some(reason), ..) => Ok(InvitePreview::Refused { reason }),
+            _ => Err(Error::Protocol(v.to_string())),
+        }
+    }
+}

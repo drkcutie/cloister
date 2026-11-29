@@ -5,14 +5,19 @@
 //! - [`Backend`]: sign-in (email magic link, Google) and the raw REST calls.
 //! - [`Device`]: a signed-in Device. Sends commands to the backend, keeps the mirror in step
 //!   through Realtime, reports its status and lists the account's Devices.
+//! - [`CloisterCommand`], [`CloisterView`]: the signed-in account's cloister and its Friends.
 
 mod backend;
+mod cloister;
 mod device;
 mod loopback;
 mod mirror;
 mod realtime;
 
 pub use backend::{Backend, Pkce, Session};
+pub use cloister::{
+    CloisterCommand, CloisterInfo, CloisterView, Friend, Invite, InvitePreview, PreviewFriend,
+};
 pub use device::{
     new_block_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary, Platform,
     SyncEvent, SyncHandle, SyncOptions, SyncStatus, STALE_AFTER,
