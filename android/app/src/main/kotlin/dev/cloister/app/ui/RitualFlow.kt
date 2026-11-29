@@ -109,7 +109,7 @@ fun RitualFlowScreen(device: Device, state: State, now: Instant, onWeeklyReview:
     var target by rememberSaveable { mutableStateOf(summary.nextWeekTargetHours ?: summary.targetHours ?: 20) }
     var typed by rememberSaveable { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    // The Weekly Review looks over what the Garth gained this week (a celebration, once per week).
+    // The Weekly Review looks over what the Garden gained this week (a celebration, once per week).
     androidx.compose.runtime.LaunchedEffect(step) { if (step == RitualStep.WeeklyReview) onWeeklyReview() }
 
     fun holding(): String? {
@@ -392,7 +392,7 @@ private fun WeeklyReviewStep(summary: dev.cloister.core.WeekSummary, target: Int
         Eyebrow("Recorded", c.ink2)
         WeekRecords(summary)
     }
-    WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garth.collectAsState().value)
+    WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garden.collectAsState().value)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Eyebrow("Next week's target", c.ink2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

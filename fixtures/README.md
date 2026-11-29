@@ -583,7 +583,7 @@ A scenario may put accounts in one cloister and have them share, and ask what ea
 
 ## Celebration scenarios (`fixtures/celebrations`)
 
-`fixtures/celebrations/*.json` pin which celebration (ADR 0006) a Device owes at a moment, from the Garth the
+`fixtures/celebrations/*.json` pin which celebration (ADR 0006) a Device owes at a moment, from the Garden the
 backend gives and what that Device has already celebrated, and the words it plays with. The backend keeps no
 celebration state, so this is the clients' rule, written twice:
 
@@ -604,41 +604,41 @@ celebration state, so this is the clients' rule, written twice:
         "ritual_completed": "2026-01-05",  // the ritual of this date was just completed, here or elsewhere
         "weekly_review": "2026-01-05",     // the Weekly Review of the week from this Monday is open
         "reduce_motion": false },
-      "garth": { ... },                    // optional: public.garth()'s form; a step without one reads the last
+      "garden": { ... },                   // optional: public.garden()'s form; a step without one reads the last
       "owed": {                            // null: nothing is owed now
         "kind": "deep_session_ended",      // or "shutdown_complete", "weekly_review", "milestone_reached"
         "pieces": ["herb_bed_1"],          // the ids it reveals, in order (always checked)
         "day": null,                       // optional from here on, checked when present
         "motion": "full",                  // or "fade"
-        "headline": "A herb bed settles into your Garth.",
+        "headline": "A herb bed settles into your Garden.",
         "words": "Good, deep work.",
-        "announcement": "Deep Session ended. A herb bed was added to your Garth." },
+        "announcement": "Deep Session ended. A herb bed was added to your Garden." },
       "play": true }                       // optional (default true): what is owed is played, then never owed again
   ]
 }
 ```
 
-- **The first read counts as celebrated.** The first Garth a Device reads is its starting point: nothing is owed
+- **The first read counts as celebrated.** The first Garden a Device reads is its starting point: nothing is owed
   then, whatever the moment, and what grew before it never plays.
 - **Once per Device.** A piece, a ritual date's Shutdown complete or a week's Weekly Review plays at most once on each
-  Device, across restarts. One owed by work on another Device plays on this one the next time it reads the Garth.
+  Device, across restarts. One owed by work on another Device plays on this one the next time it reads the Garden.
 - **Never during a Block or before the Depth Rating.** With `block_running` or `rating_pending` nothing is owed; it
   waits.
 - **Highest first**: a Milestone reached (only the Milestone pieces), then a Deep Session ended (the new growth
-  pieces), then Shutdown complete (`day`: the ritual's date), then the Weekly Review (`day`: its Monday; the Garth's
+  pieces), then Shutdown complete (`day`: the ritual's date), then the Weekly Review (`day`: its Monday; the Garden's
   `this_week`, and nothing when it is empty).
 - `motion` is `fade` when the system asks for reduced motion.
 - **Copy.** A piece's label is its kind with `_` as a space, capitalised ("Olive tree"), a Milestone's "A Streak of
   7"; in a sentence it takes "a" or "an" ("an olive tree", "a Streak of 7"), and several are listed "a, b and c".
-  - Deep Session ended: "\<A piece\> settles into your Garth." (more than one: "\<n\> new pieces settle into your
-    Garth."), "Good, deep work.", "Deep Session ended. \<Pieces\> was (were) added to your Garth."
-  - Milestone reached: "\<A Streak of 7\>.", "A rare piece joins your Garth, and it stays for good.", "Milestone
-    reached: \<a Streak of 7\>. A rare piece was added to your Garth."
+  - Deep Session ended: "\<A piece\> settles into your Garden." (more than one: "\<n\> new pieces settle into your
+    Garden."), "Good, deep work.", "Deep Session ended. \<Pieces\> was (were) added to your Garden."
+  - Milestone reached: "\<A Streak of 7\>.", "A rare piece joins your Garden, and it stays for good.", "Milestone
+    reached: \<a Streak of 7\>. A rare piece was added to your Garden."
   - Shutdown complete: "Shutdown complete. The lamps are lit.", "\<Cat\> settles in for the night. Well done today.",
-    "Shutdown complete. The lamps in your Garth are lit and \<Cat\> settles in." (\<Cat\>: its name, else "Your
+    "Shutdown complete. The lamps in your Garden are lit and \<Cat\> settles in." (\<Cat\>: its name, else "Your
     Cat" / "your Cat").
-  - Weekly Review: "Your Garth grew by \<n\> piece(s) this week.", "A week of deep work, and every piece of it
-    stays.", "Weekly Review. This week your Garth gained \<pieces\>."
+  - Weekly Review: "Your Garden grew by \<n\> piece(s) this week.", "A week of deep work, and every piece of it
+    stays.", "Weekly Review. This week your Garden gained \<pieces\>."
 
 ## Adding a scenario
 

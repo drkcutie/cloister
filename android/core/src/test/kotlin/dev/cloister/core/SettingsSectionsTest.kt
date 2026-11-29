@@ -25,8 +25,8 @@ class SettingsSectionsTest {
             listOf(
                 "Workday" to listOf(SettingsField.Workdays, SettingsField.WorkdayStart, SettingsField.ShutdownTime, SettingsField.TimeZone, SettingsField.DeepHoursTarget),
                 "Blocking" to listOf(SettingsField.Blocklists, SettingsField.QuitSocialBlock),
-                "Cloister" to listOf(SettingsField.Friends, SettingsField.GarthSharing),
-                "Cat & Garth" to listOf(SettingsField.CatName, SettingsField.Sound),
+                "Cloister" to listOf(SettingsField.Friends, SettingsField.GardenSharing),
+                "Cat & Garden" to listOf(SettingsField.CatName, SettingsField.Sound),
                 "Devices & Account" to listOf(SettingsField.Devices, SettingsField.SignIn),
             ),
             SettingsSection.entries.map { it.title to it.fields },

@@ -21,7 +21,7 @@ class CloisterApp : Application() {
         private set
     lateinit var enforcer: Enforcer
         private set
-    /** The Garth as last read, celebrations owed on this phone, and its sound. */
+    /** The Garden as last read, celebrations owed on this phone, and its sound. */
     lateinit var rewards: Rewards
         private set
     lateinit var cloister: CloisterFeed

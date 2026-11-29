@@ -180,6 +180,6 @@ fun ScoreboardScreen(state: State, now: Instant) {
             Eyebrow("Recorded", c.ink2)
             WeekRecords(summary)
         }
-        WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garth.collectAsState().value)
+        WeekGrowthSection(dev.cloister.app.CloisterApp.instance.rewards.garden.collectAsState().value)
     }
 }

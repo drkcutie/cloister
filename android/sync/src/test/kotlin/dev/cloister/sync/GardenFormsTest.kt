@@ -5,33 +5,33 @@ import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The Garth commands and answers in the backend's JSON form, as `cloister_sync::garth` sends and reads them. */
-class GarthFormsTest {
+/** The Garden commands and answers in the backend's JSON form, as `cloister_sync::garden` sends and reads them. */
+class GardenFormsTest {
     private fun json(s: String) = Json.parseToJsonElement(s)
 
     @Test
     fun namingTheCatIsASetCatNameCommand() {
-        assertEquals(json("""{"type": "set_cat_name", "name": "Pumpkin"}"""), GarthCommands.setCatName("Pumpkin"))
-        assertEquals(json("""{"type": "set_cat_name", "name": null}"""), GarthCommands.setCatName(null))
+        assertEquals(json("""{"type": "set_cat_name", "name": "Pumpkin"}"""), GardenCommands.setCatName("Pumpkin"))
+        assertEquals(json("""{"type": "set_cat_name", "name": null}"""), GardenCommands.setCatName(null))
     }
 
     @Test
     fun sharingCommandsAreSentInTheBackendsForm() {
-        assertEquals(json("""{"type": "share_garth"}"""), GarthCommands.shareGarth)
-        assertEquals(json("""{"type": "stop_sharing_garth"}"""), GarthCommands.stopSharingGarth)
-        assertEquals(CommandOutcome.Accepted, GarthCommands.outcome(json("""{"outcome": "accepted"}""") as JsonObject))
+        assertEquals(json("""{"type": "share_garden"}"""), GardenCommands.shareGarden)
+        assertEquals(json("""{"type": "stop_sharing_garden"}"""), GardenCommands.stopSharingGarden)
+        assertEquals(CommandOutcome.Accepted, GardenCommands.outcome(json("""{"outcome": "accepted"}""") as JsonObject))
         assertEquals(
             CommandOutcome.Rejected("invalid_cat_name"),
-            GarthCommands.outcome(json("""{"outcome": "rejected", "reason": "invalid_cat_name"}""") as JsonObject),
+            GardenCommands.outcome(json("""{"outcome": "rejected", "reason": "invalid_cat_name"}""") as JsonObject),
         )
     }
 
     @Test
     fun whoSharesIsReadFromTheRowsYouMaySee() {
         val rows = json("""[{"user_id": "ben"}, {"user_id": "ada"}, {"user_id": "cy"}]""")
-        assertEquals(GarthSharing(you = true, friends = listOf("ben", "cy")), GarthSharing.fromRows(rows, you = "ada"))
-        assertEquals(GarthSharing(you = false, friends = listOf("ada", "ben", "cy")), GarthSharing.fromRows(rows, you = "dee"))
-        assertEquals(GarthSharing(), GarthSharing.fromRows(json("[]"), you = "ada"))
+        assertEquals(GardenSharing(you = true, friends = listOf("ben", "cy")), GardenSharing.fromRows(rows, you = "ada"))
+        assertEquals(GardenSharing(you = false, friends = listOf("ada", "ben", "cy")), GardenSharing.fromRows(rows, you = "dee"))
+        assertEquals(GardenSharing(), GardenSharing.fromRows(json("[]"), you = "ada"))
     }
 
     @Test
