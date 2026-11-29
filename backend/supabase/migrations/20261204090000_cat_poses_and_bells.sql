@@ -11,8 +11,6 @@
 --   calm    today's (local) ritual is completed;
 --   away    their latest Receipt the viewer sees is Fell Off;
 --   idle    otherwise.
--- (20261206090000_cat.sql redefines cloister.pose with calm before asleep, and public.garth()'s
--- Cat takes its pose from it too: that is the order in force.)
 --
 -- The Bell: ring_bell {friend, date} (a Friend's account and the local date of their Receipt)
 -- is accepted once per ringer and Receipt, only on a Fell Off Receipt the ringer sees.
