@@ -364,7 +364,7 @@ time zone, weekdays and times, Slots, overlap, other Schedules.
 ## Scoreboard scenarios (`fixtures/review`)
 
 `fixtures/review/*.json` pin the scoreboard and Weekly Review figures (`week_summary` in Rust, `Review.weekSummary` in
-Kotlin; the backend doesn't compute them). Each file is `{name, description, state, at, expect}`; `expect` is the
+Kotlin, `public.week_summary()` in Postgres, which Receipts are counted with). Each file is `{name, description, state, at, expect}`; `expect` is the
 summary for the ISO week (local) holding `at`, compared as JSON exactly:
 
 | Key | Meaning |
@@ -378,7 +378,11 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 | `shutdown_delays` | Dates of this week with a Shutdown Delay. |
 | `breaches` | Breaches recorded in this week, as in the state. |
 
-Runners: `desktop/crates/cloister-core/tests/review.rs`, `android/core/src/test/.../ReviewFixturesTest.kt`.
+| Implementation | Runner |
+| --- | --- |
+| Rust (`desktop/crates/cloister-core`) | `desktop/crates/cloister-core/tests/review.rs` (`cargo test -p cloister-core`) |
+| Kotlin (Android) | `android/core/src/test/.../ReviewFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
+| Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker): server time pinned to `at`, the account signed in with `state`; it also checks each day of `deep_minutes_by_day` against `cloister.deep_minutes_on`, the per-day count a Receipt uses. |
 
 ## Adding a scenario
 
