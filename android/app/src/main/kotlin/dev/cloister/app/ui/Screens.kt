@@ -89,12 +89,15 @@ fun SignInScreen(device: Device, configured: Boolean, actions: Actions) {
 private val LENGTHS = listOf(25L, 50L, 90L, 120L, 180L)
 
 @Composable
-fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetup: () -> Unit) {
+fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetup: () -> Unit, back: (() -> Unit)? = null) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     var intent by rememberSaveable { mutableStateOf("") }
     var minutes by rememberSaveable { mutableStateOf(90L) }
-    var deep by rememberSaveable { mutableStateOf(true) }
+    var deepChosen by rememberSaveable { mutableStateOf(true) }
+    // Evening Lockdown and Rest Days allow a plain Block, never a Deep Session.
+    val lockdown = now.lockdown
+    val deep = deepChosen && lockdown == null
     var notice by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     Page {
@@ -115,7 +118,14 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
                 for (m in LENGTHS) Choice(Copy.minutes(m), m == minutes) { minutes = m }
             }
         }
-        SquareCheck("Deep Session", deep) { deep = it }
+        if (lockdown == null) {
+            SquareCheck("Deep Session", deep) { deepChosen = it }
+        } else {
+            Text(
+                Copy.reason(lockdown.reason, null, now.nextWorkdayStart, now.serverTime),
+                style = Type.detail, color = c.ink2,
+            )
+        }
         Text(
             "Ends at ${Copy.clock(device.serverTime().plus(Duration.ofMinutes(minutes)))}. A Block can't be cancelled once it starts.",
             style = Type.detail, color = c.ink2,
@@ -138,7 +148,11 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
             }
         }
         notice?.let { Notice(it) }
-        ShutdownDelayAction(device, device.state(), now.serverTime.takeIf { it != Instant.EPOCH } ?: device.serverTime())
+        back?.let { TextAction(if (lockdown == dev.cloister.core.Lockdown.RestDay) "Back to the Rest Day" else "Back to Evening Lockdown", onClick = it) }
+        // Once lockdown has begun, a Shutdown Delay is only offered from the ritual itself.
+        if (lockdown == null) {
+            ShutdownDelayAction(device, device.state(), now.serverTime.takeIf { it != Instant.EPOCH } ?: device.serverTime())
+        }
         Status(syncLabel, on = syncLabel == "Online")
     }
 }
@@ -146,7 +160,7 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
 // --- Evening Lockdown / Rest Day ---------------------------------------------------------
 
 @Composable
-fun LockdownScreen(now: EnforcementNow, openTomorrow: () -> Unit) {
+fun LockdownScreen(now: EnforcementNow, openTomorrow: () -> Unit, beginBlock: () -> Unit) {
     val c = LocalColors.current
     val rest = now.lockdown == dev.cloister.core.Lockdown.RestDay
     Column(
@@ -169,7 +183,11 @@ fun LockdownScreen(now: EnforcementNow, openTomorrow: () -> Unit) {
                 }
             }
         }
-        QuietButton("Tomorrow's Day Plan", Modifier.fillMaxWidth(), onClick = openTomorrow)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuietButton("Tomorrow's Day Plan", Modifier.fillMaxWidth(), onClick = openTomorrow)
+            // A plain Block is allowed now; only Deep Sessions wait for Workday Start.
+            TextAction("Begin a Block", onClick = beginBlock)
+        }
     }
 }
 
