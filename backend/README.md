@@ -48,7 +48,12 @@ Mailpit at http://127.0.0.1:56424.
   Receipts, Streak, decoration level and weekly figures. These are derived from the records above
   every time it is read (`cloister.receipt`, `cloister.track_record`, `cloister.friend_days`), never
   sent up by a client, and only from the later of the viewer's and the Friend's join dates. The
-  fixture runner checks it against `fixtures/receipts`.
+  fixture runner checks it against `fixtures/receipts`. Each Friend's Cat pose (`cloister.pose`) is derived the same
+  way, and `ring_bell` (through `public.command`) rings a Friend's Fell Off Receipt once.
+- `public.cloister_signals` is a per-account counter the backend bumps whenever a Friend's Deep Session, ritual,
+  membership or a Bell changes what that account's cloister view shows. It is in the Realtime publication and readable
+  only by its owner, so the sync channel's `user_id` filter delivers it; it carries no time and no cause. Changes made
+  by the clock alone are not signalled, so clients also re-read the view every minute.
 
 ## Sign-in setup
 
