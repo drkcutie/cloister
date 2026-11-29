@@ -14,18 +14,9 @@ pub enum Zone {
 impl Zone {
     /// The start of the ISO week (Monday 00:00) containing `t`, in this zone.
     pub fn week_start(&self, t: DateTime<Utc>) -> DateTime<Utc> {
-        fn monday<Z: TimeZone>(z: &Z, t: DateTime<Utc>) -> DateTime<Utc> {
-            let local = t.with_timezone(z);
-            let days = local.weekday().num_days_from_monday() as i64;
-            let date = local.date_naive() - Duration::days(days);
-            z.from_local_datetime(&date.and_time(NaiveTime::MIN))
-                .earliest()
-                .map(|d| d.with_timezone(&Utc))
-                .unwrap_or(t)
-        }
         match self {
-            Zone::Local => monday(&Local, t),
-            Zone::Utc => monday(&Utc, t),
+            Zone::Local => week_start_in(&Local, t),
+            Zone::Utc => week_start_in(&Utc, t),
         }
     }
 
@@ -39,16 +30,35 @@ impl Zone {
 
     /// The start (00:00) of the day containing `t`, in this zone.
     pub fn day_start(&self, t: DateTime<Utc>) -> DateTime<Utc> {
-        let midnight = self.date(t).and_time(NaiveTime::MIN);
         match self {
-            Zone::Local => Local
-                .from_local_datetime(&midnight)
-                .earliest()
-                .map(|d| d.with_timezone(&Utc))
-                .unwrap_or(t),
-            Zone::Utc => midnight.and_utc(),
+            Zone::Local => day_start_in(&Local, t),
+            Zone::Utc => day_start_in(&Utc, t),
         }
     }
+}
+
+/// The start of the day containing `t` in `zone`: local midnight, or where the clocks skip
+/// midnight (a DST change at 00:00, as in Chile), the day's first minute that exists.
+pub fn day_start_in<Z: TimeZone>(zone: &Z, t: DateTime<Utc>) -> DateTime<Utc> {
+    first_moment(zone, t.with_timezone(zone).date_naive()).unwrap_or(t)
+}
+
+/// The start of the ISO week (Monday's first moment) containing `t` in `zone`.
+pub fn week_start_in<Z: TimeZone>(zone: &Z, t: DateTime<Utc>) -> DateTime<Utc> {
+    let local = t.with_timezone(zone);
+    let days = i64::from(local.weekday().num_days_from_monday());
+    first_moment(zone, local.date_naive() - Duration::days(days)).unwrap_or(t)
+}
+
+/// The first minute of `date` that exists in `zone`. A skipped stretch is at most a few
+/// hours, so the day always has one.
+fn first_moment<Z: TimeZone>(zone: &Z, date: NaiveDate) -> Option<DateTime<Utc>> {
+    let midnight = date.and_time(NaiveTime::MIN);
+    (0..24 * 60).find_map(|minute| {
+        zone.from_local_datetime(&(midnight + Duration::minutes(minute)))
+            .earliest()
+            .map(|d| d.with_timezone(&Utc))
+    })
 }
 
 /// "11:00": a time of day in `zone`, 24-hour.
