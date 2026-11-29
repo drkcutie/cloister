@@ -86,6 +86,8 @@ say "Install and turn on the app blocker"
 "$adb" logcat -c
 "$adb" uninstall $pkg >/dev/null 2>&1 || true
 "$adb" install -r -t "$apk" >/dev/null
+# Onboarding is its own flow (and would come before the ritual): mark it done before first launch.
+"$adb" shell "run-as $pkg sh -c 'mkdir -p shared_prefs && echo \"<map><boolean name=\\\"done\\\" value=\\\"true\\\" /></map>\" > shared_prefs/onboarding.xml'"
 for _ in $(seq 1 10); do
   "$adb" shell settings put secure enabled_accessibility_services $pkg/$pkg.app.enforce.AppWatcher
   "$adb" shell settings put secure accessibility_enabled 1

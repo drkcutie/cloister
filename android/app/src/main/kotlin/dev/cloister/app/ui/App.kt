@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,8 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
     val plan = remember(version, today) { DayPlans.dayPlan(state, today) }
     // Day (Workday) or Night (after Shutdown Time / before Workday Start), driven by time.
     var tomorrow by rememberSaveable { mutableStateOf(false) }
+    // During Evening Lockdown or a Rest Day: Begin was opened for a plain Block.
+    var beginInLockdown by rememberSaveable { mutableStateOf(false) }
     val shownDate = if (tomorrow) today.plusDays(1) else today
     val shownPlan = remember(version, shownDate) { DayPlans.dayPlan(state, shownDate) }
     val night = now.lockdown != null ||
@@ -87,6 +90,9 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
             var ritualDone by remember { mutableStateOf(false) }
             val ritualDue = now.enforcement.ritual == dev.cloister.core.RitualScreen.Due
             if (!ritualDue) ritualDone = false
+            LaunchedEffect(now.lockdown, now.block) {
+                if (now.lockdown == null || now.block != null) beginInLockdown = false
+            }
             val screen = when {
                 !onboarded -> "onboarding"
                 !signedIn -> "sign-in"
@@ -108,10 +114,18 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                     else -> Column(Modifier.fillMaxSize()) {
                         TabRow(tab) { tab = it }
                         when (tab) {
-                            Tab.Today -> if (now.lockdown != null) {
-                                LockdownScreen(now) { tomorrow = true; tab = Tab.DayPlan }
+                            Tab.Today -> if (now.lockdown != null && !beginInLockdown) {
+                                LockdownScreen(
+                                    now,
+                                    openTomorrow = { tomorrow = true; tab = Tab.DayPlan },
+                                    beginBlock = { beginInLockdown = true },
+                                )
                             } else {
-                                BeginScreen(device, now, status.label) { tab = Tab.Setup }
+                                BeginScreen(
+                                    device, now, status.label,
+                                    openSetup = { tab = Tab.Setup },
+                                    back = if (now.lockdown != null) ({ beginInLockdown = false }) else null,
+                                )
                             }
                             Tab.DayPlan -> DayPlanScreen(
                                 shownPlan, saved = state.dayPlans.any { it.date == shownDate }, serverNow,
