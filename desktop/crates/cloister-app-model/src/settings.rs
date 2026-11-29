@@ -242,7 +242,8 @@ pub fn pending_changes(state: &State, now: DateTime<Utc>, zone: &Zone) -> Vec<St
     lines
 }
 
-/// The Settings pages, each in the sidebar with a heading and one line saying what it controls.
+/// The Settings sections, each a tab on the Settings screen with a title and one line saying
+/// what it controls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsSection {
     Workday,
