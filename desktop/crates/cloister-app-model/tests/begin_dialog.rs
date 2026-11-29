@@ -36,7 +36,10 @@ fn closing_the_dialog_keeps_the_choices_but_not_the_long_block_confirmation() {
     assert_eq!(form.intent, "Write the grant.");
     assert_eq!(form.minutes(), Some(300));
     assert_eq!(form.extra_domains, vec!["news.example.com".to_string()]);
-    assert!(!form.long_confirmed, "a confirmation never carries to the next opening");
+    assert!(
+        !form.long_confirmed,
+        "a confirmation never carries to the next opening"
+    );
     assert_eq!(form.missing(), Some(Missing::LongConfirmation));
 }
 

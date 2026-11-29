@@ -1,6 +1,7 @@
 //! The main window. One view, [`MainView`], draws where the app model's [`Navigation`] is:
 //! Today (the day and its plan, or after Shutdown Time the next Workday's; the running Deep
-//! Session takes it over; its plan opens in the Day Plan editor and Begin in the Begin form),
+//! Session takes it over; its plan opens in the Day Plan editor, and Begin opens the Begin
+//! dialog over it),
 //! the Schedule (your repeating week), the Weekly Review, the Garden, the cloister (or a
 //! Friend's shared Garden opened
 //! from it), or Settings on one of its tabs (Workday, Blocking, Cloister, Cat & Garden,
@@ -43,6 +44,7 @@ use cloister_app_model::{
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
 use crate::state::{Cloister, CloisterHandle};
@@ -62,7 +64,7 @@ pub struct MainView {
     /// The installed-app picker is open, and its search.
     picking_app: bool,
     app_search: Entity<InputState>,
-    /// A site or app for this Block only, on the Begin screen.
+    /// A site or app for this Block only, in the Begin dialog.
     extra: Entity<InputState>,
     /// The Quit-Social Block's "can't be undone" confirmation is showing.
     confirm_quit_social: bool,
@@ -70,8 +72,10 @@ pub struct MainView {
     day_plan: Option<Entity<day_plan::DayPlanView>>,
     /// Today shows the Day Plan editor instead of the day (until "Back to Today").
     editing_plan: bool,
-    /// Today shows the Begin form (#49 makes it a dialog over Today).
+    /// The Begin dialog is open over Today.
     beginning: bool,
+    /// The Begin dialog's "More" (extras for this Block only, the Quit-Social Block) is open.
+    more_open: bool,
     /// The Schedule screen while it is open (reopened each time it is shown).
     schedule: Option<(Entity<schedule::ScheduleView>, Subscription)>,
     /// The Settings form while that screen is open (reopened each time it is shown).
@@ -203,6 +207,7 @@ impl MainView {
             day_plan: None,
             editing_plan: false,
             beginning: false,
+            more_open: false,
             schedule: None,
             settings: None,
             settings_time_zone,
@@ -268,7 +273,7 @@ impl MainView {
         let screen = nav.screen();
         let tab = nav.settings_tab();
         self.editing_plan = false;
-        self.beginning = false;
+        self.close_begin(window, cx);
         self.schedule = None;
         if screen == Screen::Schedule {
             self.open_schedule(window, cx);
@@ -516,17 +521,53 @@ impl MainView {
         cx.notify();
     }
 
-    /// Back from the editor or the Begin form to Today.
+    /// Back from the editor to Today.
     pub(crate) fn back_to_today(&mut self, cx: &mut Context<Self>) {
         self.editing_plan = false;
-        self.beginning = false;
         cx.notify();
     }
 
-    /// "Begin a Deep Session" on Today: the Begin form, with the Intent focused.
+    /// "Begin a Deep Session" on Today: the Begin dialog over Today, with the Intent focused.
+    /// "More" starts open when it already holds extras.
     pub(crate) fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.beginning {
+            return;
+        }
         self.beginning = true;
+        self.more_open = self.form.extras_summary().is_some();
+        self.confirm_quit_social = false;
+        let view = cx.weak_entity();
+        window.open_dialog(cx, move |dialog, _, cx| match view.upgrade() {
+            Some(view) => view.update(cx, |this, cx| begin::dialog(this, dialog, cx)),
+            None => dialog,
+        });
         self.intent.update(cx, |s, cx| s.focus(window, cx));
+        cx.notify();
+    }
+
+    /// The Begin dialog closed without starting anything (Escape, its close button, or a click
+    /// outside it).
+    fn begin_dismissed(&mut self, cx: &mut Context<Self>) {
+        self.beginning = false;
+        self.form.dismiss();
+        self.confirm_quit_social = false;
+        self.release_hold(cx);
+        self.cat_event(CatEvent::Idle, cx);
+    }
+
+    /// Close the Begin dialog, if it is open (a Block began, or Today is no longer showing).
+    fn close_begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.beginning {
+            self.beginning = false;
+            self.release_hold(cx);
+            window.close_dialog(cx);
+        }
+    }
+
+    /// "Other" length: the minutes field, focused.
+    fn choose_other(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.form.choose_other();
+        self.custom.update(cx, |s, cx| s.focus(window, cx));
         cx.notify();
     }
 
@@ -568,7 +609,7 @@ impl MainView {
         cx.notify();
     }
 
-    /// Add what is typed in the Begin screen's extras field to this Block only.
+    /// Add what is typed in the Begin dialog's extras field to this Block only.
     fn add_extra(&mut self, kind: EntryKind, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.extra.read(cx).value().to_string();
         if self.form.add_extra(kind, &input) {
@@ -577,19 +618,19 @@ impl MainView {
         cx.notify();
     }
 
-    fn press_hold(&mut self, cx: &mut Context<Self>) {
+    fn press_hold(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.form.missing().is_some() || self.hold.is_holding() {
             return;
         }
         self.hold.press(Instant::now());
-        self._hold_task = Some(cx.spawn(async move |this, cx| loop {
+        self._hold_task = Some(cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(16))
                 .await;
-            let keep_going = this.update(cx, |this, cx| {
+            let keep_going = this.update_in(cx, |this, window, cx| {
                 let committed = this.hold.poll(Instant::now()).is_some();
                 if committed {
-                    this.commit(cx);
+                    this.commit(window, cx);
                 }
                 cx.notify();
                 this.hold.is_holding()
@@ -617,11 +658,12 @@ impl MainView {
         self.cat.react(event, moment, Instant::now());
     }
 
-    fn commit(&mut self, cx: &mut Context<Self>) {
+    fn commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let form = self.form.clone();
         let started = self.cloister.update(cx, |c, cx| c.begin(&form, cx));
         if started {
-            self.beginning = false;
+            // The running Deep Session takes over Today.
+            self.close_begin(window, cx);
             // Begin: it settles down to sleep, before the Deep Session's no-reaction rule.
             self.cat_event_now(CatEvent::BeginPressed, crate::cat::reduce_motion());
             self.form.long_confirmed = false;
@@ -635,6 +677,13 @@ impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = cx.palette();
         let view = self.cloister.read(cx).view();
+        // A Block began some other way (a deep Slot's start), or the workday ended: the Begin
+        // dialog has nothing left to begin.
+        if self.beginning && (view.active.is_some() || view.ended.is_some()) {
+            self.beginning = false;
+            self.release_hold(cx);
+            window.defer(cx, |window, cx| window.close_dialog(cx));
+        }
         let root = div()
             .size_full()
             .bg(p.ground)
@@ -674,9 +723,6 @@ impl Render for MainView {
                 SharedString::from(format!("session-{}", active.block_id)),
                 session::render(self, &active, &view, window, cx),
             )),
-            (Screen::Today, None) if self.beginning && view.ended.is_none() => {
-                root.child(ui::fade_in("begin", begin::render(self, &view, window, cx)))
-            }
             (Screen::Today, None) => {
                 let page = self.cloister.read(cx).today_page();
                 let key = if page.ended.is_some() {
