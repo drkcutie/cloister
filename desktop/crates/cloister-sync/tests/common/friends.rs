@@ -248,7 +248,12 @@ impl<'a> Accounts<'a> {
                 sp.commit().unwrap();
                 Ok(n)
             }
-            Err(e) => Err(e.as_db_error().expect("a database error").code().code().to_string()),
+            Err(e) => Err(e
+                .as_db_error()
+                .expect("a database error")
+                .code()
+                .code()
+                .to_string()),
         }
     }
 

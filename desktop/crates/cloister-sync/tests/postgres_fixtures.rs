@@ -690,8 +690,8 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
             let id = ids
                 .get(friend)
                 .ok_or_else(|| at(format!("records for unknown friend {friend}")))?;
-            let state: State = serde_json::from_value(records.clone())
-                .map_err(|e| at(format!("records: {e}")))?;
+            let state: State =
+                serde_json::from_value(records.clone()).map_err(|e| at(format!("records: {e}")))?;
             private_strings(records, &mut private);
             write_records(&mut tx, id, &state, false);
         }

@@ -1,9 +1,11 @@
 //! Cloister: your cloister and its Friends. Outside one, start a cloister (becoming its Host)
 //! or join with a pasted code, seeing who's in and what Friends see before accepting. Inside,
-//! every Friend, the invite to copy, leaving (at your next Workday Start) and, for the Host,
-//! removal. The backend decides everything; the view logic is in cloister-app-model.
+//! every Friend with their latest verdict, its line, their Streak and (placeholder) decorations,
+//! the weekly view, each Friend's Receipt history, the invite to copy, leaving (at your next
+//! Workday Start) and, for the Host, removal. The backend decides everything; the view logic is
+//! in cloister-app-model.
 
-use cloister_app_model::{CloisterPage, InviteHold, Notice};
+use cloister_app_model::{CloisterPage, FriendRow, InviteHold, Notice, ReceiptRow, ReceiptVerdict};
 use gpui_kit::component::input::Input;
 use gpui_kit::*;
 
@@ -163,6 +165,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             you_are_host,
             count,
         } => {
+            let history_card = receipts_card(&p, &friends);
+            let week_card = week_card(&p, &friends);
             let rows = friends.into_iter().map(|f| {
                 let account = f.account.clone();
                 div()
@@ -192,6 +196,15 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                                     )
                                     .children(f.tags.iter().map(|t| ui::tag(&p, t))),
                             )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(space::S4)
+                                    .child(label(&p, f.streak.clone()))
+                                    .child(decorations(&p, f.decoration_level)),
+                            )
+                            .children(f.latest.as_ref().map(|r| latest_receipt(&p, r)))
                             .children(f.leaving.map(|l| label(&p, l))),
                     )
                     .children(f.removable.then(|| {
@@ -249,6 +262,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .child(label(&p, count))
                         .child(div().flex().flex_col().children(rows)),
                 )
+                .child(week_card)
+                .child(history_card)
                 .child(invite_card)
                 .child(
                     ui::card(&p, "", "Leave")
@@ -272,6 +287,107 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 )
         }
     }
+}
+
+/// Placeholder art for a Friend's corner: one brass square per decoration level (the real
+/// candle, plant, books... are keyed by the same level).
+fn decorations(p: &Palette, level: u32) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .children((0..level.min(9)).map(|_| {
+            div()
+                .size(px(8.))
+                .flex_none()
+                .bg(p.brass_tint)
+                .border_1()
+                .border_color(p.brass)
+        }))
+}
+
+/// A verdict beside its square, then its line: "Locked In · Fri 9 Jan", "The plan held."
+fn latest_receipt(p: &Palette, r: &ReceiptRow) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .child(ui::status(
+            p,
+            format!("{} · {}", r.verdict.label(), r.date),
+            r.verdict == ReceiptVerdict::LockedIn,
+        ))
+        .child(label(p, r.line))
+}
+
+fn receipt_line(p: &Palette, r: &ReceiptRow) -> Div {
+    div()
+        .py(space::S1)
+        .flex()
+        .gap(space::S4)
+        .child(div().w(px(96.)).flex_none().child(label(p, r.date.clone())))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(ui::status(
+                    p,
+                    r.verdict.label(),
+                    r.verdict == ReceiptVerdict::LockedIn,
+                ))
+                .child(label(p, r.line))
+                .children((!r.details.is_empty()).then(|| label(p, r.details.join(" · ")))),
+        )
+}
+
+/// Each Friend's recent Receipts, newest first.
+fn receipts_card(p: &Palette, friends: &[FriendRow]) -> Div {
+    ui::card(p, "", "Receipts").child(div().flex().flex_col().gap(space::S4).children(
+        friends.iter().map(|f| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(space::S1)
+                .child(ui::eyebrow(p, &f.name))
+                .children(
+                    f.history.is_empty().then(|| {
+                        label(p, "No Receipt yet. One posts when a day of theirs closes.")
+                    }),
+                )
+                .children(f.history.iter().map(|r| receipt_line(p, r)))
+        }),
+    ))
+}
+
+/// Each Friend's week, in the cloister's order: counts only, no ranking.
+fn week_card(p: &Palette, friends: &[FriendRow]) -> Div {
+    ui::card(p, "", "This week").child(div().flex().flex_col().children(friends.iter().map(|f| {
+        div()
+            .py(space::S2)
+            .flex()
+            .gap(space::S4)
+            .border_b_1()
+            .border_color(p.line)
+            .child(
+                div().w(px(140.)).flex_none().child(
+                    Type::Body
+                        .apply(div())
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(f.name.clone()),
+                ),
+            )
+            .children(f.week.as_ref().map(|w| {
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(space::S4)
+                    .child(Type::Body.apply(div()).child(w.locked_in.clone()))
+                    .child(label(p, w.missed_rituals.clone()))
+                    .child(label(p, w.shutdown_delays.clone()))
+                    .child(label(p, w.breaches.clone()))
+            }))
+    })))
 }
 
 fn new_invite_button(p: &Palette, text: &str, cx: &mut Context<MainView>) -> Stateful<Div> {

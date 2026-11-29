@@ -7,12 +7,12 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
-    parse_invite, CloisterAccount, CloisterPage, CloisterScreen, InviteHold, NoticeKind, Zone,
-    FRIENDS_SEE, NEVER_SHARED,
+    parse_invite, verdict_line, CloisterAccount, CloisterPage, CloisterScreen, InviteHold,
+    NoticeKind, ReceiptVerdict, Zone, FRIENDS_SEE, NEVER_SHARED,
 };
 use cloister_sync::{
     CloisterCommand, CloisterInfo, CloisterView, CommandOutcome, Friend, Invite, InvitePreview,
-    PreviewFriend,
+    PreviewFriend, Receipt, ReceiptRitual, Verdict, WeekFigures,
 };
 
 const CODE: &str = "0123456789abcdef0123456789abcdef";
@@ -29,6 +29,43 @@ fn friend(account: &str, name: &str, host: bool, you: bool) -> Friend {
         you,
         joined_at: t("2026-01-05T09:00:00Z"),
         leaving_at: None,
+        streak: 0,
+        decoration_level: 0,
+        receipts: vec![],
+        week: None,
+    }
+}
+
+fn workday(
+    date: &str,
+    verdict: Verdict,
+    line: &str,
+    minutes: (u32, u32),
+    ritual: ReceiptRitual,
+    delay: bool,
+) -> Receipt {
+    Receipt {
+        date: date.parse().unwrap(),
+        rest_day: false,
+        verdict: Some(verdict),
+        line: line.into(),
+        deep_minutes: Some(minutes.0),
+        planned_deep_minutes: Some(minutes.1),
+        ritual: Some(ritual),
+        shutdown_delay: delay,
+    }
+}
+
+fn rest_day(date: &str, line: &str) -> Receipt {
+    Receipt {
+        date: date.parse().unwrap(),
+        rest_day: true,
+        verdict: None,
+        line: line.into(),
+        deep_minutes: None,
+        planned_deep_minutes: None,
+        ritual: None,
+        shutdown_delay: false,
     }
 }
 
@@ -355,6 +392,141 @@ fn a_removed_friend_is_told() {
         fake.sent.borrow().last(),
         Some(&CloisterCommand::DismissRemovalNotice)
     );
+}
+
+fn inside_friends(fake: &Fake) -> Vec<cloister_app_model::FriendRow> {
+    let mut screen = CloisterScreen::default();
+    screen.refresh(fake);
+    match screen.page(&Zone::Utc) {
+        CloisterPage::Inside { friends, .. } => friends,
+        other => panic!("inside, got {other:?}"),
+    }
+}
+
+#[test]
+fn every_line_the_backend_picks_has_copy_about_the_day() {
+    for (kind, n) in [("locked_in", 6), ("fell_off", 6), ("rest_day", 4)] {
+        let lines: Vec<&str> = (1..=n)
+            .map(|i| verdict_line(&format!("{kind}_{i}")))
+            .collect();
+        for (i, line) in lines.iter().enumerate() {
+            assert!(!line.is_empty());
+            assert!(!lines[..i].contains(line), "{kind}: {line} is used twice");
+            let words: Vec<String> = line
+                .split(|c: char| !c.is_alphabetic() && c != '\'')
+                .map(str::to_lowercase)
+                .collect();
+            for person in ["you", "you're", "your", "they", "slacker", "lazy"] {
+                assert!(
+                    !words.iter().any(|w| w == person),
+                    "about the day, not the person: {line}"
+                );
+            }
+        }
+    }
+    // A key this build doesn't know yet still reads as a line of its kind.
+    assert!(!verdict_line("locked_in_99").is_empty());
+    assert!(!verdict_line("something_new").is_empty());
+}
+
+#[test]
+fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
+    let mut ada = friend("a", "Ada", true, true);
+    ada.streak = 3;
+    ada.decoration_level = 2;
+    ada.receipts = vec![
+        workday(
+            "2026-01-09",
+            Verdict::LockedIn,
+            "locked_in_2",
+            (80, 100),
+            ReceiptRitual::Completed,
+            true,
+        ),
+        rest_day("2026-01-04", "rest_day_1"),
+    ];
+    let mut ben = friend("b", "Ben", false, false);
+    ben.receipts = vec![workday(
+        "2026-01-09",
+        Verdict::FellOff,
+        "fell_off_5",
+        (45, 0),
+        ReceiptRitual::Missed,
+        false,
+    )];
+    let cy = friend("c", "Cy", false, false);
+    let friends = inside_friends(&Fake::inside(vec![ada, ben, cy], vec![]));
+
+    let ada = &friends[0];
+    assert_eq!(ada.streak, "Streak 3");
+    assert_eq!(ada.decoration_level, 2);
+    let latest = ada.latest.clone().unwrap();
+    assert_eq!(latest.verdict, ReceiptVerdict::LockedIn);
+    assert_eq!(latest.verdict.label(), "Locked In");
+    assert_eq!(latest.date, "Fri 9 Jan");
+    assert_eq!(latest.line, verdict_line("locked_in_2"));
+    assert_eq!(
+        latest.details,
+        [
+            "1h 20m of 1h 40m deep",
+            "Ritual done",
+            "Used the Shutdown Delay"
+        ]
+    );
+    // The Receipt history, newest first, Rest Days included.
+    let history: Vec<_> = ada
+        .history
+        .iter()
+        .map(|r| (r.date.as_str(), r.verdict.label()))
+        .collect();
+    assert_eq!(
+        history,
+        [("Fri 9 Jan", "Locked In"), ("Sun 4 Jan", "Rest Day")]
+    );
+    assert_eq!(ada.history[1].line, verdict_line("rest_day_1"));
+    assert!(ada.history[1].details.is_empty());
+
+    let ben = friends[1].latest.clone().unwrap();
+    assert_eq!(ben.verdict.label(), "Fell Off");
+    assert_eq!(ben.details, ["45m deep, nothing planned", "Missed Ritual"]);
+    assert_eq!(friends[1].streak, "Streak 0");
+
+    assert_eq!(friends[2].latest, None, "no day of Cy's has closed yet");
+    assert!(friends[2].history.is_empty());
+}
+
+#[test]
+fn the_weekly_view_shows_each_friends_week_in_cloister_order() {
+    let mut ada = friend("a", "Ada", true, true);
+    ada.week = Some(WeekFigures {
+        week_start: "2026-01-05".parse().unwrap(),
+        locked_in: 1,
+        workdays: 5,
+        missed_rituals: 2,
+        shutdown_delays: 1,
+        breaches: 0,
+    });
+    let mut ben = friend("b", "Ben", false, false);
+    ben.week = Some(WeekFigures {
+        week_start: "2026-01-05".parse().unwrap(),
+        locked_in: 4,
+        workdays: 4,
+        missed_rituals: 0,
+        shutdown_delays: 0,
+        breaches: 1,
+    });
+    let friends = inside_friends(&Fake::inside(vec![ada, ben], vec![]));
+    let ada = friends[0].week.clone().unwrap();
+    assert_eq!(ada.week_of, "Week of Mon 5 Jan");
+    assert_eq!(ada.locked_in, "1 of 5 Workdays Locked In");
+    assert_eq!(
+        [ada.missed_rituals, ada.shutdown_delays, ada.breaches],
+        ["2 Missed Rituals", "1 Shutdown Delay", "0 Breaches"]
+    );
+    // Not ranked: Ben's better week stays in his place.
+    let ben = friends[1].week.clone().unwrap();
+    assert_eq!(ben.locked_in, "4 of 4 Workdays Locked In");
+    assert_eq!(ben.breaches, "1 Breach");
 }
 
 #[test]

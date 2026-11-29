@@ -58,7 +58,11 @@ fn a_friend_sees_receipts_only_from_the_later_of_the_two_join_dates() {
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     for day in ["05", "06", "07"] {
-        db.ritual_completed(&ada, &format!("2026-01-{day}"), &format!("2026-01-{day}T17:10:00Z"));
+        db.ritual_completed(
+            &ada,
+            &format!("2026-01-{day}"),
+            &format!("2026-01-{day}T17:10:00Z"),
+        );
     }
     db.at("2026-01-07T08:00:00Z");
     db.join(&ben, &token);
@@ -105,14 +109,25 @@ fn a_former_friends_receipts_disappear() {
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);
     for day in ["05", "06", "07", "08"] {
-        db.ritual_completed(&ada, &format!("2026-01-{day}"), &format!("2026-01-{day}T17:10:00Z"));
-        db.ritual_completed(&ben, &format!("2026-01-{day}"), &format!("2026-01-{day}T17:10:00Z"));
+        db.ritual_completed(
+            &ada,
+            &format!("2026-01-{day}"),
+            &format!("2026-01-{day}T17:10:00Z"),
+        );
+        db.ritual_completed(
+            &ben,
+            &format!("2026-01-{day}"),
+            &format!("2026-01-{day}T17:10:00Z"),
+        );
     }
 
     // Removed by the Host: gone at once, both ways.
     db.at("2026-01-07T08:00:00Z");
     db.act_as(&ada);
-    assert_eq!(receipt_dates(&db.view(), "ben"), ["2026-01-06", "2026-01-05"]);
+    assert_eq!(
+        receipt_dates(&db.view(), "ben"),
+        ["2026-01-06", "2026-01-05"]
+    );
     db.expect(json!({"type": "remove_friend", "account": ben}), None);
     assert_eq!(db.friend_names(), ["ada"]);
     db.act_as(&ben);
@@ -178,7 +193,14 @@ fn nobody_outside_the_cloister_sees_anything_and_friends_see_no_private_records(
         matches!(db.count(&sql), Ok(0) | Err(_)),
         "a non-Friend derives no Receipt of Ada's"
     );
-    for table in ["blocks", "rituals", "day_plans", "loose_ends", "schedules", "settings"] {
+    for table in [
+        "blocks",
+        "rituals",
+        "day_plans",
+        "loose_ends",
+        "schedules",
+        "settings",
+    ] {
         assert_eq!(db.visible_rows(table), 0, "{table}");
     }
 
@@ -187,7 +209,12 @@ fn nobody_outside_the_cloister_sees_anything_and_friends_see_no_private_records(
     let view = db.view();
     assert_eq!(receipt_dates(&view, "ada"), ["2026-01-05"]);
     let text = view.to_string();
-    for private in ["Draft the secret novel", "Phone the bank", "Deep work", "secret"] {
+    for private in [
+        "Draft the secret novel",
+        "Phone the bank",
+        "Deep work",
+        "secret",
+    ] {
         assert!(!text.contains(private), "{private} leaked: {text}");
     }
     for table in ["blocks", "rituals", "loose_ends", "schedules"] {
