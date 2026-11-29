@@ -117,7 +117,26 @@ data class WorkdaysForm(
         return "$dayText, ${hhmm(s)} to ${hhmm(e)}. Evening Lockdown starts at ${hhmm(e)}."
     }
 
+    /** Whether this differs from what [open] would show now (the latest request). */
+    fun changed(state: State, now: java.time.Instant): Boolean {
+        val opened = open(state, now, timeZone)
+        return workdays != opened.workdays || workdayStart.trim() != opened.workdayStart || shutdownTime.trim() != opened.shutdownTime
+    }
+
     companion object {
+        /**
+         * The Workday page's form, opened on the latest request (a pending change included). The
+         * time zone is set once, with the first settings: before then it is [deviceZone].
+         */
+        fun open(state: State, now: java.time.Instant, deviceZone: String): WorkdaysForm {
+            val requested = state.pendingSettings?.takeIf { it.effectiveAt.isAfter(now) }?.settings
+                ?: WorkdaySettings.settingsAt(state, now)
+            val configured = state.settings != null || state.pendingSettings != null
+            val zone = if (configured) state.timeZone else deviceZone
+            return requested?.let { WorkdaysForm(it.workdays.toSet(), it.workdayStart, it.shutdownTime, zone) }
+                ?: WorkdaysForm(timeZone = zone)
+        }
+
         private val NAMES = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         fun dayName(day: Int) = NAMES[(day.coerceIn(1, 7)) - 1]
 
