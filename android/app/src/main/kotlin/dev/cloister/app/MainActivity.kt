@@ -18,6 +18,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import dev.cloister.app.enforce.AdminReceiver
 import dev.cloister.app.ui.App
 import dev.cloister.app.ui.Actions
+import dev.cloister.app.ui.CloisterParts
 import io.github.jan.supabase.auth.handleDeeplinks
 import java.security.MessageDigest
 import java.util.UUID
@@ -80,7 +81,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handle(intent)
-        setContent { App(app.device, app.enforcer, app.configured, actions) }
+        setContent {
+            App(app.device, app.enforcer, app.configured, actions, CloisterParts(app.cloister, app.inviteHold, app.openCloister))
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -96,7 +99,12 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent?) {
         intent ?: return
         if (intent.action == ACTION_TURN_ON_VPN) actions.turnOnVpn()
-        if (intent.data?.scheme == "cloister") {
+        if (intent.action == ACTION_OPEN_CLOISTER) app.openCloister.value = true
+        if (intent.data?.scheme == "cloister" && intent.data?.host == "join") {
+            // An invite link: cloister://join/<token>. Kept until it is looked up, so it
+            // survives signing in first.
+            if (app.inviteHold.hold(intent.dataString.orEmpty()) == null) app.openCloister.value = true
+        } else if (intent.data?.scheme == "cloister") {
             // Magic link: cloister://auth?code=... (PKCE).
             app.device.supabase.handleDeeplinks(intent) {
                 lifecycleScope.launch { runCatching { app.device.afterSignIn() } }
@@ -106,5 +114,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_TURN_ON_VPN = "dev.cloister.TURN_ON_VPN"
+        const val ACTION_OPEN_CLOISTER = "dev.cloister.OPEN_CLOISTER"
     }
 }

@@ -76,12 +76,20 @@ class Device(
     private val flushLock = Mutex()
     private val _version = MutableStateFlow(0L)
     private val _status = MutableStateFlow(SyncStatus.Offline)
+    private val _cloisterSignals = MutableStateFlow(0L)
     @Volatile private var enforcing = false
     @Volatile private var hardcore = false
 
     /** Bumped whenever the cached state changes; collect it to refresh UI and enforcement. */
     val version: StateFlow<Long> = _version.asStateFlow()
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
+
+    /**
+     * Bumped whenever Realtime says this account's cloister view may have changed (a Friend's new
+     * Receipt, Deep Session, Bell or membership change); collect it and re-read [cloister].
+     * Changes that come from the clock alone aren't signalled: re-read every minute as well.
+     */
+    val cloisterSignals: StateFlow<Long> = _cloisterSignals.asStateFlow()
 
     val signedIn: Boolean get() = supabase.auth.currentSessionOrNull() != null
     val email: String? get() = supabase.auth.currentUserOrNull()?.email
@@ -258,13 +266,20 @@ class Device(
                 val listener = merge(*flows.toTypedArray())
                     .onEach { runCatching { pull() } }
                     .launchIn(this)
+                // Only "read the cloister view again": the row carries no time and no cause.
+                val signals = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                    table = "cloister_signals"
+                    filter("user_id", FilterOperator.EQ, uid)
+                }.onEach { _cloisterSignals.value += 1 }.launchIn(this)
                 channel.subscribe(blockUntilSubscribed = true)
                 pull() // changes made before the subscription took hold are not pushed
+                _cloisterSignals.value += 1
                 backoff = 1
                 while (isActive && channel.status.value == io.github.jan.supabase.realtime.RealtimeChannel.Status.SUBSCRIBED) {
                     delay(5.seconds)
                 }
                 listener.cancel()
+                signals.cancel()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _status.value = SyncStatus.Offline
