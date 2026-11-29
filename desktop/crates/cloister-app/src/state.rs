@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use chrono::Utc;
 use cloister_app_model::{
-    devices_view, open_account, shutdown_delay, AccountRules, BeginForm, Blocklists,
+    devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, Blocklists,
     BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules, SocketEnforcer,
-    Today, View,
+    Suggestion, SystemApps, Today, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{Device, DeviceSummary, SyncHandle, SyncOptions, SyncStatus};
@@ -58,7 +58,7 @@ impl Cloister {
             Some(device) => Box::new(AccountRules(device.clone())),
             None => Box::new(ServiceRules(SocketEnforcer::from_env())),
         };
-        let mut blocklists = Blocklists::new(rules);
+        let mut blocklists = Blocklists::new(rules).with_installed_apps(Box::new(SystemApps));
         blocklists.refresh();
         let sync = account
             .as_ref()
@@ -194,6 +194,11 @@ impl Cloister {
         self.blocklists.view()
     }
 
+    /// When removals and switching a category off would take effect.
+    pub fn blocklists_loosening(&self) -> Option<String> {
+        self.blocklists.loosening_note()
+    }
+
     /// This Device's account, when signed in.
     pub fn account(&self) -> Option<&Device> {
         self.account.as_ref()
@@ -225,15 +230,49 @@ impl Cloister {
         ok
     }
 
+    /// Add a site or app; without a list, to the default Blocklist.
     pub fn add_entry(
         &mut self,
-        list: &str,
+        list: Option<&str>,
         kind: EntryKind,
         input: &str,
         cx: &mut Context<Self>,
     ) -> bool {
         let result = self.blocklists.add(list, kind, input);
         self.blocklist_result(result, cx)
+    }
+
+    pub fn add_suggestion(&mut self, suggestion: &Suggestion, cx: &mut Context<Self>) {
+        let result = self.blocklists.add_suggestion(suggestion);
+        self.blocklist_result(result, cx);
+    }
+
+    /// Move an entry: on `to` now, off `from` tomorrow.
+    pub fn move_entry(
+        &mut self,
+        from: &str,
+        to: &str,
+        kind: EntryKind,
+        entry: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let result = self.blocklists.move_entry(from, to, kind, entry);
+        self.blocklist_result(result, cx);
+    }
+
+    /// List this Device's installed apps again, for the app picker.
+    pub fn load_installed_apps(&mut self, cx: &mut Context<Self>) {
+        self.blocklists.load_installed_apps();
+        cx.notify();
+    }
+
+    pub fn app_choices(&self, query: &str) -> Vec<AppChoice> {
+        self.blocklists.app_choices(query)
+    }
+
+    pub fn add_app(&mut self, app: &AppChoice, cx: &mut Context<Self>) {
+        let result = self.blocklists.add_app(app);
+        self.blocklist_result(result, cx);
     }
 
     pub fn remove_entry(

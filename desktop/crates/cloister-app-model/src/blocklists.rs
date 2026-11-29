@@ -279,6 +279,16 @@ impl<R: Rules> Blocklists<R> {
             .collect()
     }
 
+    /// What to say about loosening Blocklists: exactly when it would take effect.
+    pub fn loosening_note(&self) -> Option<String> {
+        crate::settings::loosening_note(
+            crate::settings::SettingsField::Blocklists,
+            &self.state,
+            self.now,
+            &self.zone,
+        )
+    }
+
     /// Add an app chosen in the picker to the default Blocklist. Applies immediately.
     pub fn add_app(&mut self, app: &AppChoice) -> Result<Notice, Notice> {
         self.add(None, EntryKind::App, &app.id)

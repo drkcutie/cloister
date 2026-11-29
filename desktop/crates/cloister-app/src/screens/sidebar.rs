@@ -1,7 +1,8 @@
 //! The sidebar beside every screen except the running Deep Session: the wordmark, the
-//! screens, this week's Deep Hours and, when signed in, whether this Device is online.
+//! screens, the Settings pages (each with one line saying what it controls), this week's
+//! Deep Hours and, when signed in, whether this Device is online.
 
-use cloister_app_model::{format, View};
+use cloister_app_model::{format, SettingsSection, View};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -74,11 +75,63 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> D
                 .gap(px(2.))
                 .child(item(Screen::Today, "Today", cx))
                 .child(item(Screen::DayPlan, "Day Plan", cx))
-                .child(item(Screen::Blocklists, "Blocklists", cx))
                 .child(item(Screen::WeeklyReview, "Weekly Review", cx))
-                .child(item(Screen::Cloister, "Cloister", cx))
-                .child(item(Screen::Devices, "Devices", cx))
-                .child(item(Screen::Settings, "Settings", cx)),
+                .child(item(Screen::Cloister, "Cloister", cx)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .px(space::S3)
+                        .pb(space::S1)
+                        .child(ui::eyebrow(&p, "Settings")),
+                )
+                .children(SettingsSection::ALL.map(|section| {
+                    let screen = Screen::Settings(section);
+                    let selected = this.screen == screen;
+                    div()
+                        .id(section.title())
+                        .px(space::S3)
+                        .py(space::S2)
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.))
+                        .rounded(radius::CONTROL)
+                        .cursor_pointer()
+                        .map(|d| {
+                            if selected {
+                                d.bg(p.surface)
+                            } else {
+                                d.hover(|s| s.bg(p.surface))
+                            }
+                        })
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.show(screen, window, cx)),
+                        )
+                        .child(
+                            Type::Body
+                                .apply(div())
+                                .text_size(px(15.))
+                                .map(|d| {
+                                    if selected {
+                                        d.font_weight(FontWeight::SEMIBOLD)
+                                    } else {
+                                        d.text_color(p.ink_2)
+                                    }
+                                })
+                                .child(section.title()),
+                        )
+                        .child(
+                            Type::Label
+                                .apply(div())
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(p.ink_3)
+                                .child(section.line()),
+                        )
+                })),
         )
         .child(
             div()

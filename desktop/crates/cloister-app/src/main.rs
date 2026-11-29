@@ -4,6 +4,7 @@
 //! `/var/run/cloister.sock`), so closing or quitting it never affects a Block, and reopening
 //! it shows whatever is running. Everything it shows comes from `cloister-app-model`.
 
+mod quick_add;
 mod ritual;
 mod screens;
 mod state;

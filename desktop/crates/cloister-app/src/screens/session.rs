@@ -43,8 +43,20 @@ pub fn render(
                         .gap(space::S6)
                         .child(ui::wordmark(&p, 24.))
                         .child(nav_link(&p, "Day Plan", super::Screen::DayPlan, cx))
-                        .child(nav_link(&p, "Blocklists", super::Screen::Blocklists, cx))
-                        .child(nav_link(&p, "Devices", super::Screen::Devices, cx)),
+                        .child(nav_link(
+                            &p,
+                            "Blocking",
+                            super::Screen::Settings(cloister_app_model::SettingsSection::Blocking),
+                            cx,
+                        ))
+                        .child(nav_link(
+                            &p,
+                            "Devices & Account",
+                            super::Screen::Settings(
+                                cloister_app_model::SettingsSection::DevicesAndAccount,
+                            ),
+                            cx,
+                        )),
                 )
                 .child(
                     div()
