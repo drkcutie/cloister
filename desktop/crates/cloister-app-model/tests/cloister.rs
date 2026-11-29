@@ -7,12 +7,13 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
-    parse_invite, verdict_line, CloisterAccount, CloisterPage, CloisterScreen, InviteHold,
-    NoticeKind, ReceiptVerdict, Zone, FRIENDS_SEE, NEVER_SHARED,
+    bell_notifications, cat, parse_invite, verdict_line, BellState, CloisterAccount,
+    CloisterPage, CloisterScreen, FriendRow, InviteHold, NoticeKind, ReceiptVerdict, Zone,
+    FRIENDS_SEE, NEVER_SHARED,
 };
 use cloister_sync::{
-    CloisterCommand, CloisterInfo, CloisterView, CommandOutcome, Friend, Invite, InvitePreview,
-    PreviewFriend, Receipt, ReceiptRitual, Verdict, WeekFigures,
+    Bell, CloisterCommand, CloisterInfo, CloisterView, CommandOutcome, Friend, Invite,
+    InvitePreview, Pose, PreviewFriend, Receipt, ReceiptRitual, Verdict, WeekFigures,
 };
 
 const CODE: &str = "0123456789abcdef0123456789abcdef";
@@ -33,6 +34,8 @@ fn friend(account: &str, name: &str, host: bool, you: bool) -> Friend {
         decoration_level: 0,
         receipts: vec![],
         week: None,
+        pose: Pose::Idle,
+        you_rang: vec![],
     }
 }
 
@@ -89,6 +92,7 @@ impl Fake {
                 invites,
             }),
             removed_at: None,
+            bells: vec![],
         };
         fake
     }
@@ -541,4 +545,116 @@ fn an_invite_pasted_before_sign_in_is_held_until_then() {
     assert_eq!(again.held().as_deref(), Some(CODE));
     again.release();
     assert_eq!(again.held(), None);
+}
+
+fn inside_rows(screen: &CloisterScreen) -> Vec<FriendRow> {
+    match screen.page(&Zone::Utc) {
+        CloisterPage::Inside { friends, .. } => friends,
+        other => panic!("inside: {other:?}"),
+    }
+}
+
+#[test]
+fn each_friend_appears_as_their_cat_in_the_backends_pose() {
+    let mut ada = friend("a", "Ada", true, false);
+    ada.pose = Pose::Deep;
+    let mut ben = friend("b", "Ben", false, true);
+    ben.pose = Pose::Away;
+    let fake = Fake::inside(vec![ada, ben], vec![]);
+    let mut screen = CloisterScreen::default();
+    screen.refresh(&fake);
+    let rows = inside_rows(&screen);
+    assert_eq!(rows[0].cat.pose, Pose::Deep);
+    assert_eq!(rows[0].cat.art, "cat-deep");
+    assert_eq!(rows[0].cat.caption, "Ada's Cat: in a Deep Session");
+    assert_eq!(rows[1].cat.art, "cat-away");
+    assert_eq!(rows[1].cat.caption, "Ben's Cat: out of view");
+    // Every pose has its own placeholder art, and none is about failing.
+    let poses = [
+        Pose::Deep,
+        Pose::Belled,
+        Pose::Asleep,
+        Pose::Calm,
+        Pose::Away,
+        Pose::Idle,
+    ];
+    let arts: std::collections::BTreeSet<_> = poses.iter().map(|&p| cat("Ada", p).art).collect();
+    assert_eq!(arts.len(), poses.len());
+}
+
+#[test]
+fn the_bell_rings_only_on_a_friends_fell_off_receipt_and_once() {
+    let mut ben = friend("b", "Ben", false, false);
+    ben.receipts = vec![
+        rest_day("2026-01-10", "rest_day_1"),
+        workday("2026-01-09", Verdict::FellOff, "fell_off_2", (10, 60), ReceiptRitual::Missed, false),
+        workday("2026-01-08", Verdict::LockedIn, "locked_in_1", (60, 60), ReceiptRitual::Completed, false),
+        workday("2026-01-07", Verdict::FellOff, "fell_off_3", (0, 60), ReceiptRitual::Completed, false),
+    ];
+    ben.you_rang = vec!["2026-01-07".parse().unwrap()];
+    let mut ada = friend("a", "Ada", true, true);
+    ada.receipts = vec![workday(
+        "2026-01-09",
+        Verdict::FellOff,
+        "fell_off_1",
+        (0, 60),
+        ReceiptRitual::Missed,
+        false,
+    )];
+    let fake = Fake::inside(vec![ada, ben], vec![]);
+    let mut screen = CloisterScreen::default();
+    screen.refresh(&fake);
+    let rows = inside_rows(&screen);
+    assert_eq!(rows[0].history[0].bell, BellState::None, "not your own");
+    let bells: Vec<_> = rows[1].history.iter().map(|r| r.bell).collect();
+    assert_eq!(
+        bells,
+        [BellState::None, BellState::Ring, BellState::None, BellState::Rung]
+    );
+
+    screen.ring(&fake, "b", "2026-01-09".parse().unwrap());
+    assert_eq!(
+        fake.sent.borrow().last(),
+        Some(&CloisterCommand::RingBell {
+            friend: "b".into(),
+            date: "2026-01-09".parse().unwrap()
+        })
+    );
+    let notice = screen.notice.clone().unwrap();
+    assert_eq!(notice.kind, NoticeKind::Recorded);
+    assert_eq!(notice.text, "You rang Ben's Bell.");
+
+    *fake.refuse.borrow_mut() = Some("bell_already_rung".into());
+    screen.ring(&fake, "b", "2026-01-09".parse().unwrap());
+    assert!(screen.notice.clone().unwrap().text.contains("already rung"));
+    *fake.refuse.borrow_mut() = Some("bell_not_allowed".into());
+    screen.ring(&fake, "b", "2026-01-08".parse().unwrap());
+    assert!(screen.notice.clone().unwrap().text.contains("Fell Off"));
+}
+
+#[test]
+fn being_rung_is_a_notification_naming_who_rang_once() {
+    let before = CloisterView::default();
+    let mut after = CloisterView::default();
+    after.bells = vec![Bell {
+        by: "Ben".into(),
+        date: "2026-01-09".parse().unwrap(),
+        rung_at: t("2026-01-10T10:00:00Z"),
+    }];
+    assert_eq!(
+        bell_notifications(&before, &after),
+        ["Ben rang your Bell for Fri 9 Jan."]
+    );
+    assert!(bell_notifications(&after, &after).is_empty());
+}
+
+#[test]
+fn a_view_read_elsewhere_replaces_the_screens_without_a_refresh() {
+    let fake = Fake::inside(vec![friend("a", "Ada", true, true)], vec![]);
+    let mut screen = CloisterScreen::default();
+    screen.refresh(&fake);
+    let mut later = fake.view.borrow().clone();
+    later.cloister.as_mut().unwrap().friends[0].pose = Pose::Calm;
+    screen.set_view(later);
+    assert_eq!(inside_rows(&screen)[0].cat.pose, Pose::Calm);
 }

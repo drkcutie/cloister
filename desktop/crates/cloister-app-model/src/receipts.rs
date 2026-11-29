@@ -3,7 +3,7 @@
 //! (`fixtures/receipts`); this is the copy layer. Verdict lines are keyed by the backend's copy
 //! keys and are about the day, never the person.
 
-use chrono::Duration;
+use chrono::{Duration, NaiveDate};
 use cloister_sync::{Receipt, ReceiptRitual, Verdict, WeekFigures};
 
 use crate::format::hours;
@@ -53,9 +53,23 @@ pub fn verdict_line(key: &str) -> &'static str {
     }
 }
 
+/// Whether you can ring the Bell on a Receipt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BellState {
+    /// Not a Bell's Receipt: Locked In, a Rest Day, or your own.
+    None,
+    /// A Friend's Fell Off Receipt: you may ring it, once.
+    Ring,
+    /// You rang it.
+    Rung,
+}
+
 /// One Receipt as a row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceiptRow {
+    /// The Friend's local date, for ringing the Bell.
+    pub day: NaiveDate,
+    pub bell: BellState,
     /// "Fri 9 Jan": the Friend's own date.
     pub date: String,
     pub verdict: ReceiptVerdict,
@@ -92,6 +106,8 @@ pub fn receipt_row(r: &Receipt) -> ReceiptRow {
     let line = verdict_line(&r.line);
     if r.rest_day {
         return ReceiptRow {
+            day: r.date,
+            bell: BellState::None,
             date,
             verdict: ReceiptVerdict::RestDay,
             line,
@@ -115,6 +131,8 @@ pub fn receipt_row(r: &Receipt) -> ReceiptRow {
         details.push("Used the Shutdown Delay".into());
     }
     ReceiptRow {
+        day: r.date,
+        bell: BellState::None,
         date,
         verdict: match r.verdict {
             Some(Verdict::LockedIn) => ReceiptVerdict::LockedIn,
