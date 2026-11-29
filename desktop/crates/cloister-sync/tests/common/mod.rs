@@ -1,6 +1,8 @@
 //! Helpers for tests against a local Supabase (`backend/scripts/test.sh` sets the env).
 #![allow(dead_code)]
 
+pub mod friends;
+
 use std::time::Duration;
 
 use cloister_sync::{Backend, LoopbackRedirect, Pkce, Session};

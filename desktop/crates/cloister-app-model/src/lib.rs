@@ -7,6 +7,7 @@
 
 mod begin;
 mod blocklists;
+mod cloister;
 mod day_plan;
 mod devices;
 mod enforcer;
@@ -24,6 +25,10 @@ pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
     site_input, takes_effect, title, Blocklists, BlocklistsView, EntryView, ListView,
     PendingChange, Rules, ServiceRules,
+};
+pub use cloister::{
+    cloister_refusal, parse_invite, CloisterAccount, CloisterPage, CloisterScreen, FriendRow,
+    InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
 };
 pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP_MINUTES};
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
