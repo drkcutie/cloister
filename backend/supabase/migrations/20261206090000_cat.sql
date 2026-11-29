@@ -2,9 +2,9 @@
 -- fixtures/garth (cat-pose) and the cloister_garth Seam 2 tests:
 --   set_cat_name {name}   name: a string of 1 to 40 characters (trimmed), or null or blank to
 --                         clear it.                                      invalid_cat_name
--- public.garth() gains the signed-in account's Cat: {"name", "pose"}. There is one pose
--- derivation, cloister.pose (20261204090000_cat_poses_and_bells.sql), serving both the cloister
--- view and public.garth(); it is redefined here with calm before asleep. The pose is worked out
+-- public.garth(), the signed-in account's own Garth, comes with their Cat: {"name", "pose"}.
+-- There is one pose derivation, cloister.pose (20261204090000_cat_poses_and_bells.sql), serving
+-- both the cloister view and public.garth(); it is redefined here with calm before asleep. The pose is worked out
 -- from what Cloister recorded, never sent up by a client, and is never negative. In priority
 -- order (the first that holds), pinned by fixtures/receipts/poses.json:
 --   deep    in a Deep Session now (a deep Block, or a deep Slot of the plan);
@@ -13,8 +13,9 @@
 --   asleep  a Rest Day, or Evening Lockdown (after midnight, or before the ritual is done);
 --   away    the latest Receipt (the viewer sees) is Fell Off: the Cat is simply out of view;
 --   idle    otherwise.
--- The name lives with the account, so it is the same on every Device. Only the account
--- itself reads it (public.accounts' row-level security); the cloister view doesn't carry it.
+-- The name lives with the account, so it is the same on every Device. The account reads it in
+-- public.garth(), and its cloister in public.cloister_view() (each Friend's `cat_name`); nobody
+-- else sees it (public.accounts' row-level security).
 
 alter table public.accounts
   add column cat_name text check (cat_name is null or char_length(cat_name) between 1 and 40);
@@ -82,10 +83,55 @@ as $$
   limit 1
 $$;
 
--- The signed-in user's own Garth with their Cat, at server time. It runs as the caller and
--- only ever for auth.uid(), so no account can read another's.
-create or replace function public.garth() returns jsonb
+-- The Garth replaces the decoration level (ADR 0006): a Friend's corner no longer grows with
+-- their Locked In days, which reward them only through the Streak and its Milestones. Each
+-- Friend's entry in the cloister view gains their Cat's name instead (null while unnamed); the
+-- view is otherwise unchanged, as in 20261203090000_receipts.sql.
+
+-- What `viewer` (joined at `viewer_joined`) sees of Friend `m`: their Cat's name, their Streak
+-- (theirs alone, whole), their Receipts of the last 14 local days and their
+-- week, both only from the later of the two join dates (in the Friend's own time zone).
+create or replace function cloister.friend_days(m public.cloister_memberships, viewer_joined timestamptz,
+                                     t_at timestamptz) returns jsonb
 language sql stable
+set search_path = ''
+as $$
+  with z as (select cloister.user_time_zone(m.user_id) as tz),
+  v as (
+    select (greatest(m.joined_at, viewer_joined) at time zone z.tz)::date as visible_from,
+           (t_at at time zone z.tz)::date as today
+    from z
+  ),
+  t as (select * from cloister.track_record(m.user_id, t_at))
+  select jsonb_build_object(
+    'cat_name', (select a.cat_name from public.accounts a where a.user_id = m.user_id),
+    'streak', t.streak,
+    'receipts', coalesce((
+      select jsonb_agg(case
+               when r.rest_day then jsonb_build_object(
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true)
+               else jsonb_build_object(
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', false,
+                 'verdict', r.verdict,
+                 'line', cloister.receipt_line(m.user_id, r.day, r.verdict),
+                 'deep_minutes', r.deep_minutes,
+                 'planned_deep_minutes', r.planned_deep_minutes,
+                 'ritual', r.ritual,
+                 'shutdown_delay', r.shutdown_delay) end
+             order by r.day desc)
+      from cloister.receipts(m.user_id, greatest(v.visible_from, v.today - 13), v.today, t_at) r),
+      '[]'::jsonb),
+    'week', cloister.receipt_week(m.user_id, v.visible_from, t_at))
+  from v, t
+$$;
+
+drop function cloister.decoration_level(int);
+
+-- The signed-in user's own Garth (cloister.garth) with their Cat, at server time. Security
+-- definer so that cloister.garth can record what it earned; it only ever reads auth.uid()'s, so
+-- no account can read another's.
+create function public.garth() returns jsonb
+language sql security definer
 set search_path = ''
 as $$
   select case when (select auth.uid()) is not null
@@ -99,3 +145,5 @@ as $$
                                               cloister.server_now())))
          end
 $$;
+revoke execute on function public.garth() from public, anon;
+grant execute on function public.garth() to authenticated;

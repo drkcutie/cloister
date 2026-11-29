@@ -1,14 +1,18 @@
 -- The Garth (GLOSSARY "Reward", ADR 0006), pinned by fixtures/garth.
 --
--- Nothing here is stored or sent up by a client: the Garth is derived, every time it is read,
--- from the records the backend already holds (ADR 0004). Its inputs only accumulate (a Deep
--- Session can't be deleted or shortened, a Locked In day stays reached), so it can only grow:
+-- Nothing here is sent up by a client: the Garth is derived from the records the backend
+-- already holds (ADR 0004), and what it has earned is kept:
 --   - Growth: every whole Deep Hour ever, counted as the Weekly Review counts deep minutes
 --     (cloister.deep_sessions: deep Blocks and deep Slots, never plain Blocks, a session over
 --     midnight split by local day), adds the next piece in a fixed, app-owned order. The Depth
 --     Rating is never an input.
 --   - Milestones: the first time the Streak reaches one of a fixed set of lengths, that
 --     Milestone's piece is added for good; a later Streak reset doesn't take it away.
+--   - Kept: a past day without a saved Day Plan counts its deep Slots from the Schedule as it
+--     is now, so a later Schedule edit can lower what the past counts. Every piece and Milestone
+--     is therefore recorded the first time it is derived (public.garth_pieces, append-only) and
+--     the Garth is what is recorded plus whatever is newly derived: it can only grow
+--     (fixtures/garth/kept-after-a-schedule-edit.json).
 
 -- The app-owned order of growth pieces: the kit, repeated. Piece n is `<kind>_<lap>`, so the
 -- first lap is flagstone_1, herb_bed_1, ... and the 13th piece is flagstone_2.
@@ -120,12 +124,12 @@ begin
 end
 $$;
 
--- The account's Garth as of `t_at`, in the fixtures/garth JSON form:
+-- The account's Garth as derived from its records as of `t_at`, in the fixtures/garth JSON form:
 --   {"deep_minutes": total ever,
 --    "pieces": [{"id", "earned_at"}],                -- growth and Milestone pieces, by earn time
 --    "milestones": [{"streak", "piece", "date", "earned_at"}],
 --    "this_week": [piece ids]}                       -- earned in the local ISO week of `t_at`
-create function cloister.garth(uid uuid, t_at timestamptz) returns jsonb
+create function cloister.garth_derived(uid uuid, t_at timestamptz) returns jsonb
 language sql stable
 set search_path = ''
 as $$
@@ -159,56 +163,61 @@ as $$
   from g, m, w
 $$;
 
--- The signed-in user's own Garth, at server time. It runs as the caller and only ever for
--- auth.uid(), so no account can read another's.
-create function public.garth() returns jsonb
-language sql stable
+-- Every piece the account's Garth has earned, recorded the first time it was derived and never
+-- updated or deleted: a Milestone's piece also keeps its Streak length and date. Clients neither
+-- read nor write it; they see it through public.garth() and public.friend_garth().
+create table public.garth_pieces (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  id text not null,
+  earned_at timestamptz not null,
+  milestone_streak int,
+  milestone_date date,
+  primary key (user_id, id)
+);
+alter table public.garth_pieces enable row level security;
+revoke all on public.garth_pieces from anon, authenticated;
+
+-- The account's Garth as of `t_at`, in the fixtures/garth JSON form (as cloister.garth_derived):
+-- every piece recorded by `t_at` together with whatever is newly derived, which is recorded now.
+-- A piece keeps the earn time it was first recorded with. `deep_minutes` is the derived total.
+-- Security definer to record; only public.garth() and public.friend_garth() call it.
+create function cloister.garth(uid uuid, t_at timestamptz) returns jsonb
+language plpgsql security definer
 set search_path = ''
 as $$
-  select case when (select auth.uid()) is not null
-              then cloister.garth((select auth.uid()), cloister.server_now()) end
+declare
+  d jsonb := cloister.garth_derived(uid, t_at);
+  tz text := cloister.user_time_zone(uid);
+  monday date;
+begin
+  insert into public.garth_pieces (user_id, id, earned_at, milestone_streak, milestone_date)
+  select uid, p->>'id', (p->>'earned_at')::timestamptz, (m->>'streak')::int, (m->>'date')::date
+  from jsonb_array_elements(d->'pieces') p
+  left join jsonb_array_elements(d->'milestones') m on m->>'piece' = p->>'id'
+  where p->>'earned_at' is not null
+  on conflict (user_id, id) do nothing;
+  monday := (t_at at time zone tz)::date - (extract(isodow from (t_at at time zone tz)::date)::int - 1);
+  return jsonb_build_object(
+    'deep_minutes', d->'deep_minutes',
+    'pieces', coalesce((select jsonb_agg(jsonb_build_object(
+                                 'id', g.id, 'earned_at', cloister.rfc3339(g.earned_at))
+                               order by g.earned_at, g.id collate "C")
+                        from public.garth_pieces g
+                        where g.user_id = uid and g.earned_at <= t_at), '[]'::jsonb),
+    'milestones', coalesce((select jsonb_agg(jsonb_build_object(
+                                     'streak', g.milestone_streak, 'piece', g.id,
+                                     'date', to_char(g.milestone_date, 'YYYY-MM-DD'),
+                                     'earned_at', cloister.rfc3339(g.earned_at))
+                                   order by g.milestone_streak)
+                            from public.garth_pieces g
+                            where g.user_id = uid and g.earned_at <= t_at
+                              and g.milestone_streak is not null), '[]'::jsonb),
+    'this_week', coalesce((select jsonb_agg(g.id order by g.earned_at, g.id collate "C")
+                           from public.garth_pieces g
+                           where g.user_id = uid and g.earned_at <= t_at
+                             and g.earned_at >= cloister.local_day_start(tz, monday)
+                             and g.earned_at < cloister.local_day_start(tz, monday + 7)),
+                          '[]'::jsonb));
+end
 $$;
-revoke execute on function public.garth() from public, anon;
-grant execute on function public.garth() to authenticated;
-
--- The Garth replaces the decoration level (ADR 0006): a Friend's corner no longer grows with
--- their Locked In days, which reward them only through the Streak and its Milestones. The
--- cloister view is otherwise unchanged, as in 20261203090000_receipts.sql.
-
--- What `viewer` (joined at `viewer_joined`) sees of Friend `m`'s days: their Streak
--- (theirs alone, whole), their Receipts of the last 14 local days and their
--- week, both only from the later of the two join dates (in the Friend's own time zone).
-create or replace function cloister.friend_days(m public.cloister_memberships, viewer_joined timestamptz,
-                                     t_at timestamptz) returns jsonb
-language sql stable
-set search_path = ''
-as $$
-  with z as (select cloister.user_time_zone(m.user_id) as tz),
-  v as (
-    select (greatest(m.joined_at, viewer_joined) at time zone z.tz)::date as visible_from,
-           (t_at at time zone z.tz)::date as today
-    from z
-  ),
-  t as (select * from cloister.track_record(m.user_id, t_at))
-  select jsonb_build_object(
-    'streak', t.streak,
-    'receipts', coalesce((
-      select jsonb_agg(case
-               when r.rest_day then jsonb_build_object(
-                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true)
-               else jsonb_build_object(
-                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', false,
-                 'verdict', r.verdict,
-                 'line', cloister.receipt_line(m.user_id, r.day, r.verdict),
-                 'deep_minutes', r.deep_minutes,
-                 'planned_deep_minutes', r.planned_deep_minutes,
-                 'ritual', r.ritual,
-                 'shutdown_delay', r.shutdown_delay) end
-             order by r.day desc)
-      from cloister.receipts(m.user_id, greatest(v.visible_from, v.today - 13), v.today, t_at) r),
-      '[]'::jsonb),
-    'week', cloister.receipt_week(m.user_id, v.visible_from, t_at))
-  from v, t
-$$;
-
-drop function cloister.decoration_level(int);
+revoke execute on function cloister.garth(uuid, timestamptz) from public, anon, authenticated;

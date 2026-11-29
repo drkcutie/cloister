@@ -407,6 +407,7 @@ has recorded (ADR 0004), so there is one implementation and one runner:
   "friends": [                              // everyone in one cloister, in join order
     { "name": "ana",                        // also the Friend's display name
       "joined_at": "2026-01-05T00:00:00Z",
+      "cat_name": "Pumpkin",                // optional: named by their own set_cat_name before the first step
       "state": { ... } }                    // that account's records, in the State form above
   ],
   "steps": [
@@ -418,7 +419,7 @@ has recorded (ADR 0004), so there is one implementation and one runner:
         { "by": "ben", "friend": "ana", "date": "2026-01-12", "reason": null } ],   // read; reason: the refusal, or null
       "bells": [ ... ],                     // optional: the Bells on the viewer's own Receipts, compared exactly
       "expect": {                           // every Friend in the cloister, by name
-        "ana": { "streak": 6, "receipts": [ ... ], "week": { ... },
+        "ana": { "cat_name": "Pumpkin", "streak": 6, "receipts": [ ... ], "week": { ... },
                  "pose": "away", "you_rang": ["2026-01-12"] }
       } }
   ]
@@ -465,6 +466,9 @@ Off day resets it to 0. It doesn't depend on the cloister or on join dates. (The
 `workdays` counts the week's Workdays that have a ritual (future ones too); `missed_rituals`, `shutdown_delays` and
 `breaches` count as in `fixtures/review`. Breaches appear only as this count.
 
+**cat_name**: the Friend's Cat's name, or null while it has none. Only their cloister sees it (and the account
+itself, in `public.garth()`).
+
 **pose**: what the Friend's Cat is doing at server time, the first that holds of the list below. This is the one
 pose derivation (`cloister.pose`): `public.garth()`'s `cat.pose` is the same, for the account's own Cat and its own
 latest Receipt. `poses.json` pins each pose and the order between them, and the runner checks that the viewer's own
@@ -494,8 +498,8 @@ after the later of their two `joined_at` (their own from their own). The Streak 
 The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
 `text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does, and
-that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `streak`,
-`receipts`, `week`, `pose` and `you_rang`.
+that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `cat_name`,
+`streak`, `receipts`, `week`, `pose` and `you_rang`.
 
 ## Garth scenarios (`fixtures/garth`)
 
@@ -542,6 +546,10 @@ account held at an earlier step is gone: the Garth never shrinks.
 - **Milestones**: walking the account's Workday Receipts in date order (as `fixtures/receipts` derives them), the
   first date the Streak reaches 7, 30 or 100 adds `milestone_7`, `milestone_30` or `milestone_100`, earned when that
   day's ritual was completed. A later Streak reset never removes it.
+- **Kept**: a piece or Milestone, once the Garth has shown it, is kept as it was earned, whatever is later recorded
+  or edited. A past day without a saved Day Plan counts its deep Slots from the Schedule as it is now, so a later
+  Schedule edit can lower `deep_minutes`, but never removes a piece or Milestone
+  (`kept-after-a-schedule-edit.json`).
 - `pieces`: growth and Milestone pieces together, by `earned_at` then id. `this_week`: the ids of those earned in
   the account's local ISO week holding server time, in the same order.
 

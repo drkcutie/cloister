@@ -65,7 +65,7 @@ $$;
 -- unless it is your own or that of a Friend in your cloister now who shares it. Security definer
 -- to read another account's records; it decides who may, and returns only the Garth.
 create function public.friend_garth(account uuid) returns jsonb
-language sql stable security definer
+language sql security definer
 set search_path = ''
 as $$
   select case

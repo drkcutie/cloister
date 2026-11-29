@@ -504,6 +504,8 @@ struct ReceiptFriend {
     name: String,
     joined_at: String,
     state: Value,
+    /// The Friend's Cat's name, set by their own `set_cat_name` before the first step.
+    cat_name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -533,6 +535,7 @@ struct Ring {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectFriend {
+    cat_name: Option<Value>,
     streak: Option<Value>,
     receipts: Option<Value>,
     week: Option<Value>,
@@ -549,6 +552,7 @@ const FRIEND_KEYS: &[&str] = &[
     "you",
     "joined_at",
     "leaving_at",
+    "cat_name",
     "streak",
     "receipts",
     "week",
@@ -685,6 +689,15 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
         .unwrap();
         tx.batch_execute("set local session_replication_role = origin")
             .unwrap();
+        if let Some(cat_name) = &friend.cat_name {
+            act_as(&mut tx, &id);
+            let cmd = json!({ "type": "set_cat_name", "name": cat_name });
+            let answer = query_json(&mut tx, "select public.command($1)", &[&cmd]);
+            if answer["outcome"] != "accepted" {
+                return Err(format!("{name}: {} set_cat_name: {answer}", friend.name));
+            }
+            tx.batch_execute("reset role").unwrap();
+        }
         ids.insert(friend.name.clone(), id);
     }
     // Each Receipt's line, by friend, date and verdict: the same for every viewer at every step
@@ -813,6 +826,7 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
                 }
             }
             let got = json!({
+                "cat_name": f["cat_name"],
                 "streak": f["streak"],
                 "receipts": receipts,
                 "week": f["week"],
@@ -820,6 +834,7 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
                 "you_rang": f["you_rang"],
             });
             for (key, want) in [
+                ("cat_name", &want.cat_name),
                 ("streak", &want.streak),
                 ("receipts", &want.receipts),
                 ("week", &want.week),

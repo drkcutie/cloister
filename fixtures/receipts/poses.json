@@ -1,10 +1,11 @@
 {
   "name": "poses",
-  "description": "A Cat takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), calm (today's ritual completed, from then until local midnight, Evening Lockdown or not), asleep (a Rest Day, or Evening Lockdown after midnight or before the ritual), away (the latest Receipt is Fell Off) and idle; the viewer's own Cat in public.garth() takes the same pose.",
+  "description": "A Friend's Cat shows with its name (null while unnamed) and takes one pose, the first that holds of deep (in a Deep Session, planned or not, and nothing more about it), belled (rung in the last 2 hours), calm (today's ritual completed, from then until local midnight, Evening Lockdown or not), asleep (a Rest Day, or Evening Lockdown after midnight or before the ritual), away (the latest Receipt is Fell Off) and idle; the viewer's own Cat in public.garth() takes the same pose.",
   "friends": [
     {
       "name": "ana",
       "joined_at": "2026-01-05T00:00:00Z",
+      "cat_name": "Pumpkin",
       "state": {
         "blocks": [
           { "id": "novel-block", "starts_at": "2026-01-05T11:15:00Z", "ends_at": "2026-01-05T12:15:00Z", "blocklists": ["social"], "deep": true,
@@ -45,7 +46,7 @@
     {
       "at": "2026-01-05T08:00:00Z",
       "viewer": "ben",
-      "expect": { "ana": { "pose": "asleep", "receipts": [] }, "ben": { "pose": "idle" }, "cid": {} }
+      "expect": { "ana": { "cat_name": "Pumpkin", "pose": "asleep", "receipts": [] }, "ben": { "cat_name": null, "pose": "idle" }, "cid": {} }
     },
     {
       "at": "2026-01-05T09:30:00Z",
@@ -91,7 +92,7 @@
       "at": "2026-01-05T19:59:00Z",
       "viewer": "cid",
       "ring": [{ "by": "ben", "friend": "ana", "date": "2026-01-05", "reason": "bell_already_rung" }],
-      "expect": { "ana": { "pose": "belled", "you_rang": [] }, "ben": {}, "cid": {} }
+      "expect": { "ana": { "cat_name": "Pumpkin", "pose": "belled", "you_rang": [] }, "ben": {}, "cid": {} }
     },
     {
       "at": "2026-01-05T20:00:00Z",

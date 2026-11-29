@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::friends::{connect, Accounts};
+use common::friends::{connect, friend, Accounts};
 use serde_json::json;
 
 #[test]
@@ -87,11 +87,6 @@ fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() 
         json!(null),
         "Ben's Cat is his own"
     );
-    let view = db.view().to_string();
-    assert!(
-        !view.contains("Pumpkin"),
-        "Ada's Cat name in Ben's view: {view}"
-    );
 
     db.act_as(&ada);
     db.expect(json!({"type": "set_cat_name", "name": "   "}), None);
@@ -103,6 +98,72 @@ fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() 
     db.expect(json!({"type": "set_cat_name", "name": "Pumpkin"}), None);
     db.expect(json!({"type": "set_cat_name", "name": null}), None);
     assert_eq!(db.garth()["cat"]["name"], json!(null));
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn the_cat_name_is_visible_only_to_the_cloister() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, ben, cy) = ada_ben_and_cy(&mut db);
+    db.act_as(&ada);
+    db.expect(json!({"type": "set_cat_name", "name": "Pumpkin"}), None);
+
+    // Ben, a Friend, sees Ada's Cat by its name; his own is unnamed.
+    db.act_as(&ben);
+    let view = db.view();
+    assert_eq!(friend(&view, "ada")["cat_name"], "Pumpkin");
+    assert_eq!(friend(&view, "ben")["cat_name"], json!(null));
+
+    // Cy, outside the cloister, sees it nowhere: not in a view, not in the account's row.
+    db.act_as(&cy);
+    let view = db.view().to_string();
+    assert!(
+        !view.contains("Pumpkin"),
+        "Ada's Cat name in Cy's view: {view}"
+    );
+    let cy_reads = db.strings("select coalesce(cat_name, '') from public.accounts");
+    assert!(!cy_reads.contains(&"Pumpkin".to_string()), "{cy_reads:?}");
+    assert_eq!(db.friend_garth(&ada), None);
+
+    // Nor does a former Friend, once their leaving takes effect.
+    db.act_as(&ben);
+    db.expect(json!({"type": "leave_cloister"}), None);
+    db.at("2026-03-03T00:00:00Z");
+    let view = db.view().to_string();
+    assert!(
+        !view.contains("Pumpkin"),
+        "Ada's Cat name in Ben's view after leaving: {view}"
+    );
+    assert_eq!(db.friend_garth(&ada), None);
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn no_client_reads_or_writes_the_record_of_earned_pieces() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let (ada, _ben, _cy) = ada_ben_and_cy(&mut db);
+    db.act_as(&ada);
+    assert_eq!(db.garth()["pieces"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        db.count("select count(*) from public.garth_pieces")
+            .err()
+            .as_deref(),
+        Some("42501")
+    );
+    let insert = format!(
+        "insert into public.garth_pieces (user_id, id, earned_at) values ('{ada}', 'fountain_9', now())"
+    );
+    assert_eq!(db.refused(&insert).as_deref(), Some("42501"));
+    assert_eq!(
+        db.refused("delete from public.garth_pieces").as_deref(),
+        Some("42501")
+    );
+    // Nor can a client ask for another account's Garth by its id.
+    let direct = format!("select cloister.garth('{ada}', now())");
+    assert_eq!(db.refused(&direct).as_deref(), Some("42501"));
+    assert_eq!(db.garth()["pieces"].as_array().map(Vec::len), Some(2));
 }
 
 /// Ada (Host) and Ben in one cloister, Cy outside it; Ada has two Deep Hours, so two pieces.
