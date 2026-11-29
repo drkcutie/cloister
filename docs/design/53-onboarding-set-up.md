@@ -37,7 +37,9 @@ to press. Everything else stays as quiet as Learn.
 - Buttons are gpui-kit `Button`s, styled to Cloister: primary is a `p.accent` fill with
   `on_deep` text, hover `depth(3)`; quiet is a 1 px `ink_3` outline, hover border `depth(3)`.
   Both `space::TARGET` high, `radius::CONTROL`. Disabled primary: `sunk` fill, `ink_3` text.
-  The Install button shows gpui-kit's `loading` state while the administrator prompt is open.
+  Quiet hover is the `sunk` ground (gpui-kit's custom variant tints the ground, not the line).
+  While the administrator prompt is open the Install button reads "Installing" and can't be
+  pressed (not gpui-kit's `loading` spinner: its icon isn't served, see below).
 - The Workday toggles are gpui-kit `Button`s too (a toggle row): on is `depth(1)` ground with a
   `depth(4)` line, off is a 1 px `line` outline.
 - No skip, and no "check again". Continue only appears where a step needs one.
@@ -52,8 +54,9 @@ to press. Everything else stays as quiet as Learn.
    by a hairline in `line`. Under them in `Label ink_2`: "This computer" and "Your phone".
 
 2. **The Service.** "Blocks hold when the app is closed." Body names the one administrator
-   prompt for this OS. One button: "Install the Service" (loading while installing). No Continue
-   and no "Not now": the step advances by itself.
+   prompt for this OS. One button: "Install the Service" ("Installing" while the prompt is
+   open). No Continue and no "Not now": the step advances by itself. (Back on a step already
+   ticked shows the ✓ and a Continue.)
    *Mirror (the memorable thing):* a 96 px square, centred.
    - Watching: 2 px `ink_3` outline, empty; under it `Label ink_2` "Waiting for the Service".
    - Installing: same square, `Label` "Installing. Answer the administrator prompt."

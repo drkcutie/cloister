@@ -1,9 +1,10 @@
 //! First run, full screen, in three stages (Learn · Set up · Try it; design:
 //! `docs/design/52-onboarding-learn.md`):
 //! - Learn: "What pulls you away?" (the opener), then four illustrated two-pane steps.
-//! - Set up: sign-in, installing the enforcement service with one administrator prompt,
-//!   Workdays and times, naming your Cat (you can skip that one). Today's screens, inside the
-//!   new shell, until #53 redesigns them.
+//! - Set up (design: `docs/design/53-onboarding-set-up.md`): sign-in, installing the Service
+//!   with one administrator prompt, Workdays and times, naming your Cat (the one you can skip).
+//!   Two panes like Learn, the right one a live mirror of what you set. The Service step
+//!   watches for the Service and moves on by itself with a ✓ once it runs.
 //! - Try it: the first Day Plan for now, until #54 replaces it with the 1-minute Block.
 //!
 //! What to show and what is allowed comes from `cloister_app_model::Onboarding`; this file only
@@ -16,16 +17,18 @@
 //! `CLOISTER_ONBOARDING_STEP=opener|learn-1..4|sign-in|service|workdays|cat-name` opens on that
 //! step.
 
+mod controls;
+mod mirrors;
 mod scenes;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use cloister_app_model::{
-    cat_view, day_name, install_service_command, open_account, AccountRules, CatNameForm, CatScene,
-    Enforcer, Notice, NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep,
-    OpenerForm, Progress, SettingsForm, SignInForm, SocketEnforcer, Stage, StageState,
-    WorkdaysForm, LEARN,
+    day_name, install_service_command, open_account, AccountRules, CatNameForm, Enforcer, Notice,
+    NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
+    Progress, ServiceStatus, ServiceWatch, SettingsForm, SignInForm, SocketEnforcer, Stage,
+    StageState, WorkdaysForm, LEARN,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -33,7 +36,6 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::begin::quiet_button;
 use super::day_plan::{Day, DayPlanView};
 use crate::state::{Cloister, CloisterHandle};
 use crate::theme::{depth, radius, space, Palette, PaletteExt, Type, SANS};
@@ -41,6 +43,9 @@ use crate::ui;
 
 /// How long a sign-in link stays worth waiting for.
 const LINK_WAIT: Duration = Duration::from_secs(15 * 60);
+
+/// How long the Service's ✓ stays before the walk moves on, so it is seen.
+const TICK_HOLD: Duration = Duration::from_millis(900);
 
 /// Set once onboarding finishes in this run, so `CLOISTER_ONBOARDING=always` doesn't open it
 /// again in place of the main window.
@@ -96,8 +101,8 @@ pub struct OnboardingView {
     sign_in: SignInForm,
     sent: bool,
     workdays: WorkdaysForm,
-    service_running: bool,
-    installing: bool,
+    /// The Service, watched while its step shows.
+    service: ServiceWatch,
     notice: Option<Notice>,
     email: Entity<InputState>,
     code: Entity<InputState>,
@@ -109,6 +114,7 @@ pub struct OnboardingView {
     day_plan: Option<Entity<DayPlanView>>,
     _task: Option<Task<()>>,
     _link: Option<Task<()>>,
+    _watch: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -175,8 +181,7 @@ impl OnboardingView {
             sign_in: SignInForm::default(),
             sent: false,
             workdays,
-            service_running: service_running(),
-            installing: false,
+            service: ServiceWatch::new(service_running()),
             notice: None,
             email,
             code,
@@ -187,6 +192,7 @@ impl OnboardingView {
             day_plan: None,
             _task: None,
             _link: None,
+            _watch: None,
             _subscriptions: subscriptions,
         };
         this.flow = Onboarding::resume(&this.progress());
@@ -213,6 +219,7 @@ impl OnboardingView {
             this.open_day_plan(window, cx);
         }
         this.apply_pulls();
+        this._watch = Some(Self::watch_service(cx));
         this
     }
 
@@ -220,7 +227,7 @@ impl OnboardingView {
         let signed_in = self.device.as_ref().is_some_and(Device::is_signed_in);
         Progress {
             signed_in,
-            service_running: self.service_running,
+            service_running: self.service.is_running(),
             settings_set: signed_in
                 && self
                     .device
@@ -228,6 +235,7 @@ impl OnboardingView {
                     .and_then(|d| d.state().ok())
                     .is_some_and(|s| s.settings_since.is_some()),
             finished: self.journal.finished.clone(),
+            no_backend: self.device.is_none(),
         }
     }
 
@@ -266,6 +274,11 @@ impl OnboardingView {
 
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.notice = None;
+        self.service.seen(service_running());
+        if !self.flow.can_continue(&self.progress()) {
+            // No skip: sign-in and the Service move on by themselves once done.
+            return;
+        }
         if self.flow.step() == OnboardingStep::Opener {
             if !self.opener.can_continue() {
                 return;
@@ -283,7 +296,6 @@ impl OnboardingView {
             cx.notify();
             return;
         }
-        self.service_running = service_running();
         self.journal.finish(self.flow.step());
         self.save_journal();
         match self.flow.next(&self.progress()) {
@@ -347,25 +359,6 @@ impl OnboardingView {
             self.notice = Some(notice);
         }
         !too_long
-    }
-
-    fn render_cat_name(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let _ = cx;
-        let mut cat = cloister_sync::Cat::default();
-        let typed = self.cat.name.trim();
-        if !typed.is_empty() {
-            cat.name = Some(typed.to_string());
-        }
-        let view = cat_view(CatScene::Ended, &cat);
-        heading(
-            p,
-            "Your Cat",
-            "Name your Cat",
-            "Your Cat lives in your Garden, which grows with every Deep Hour. It keeps you \
-             company, and it never minds a bad day. You can skip this and name it later.",
-        )
-        .child(crate::cat::figure(p, &view, 96., "onboarding"))
-        .child(field(p, "Its name", &self.cat_name, 360.))
     }
 
     fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -486,7 +479,7 @@ impl OnboardingView {
                 return;
             }
         };
-        self.installing = true;
+        self.service.installing();
         self.notice = None;
         self._task = Some(cx.spawn(async move |this, cx| {
             let ok = cx
@@ -499,30 +492,60 @@ impl OnboardingView {
                         .is_ok_and(|s| s.success())
                 })
                 .await;
-            // The service takes a moment to open its socket.
-            let mut running = false;
-            for _ in 0..20 {
-                if service_running() {
-                    running = true;
-                    break;
-                }
-                cx.background_executor()
-                    .timer(Duration::from_millis(250))
-                    .await;
-            }
+            // Whether it is running is the watch's to see: the Service takes a moment to answer.
             let _ = this.update(cx, |this, cx| {
-                this.installing = false;
-                this.service_running = running;
-                if !running {
-                    this.notice = Some(Notice::what_is_so(if ok {
-                        "Installed, but the service isn't answering yet. Check again in a moment."
-                    } else {
-                        "The service wasn't installed. The administrator prompt was closed or refused."
-                    }));
-                }
+                this.notice = this.service.install_ended(ok);
                 cx.notify();
             });
         }));
+        cx.notify();
+    }
+
+    /// Ask the Service whether it is running every [`ServiceWatch::EVERY`] while its step
+    /// shows. The moment it answers, the step shows its ✓, holds it, and moves on.
+    fn watch_service(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(ServiceWatch::EVERY).await;
+            let Ok(watching) =
+                this.update(cx, |this, _| this.flow.step() == OnboardingStep::Service)
+            else {
+                break;
+            };
+            if !watching {
+                continue;
+            }
+            let running = cx
+                .background_executor()
+                .spawn(async { service_running() })
+                .await;
+            let Ok(ticked) = this.update(cx, |this, cx| {
+                let ticked = this.service.seen(running);
+                if ticked {
+                    this.notice = None;
+                    cx.notify();
+                }
+                ticked
+            }) else {
+                break;
+            };
+            if ticked {
+                cx.background_executor().timer(TICK_HOLD).await;
+                let _ = this.update_in(cx, |this, window, cx| this.service_ticked(window, cx));
+            }
+        })
+    }
+
+    /// The Service step's ✓ has been seen: on to the next step.
+    fn service_ticked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.flow.step() != OnboardingStep::Service {
+            return;
+        }
+        self.journal.finish(OnboardingStep::Service);
+        self.save_journal();
+        if self.flow.advance_when_done(&self.progress()) == Some(OnboardingStep::DayPlan) {
+            self.open_day_plan(window, cx);
+        }
+        self.apply_pulls();
         cx.notify();
     }
 }
@@ -536,38 +559,6 @@ fn service_running() -> bool {
 
 fn device_backend() -> Option<cloister_sync::Backend> {
     cloister_sync::Backend::from_env()
-}
-
-fn primary_button(
-    p: &Palette,
-    id: &'static str,
-    label: impl Into<SharedString>,
-    enabled: bool,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    Type::Body
-        .apply(div())
-        .id(id)
-        .h(space::TARGET)
-        .px(space::S6)
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .rounded(radius::CONTROL)
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_size(px(15.))
-        .map(|d| {
-            if enabled {
-                d.bg(p.accent)
-                    .text_color(p.on_deep)
-                    .cursor_pointer()
-                    .on_click(on_click)
-            } else {
-                d.bg(p.sunk).text_color(p.ink_3)
-            }
-        })
-        .child(label.into())
 }
 
 fn field(p: &Palette, label: &str, input: &Entity<InputState>, width: f32) -> Div {
@@ -594,12 +585,19 @@ fn field(p: &Palette, label: &str, input: &Entity<InputState>, width: f32) -> Di
         )
 }
 
-fn heading(p: &Palette, eyebrow: &str, title: &str, body: &str) -> Div {
-    div()
+/// A step's words: "n of m" where the stage is a sequence, the title in the serif, the body in
+/// `ink_2`. The step's controls follow it, `S6` apart.
+fn words(p: &Palette, number: Option<(usize, usize)>, title: &str, body: &str) -> Div {
+    let text = div()
         .flex()
         .flex_col()
         .gap(space::S3)
-        .child(ui::eyebrow(p, eyebrow))
+        .children(number.map(|(n, of)| {
+            Type::Label
+                .apply(div())
+                .text_color(p.ink_2)
+                .child(format!("{n} of {of}"))
+        }))
         .child(Type::Display.apply(div()).child(title.to_string()))
         .when(!body.is_empty(), |d| {
             d.child(
@@ -608,7 +606,8 @@ fn heading(p: &Palette, eyebrow: &str, title: &str, body: &str) -> Div {
                     .text_color(p.ink_2)
                     .child(body.to_string()),
             )
-        })
+        });
+    div().flex().flex_col().gap(space::S6).child(text)
 }
 
 impl Render for OnboardingView {
@@ -633,17 +632,18 @@ impl Render for OnboardingView {
                         .flex()
                         .justify_between()
                         .items_end()
-                        .child(heading(
+                        .child(words(
                             &p,
-                            "Last step",
+                            None,
                             "Plan tomorrow",
                             "Divide tomorrow into Slots. Deep Slots become Deep Sessions on their own.",
                         ))
-                        .child(primary_button(
+                        .child(controls::primary(
                             &p,
                             "finish",
                             "Finish",
                             true,
+                            cx,
                             cx.listener(|this, _, window, cx| this.finish(window, cx)),
                         )),
                 )
@@ -652,15 +652,12 @@ impl Render for OnboardingView {
         if let OnboardingStep::Learn(n) = step {
             return root.child(self.render_learn(n, &p, cx));
         }
+        if step.stage() == Stage::SetUp {
+            return root.child(self.render_set_up(step, &p, cx));
+        }
 
-        let content = match step {
-            OnboardingStep::Opener => self.render_opener(&p, cx),
-            OnboardingStep::SignIn => self.render_sign_in(&p, cx),
-            OnboardingStep::Service => self.render_service(&p, cx),
-            OnboardingStep::Workdays => self.render_workdays(&p, cx),
-            OnboardingStep::CatName => self.render_cat_name(&p, cx),
-            OnboardingStep::Learn(_) | OnboardingStep::DayPlan => div(),
-        };
+        // The opener: one column, a question.
+        let content = self.render_opener(&p, cx);
         root.child(
             div().flex_1().min_h_0().flex().justify_center().child(
                 div()
@@ -708,27 +705,34 @@ impl OnboardingView {
             .justify_between()
             .child(div().flex_1().child(ui::wordmark(p, 22.)))
             .child(strip)
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .justify_end()
-                    .child(quiet_button(p, "quit", "Quit", {
-                        let view = cx.entity();
-                        move |_, _, cx| view.update(cx, |this, cx| this.quit(cx))
-                    })),
-            )
+            .child(div().flex_1().flex().justify_end().child(controls::quiet(
+                p,
+                "quit",
+                "Quit",
+                cx,
+                cx.listener(|this, _, _, cx| this.quit(cx)),
+            )))
     }
 
-    /// Back and Continue (or the step's own word for going on).
+    /// What Continue may pass, without reading the account's settings (drawn every frame).
+    fn gate(&self) -> Progress {
+        Progress {
+            signed_in: self.device.as_ref().is_some_and(Device::is_signed_in),
+            service_running: self.service.is_running(),
+            no_backend: self.device.is_none(),
+            ..Progress::default()
+        }
+    }
+
+    /// Back and Continue (or Skip, for the Cat's name). Sign-in and the Service have no
+    /// Continue until they are done: they move on by themselves.
     fn nav(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let step = self.flow.step();
-        let can_continue = match step {
-            OnboardingStep::Opener => self.opener.can_continue(),
-            // Signing in is the way past, unless there is no backend to sign in to.
-            OnboardingStep::SignIn => self.device.is_none(),
-            OnboardingStep::Service => !self.installing,
-            _ => true,
+        let show_continue = !step.ticks_itself() || self.flow.can_continue(&self.gate());
+        let enabled = step != OnboardingStep::Opener || self.opener.can_continue();
+        let label = match step {
+            OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
+            _ => "Continue",
         };
         div()
             .flex()
@@ -737,23 +741,24 @@ impl OnboardingView {
             .child(if step == OnboardingStep::Opener {
                 div()
             } else {
-                div().child(quiet_button(p, "back", "Back", {
-                    let view = cx.entity();
-                    move |_, _, cx| view.update(cx, |this, cx| this.back(cx))
-                }))
+                div().child(controls::quiet(
+                    p,
+                    "back",
+                    "Back",
+                    cx,
+                    cx.listener(|this, _, _, cx| this.back(cx)),
+                ))
             })
-            .child(primary_button(
-                p,
-                "continue",
-                match step {
-                    // Until #53: the service can still wait.
-                    OnboardingStep::Service if !self.service_running => "Not now",
-                    OnboardingStep::CatName if self.cat.name.trim().is_empty() => "Skip",
-                    _ => "Continue",
-                },
-                can_continue,
-                cx.listener(|this, _, window, cx| this.next(window, cx)),
-            ))
+            .when(show_continue, |d| {
+                d.child(controls::primary(
+                    p,
+                    "continue",
+                    label,
+                    enabled,
+                    cx,
+                    cx.listener(|this, _, window, cx| this.next(window, cx)),
+                ))
+            })
     }
 
     /// "What pulls you away?": tick the Distraction Lists that do.
@@ -819,20 +824,17 @@ impl OnboardingView {
             )
     }
 
-    /// A Learn step: words and Back/Continue on the left, its scene on the right.
-    fn render_learn(&self, n: usize, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let step = LEARN[n];
-        let words = div()
-            .flex()
-            .flex_col()
-            .gap(space::S3)
-            .child(Type::Label.apply(div()).text_color(p.ink_2).child(format!(
-                "{} of {}",
-                n + 1,
-                LEARN.len()
-            )))
-            .child(Type::Display.apply(div()).child(step.title))
-            .child(Type::Body.apply(div()).text_color(p.ink_2).child(step.body));
+    /// Two panes: the words, any notice and Back/Continue on the left; a picture on the right
+    /// (a Learn scene, or a Set up step's mirror). `key` fades the words in when the step
+    /// changes; the right pane redraws in place.
+    fn two_panes(
+        &self,
+        key: &str,
+        left: Div,
+        right: Div,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
         div()
             .flex_1()
             .min_h_0()
@@ -851,7 +853,10 @@ impl OnboardingView {
                             .flex()
                             .flex_col()
                             .gap(px(36.))
-                            .child(ui::fade_in(SharedString::from(format!("learn-{n}")), words))
+                            .child(ui::fade_in(
+                                SharedString::from(format!("words-{key}")),
+                                left,
+                            ))
                             .children(self.notice.as_ref().map(|notice| ui::notice(p, notice)))
                             .child(self.nav(p, cx)),
                     ),
@@ -866,41 +871,42 @@ impl OnboardingView {
                     .justify_center()
                     .p(space::S8)
                     .child(ui::fade_in(
-                        SharedString::from(format!("scene-{n}")),
-                        scenes::scene(p, step.scene, &self.opener.example_site()),
+                        SharedString::from(format!("picture-{key}")),
+                        right,
                     )),
             )
     }
-}
 
-/// One stage in the strip: done (ticked), current (underlined) or ahead (quiet).
-fn stage_label(p: &Palette, stage: Stage, state: StageState) -> Div {
-    let label = Type::Label.apply(div()).child(stage.label());
-    let label = match state {
-        StageState::Done => label.text_color(p.ink_2),
-        StageState::Current => label
-            .text_color(p.ink)
-            .font_weight(FontWeight::SEMIBOLD)
-            .border_b_2()
-            .border_color(depth(4)),
-        StageState::Ahead => label.text_color(p.ink_3),
-    };
-    div()
-        .flex()
-        .items_center()
-        .gap(space::S2)
-        .when(state == StageState::Done, |d| {
-            d.child(ui::check_square(p, true))
-        })
-        .child(label)
-}
+    /// A Learn step: its words on the left, its scene on the right.
+    fn render_learn(&self, n: usize, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let step = LEARN[n];
+        let left = words(p, OnboardingStep::Learn(n).number(), step.title, step.body);
+        let right = div().child(scenes::scene(p, step.scene, &self.opener.example_site()));
+        self.two_panes(&format!("learn-{n}"), left, right, p, cx)
+    }
 
-impl OnboardingView {
+    /// A Set up step: its words and controls on the left, its live mirror on the right.
+    fn render_set_up(&mut self, step: OnboardingStep, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let (left, right) = match step {
+            OnboardingStep::SignIn => (self.render_sign_in(p, cx), mirrors::devices(p)),
+            OnboardingStep::Service => (
+                self.render_service(p, cx),
+                mirrors::service(p, self.service.status()),
+            ),
+            OnboardingStep::Workdays => (
+                self.render_workdays(p, cx),
+                mirrors::week(p, &self.workdays),
+            ),
+            _ => (self.render_cat_name(p), mirrors::cat(p, &self.cat.name)),
+        };
+        self.two_panes(&format!("{step:?}"), left, right, p, cx)
+    }
+
     fn render_sign_in(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
-        let mut column = heading(
+        let mut column = words(
             p,
-            "Sign in",
-            "One account, every Device",
+            OnboardingStep::SignIn.number(),
+            "One account, every Device.",
             "A Block started here reaches your other Devices in seconds. No password: we email \
              you a link and a code.",
         );
@@ -914,27 +920,30 @@ impl OnboardingView {
             ));
         }
         column = column.child(field(p, "Email", &self.email, 360.)).child(
-            div().flex().gap(space::S3).child(primary_button(
-                p,
-                "send-link",
-                if self.sent {
-                    "Send another email"
-                } else {
-                    "Send sign-in email"
-                },
-                self.sign_in.can_send(),
-                cx.listener(|this, _, _, cx| this.send_link(cx)),
-            )),
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(space::S3)
+                .child(controls::primary(
+                    p,
+                    "send-link",
+                    if self.sent {
+                        "Send another email"
+                    } else {
+                        "Send sign-in email"
+                    },
+                    self.sign_in.can_send(),
+                    cx,
+                    cx.listener(|this, _, _, cx| this.send_link(cx)),
+                ))
+                .child(controls::quiet(
+                    p,
+                    "google",
+                    "Continue with Google",
+                    cx,
+                    cx.listener(|this, _, _, cx| this.google(cx)),
+                )),
         );
-        column = column.child(div().flex().child(quiet_button(
-            p,
-            "google",
-            "Continue with Google",
-            {
-                let view = cx.entity();
-                move |_, _, cx| view.update(cx, |this, cx| this.google(cx))
-            },
-        )));
         if self.sent {
             column = column.child(
                 div()
@@ -942,11 +951,12 @@ impl OnboardingView {
                     .items_end()
                     .gap(space::S4)
                     .child(field(p, "6-digit code", &self.code, 160.))
-                    .child(primary_button(
+                    .child(controls::primary(
                         p,
                         "verify",
                         "Sign in",
                         self.sign_in.can_verify(),
+                        cx,
                         cx.listener(|this, _, _, cx| this.verify_code(cx)),
                     )),
             );
@@ -986,39 +996,35 @@ impl OnboardingView {
         }));
     }
 
+    /// The Service: one button, and no Continue: the mirror ticks and the walk moves on.
     fn render_service(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let what = match std::env::consts::OS {
             "macos" => "macOS asks for your password once",
             "windows" => "Windows asks once (User Account Control)",
             _ => "Your system asks for your password once",
         };
-        heading(
+        let status = self.service.status();
+        words(
             p,
-            "The enforcement service",
-            "Blocks hold when the app is closed",
+            OnboardingStep::Service.number(),
+            "Blocks hold when the app is closed.",
             &format!(
-                "A small background service enforces Blocks, Evening Lockdown and the Shutdown \
+                "A small background Service enforces Blocks, Evening Lockdown and the Shutdown \
                  Ritual, even after quitting the app or restarting. Installing it needs an \
-                 administrator: {what}."
+                 administrator: {what}. This step moves on by itself once it runs."
             ),
         )
-        .child(ui::status(
-            p,
-            if self.service_running {
-                "Running"
-            } else if self.installing {
-                "Installing"
-            } else {
-                "Not installed"
-            },
-            self.service_running,
-        ))
-        .when(!self.service_running, |d| {
-            d.child(div().flex().child(primary_button(
+        .when(status != ServiceStatus::Running, |d| {
+            d.child(div().flex().child(controls::primary(
                 p,
                 "install",
-                "Install the service",
-                !self.installing,
+                if status == ServiceStatus::Installing {
+                    "Installing"
+                } else {
+                    "Install the Service"
+                },
+                self.service.can_install(),
+                cx,
                 cx.listener(|this, _, _, cx| this.install(cx)),
             )))
         })
@@ -1026,34 +1032,24 @@ impl OnboardingView {
 
     fn render_workdays(&mut self, p: &Palette, cx: &mut Context<Self>) -> Div {
         let days = (1..=7u8).map(|day| {
-            let on = self.workdays.workdays.contains(&day);
-            div()
-                .id(SharedString::from(format!("day-{day}")))
-                .h(space::TARGET)
-                .min_w(px(56.))
-                .px(space::S3)
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(space::S2)
-                .rounded(radius::CONTROL)
-                .border_1()
-                .border_color(p.line)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
+            controls::toggle(
+                p,
+                SharedString::from(format!("day-{day}")),
+                day_name(day),
+                self.workdays.workdays.contains(&day),
+                cx,
+                cx.listener(move |this, _, _, cx| {
                     this.workdays.toggle(day);
                     cx.notify();
-                }))
-                .child(ui::check_square(p, on))
-                .child(Type::Body.apply(div()).child(day_name(day)))
+                }),
+            )
         });
-        heading(
+        words(
             p,
-            "Workdays",
-            "When work happens, and when it stops",
+            OnboardingStep::Workdays.number(),
+            "When work happens, and when it stops.",
             "At Shutdown Time the Shutdown Ritual begins and Evening Lockdown closes work tools \
-             until Workday Start. Days that aren't Workdays are Rest Days. Later, anything \
-             looser takes effect the next day.",
+             until Workday Start. Days that aren't Workdays are Rest Days.",
         )
         .child(div().flex().flex_wrap().gap(space::S2).children(days))
         .child(
@@ -1063,10 +1059,44 @@ impl OnboardingView {
                 .child(field(p, "Workday Start", &self.start, 120.))
                 .child(field(p, "Shutdown Time", &self.shutdown, 120.)),
         )
-        .child(Type::Body.apply(div()).text_color(p.ink_2).child(format!(
-            "{} Times are in {}.",
+        .child(Type::Label.apply(div()).text_color(p.ink_2).child(format!(
+            "{} Times are in {}. Later, anything looser takes effect the next day.",
             self.workdays.summary(),
             self.workdays.time_zone
         )))
     }
+
+    /// Your Cat's name: optional, so Continue reads "Skip" while it is empty.
+    fn render_cat_name(&self, p: &Palette) -> Div {
+        words(
+            p,
+            OnboardingStep::CatName.number(),
+            "Name your Cat.",
+            "Your Cat lives in your Garden, which grows with every Deep Hour. It keeps you \
+             company, and it never minds a bad day. You can skip this and name it later.",
+        )
+        .child(field(p, "Its name", &self.cat_name, 360.))
+    }
+}
+
+/// One stage in the strip: done (ticked), current (underlined) or ahead (quiet).
+fn stage_label(p: &Palette, stage: Stage, state: StageState) -> Div {
+    let label = Type::Label.apply(div()).child(stage.label());
+    let label = match state {
+        StageState::Done => label.text_color(p.ink_2),
+        StageState::Current => label
+            .text_color(p.ink)
+            .font_weight(FontWeight::SEMIBOLD)
+            .border_b_2()
+            .border_color(depth(4)),
+        StageState::Ahead => label.text_color(p.ink_3),
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(space::S2)
+        .when(state == StageState::Done, |d| {
+            d.child(ui::check_square(p, true))
+        })
+        .child(label)
 }

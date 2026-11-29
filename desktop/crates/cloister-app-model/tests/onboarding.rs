@@ -453,6 +453,18 @@ fn workdays_can_be_chosen_and_times_typed() {
 }
 
 #[test]
+fn the_workdays_mirror_reads_the_times_as_typed() {
+    let mut form = WorkdaysForm::new("UTC");
+    assert_eq!(form.times(), Some((9 * 60, 17 * 60)));
+    form.workday_start = "8:30".into();
+    assert_eq!(form.times(), Some((8 * 60 + 30, 17 * 60)));
+    form.shutdown_time = "17:".into();
+    assert_eq!(form.times(), None, "half typed: nothing to draw");
+    form.shutdown_time = "07:00".into();
+    assert_eq!(form.times(), None, "Shutdown Time before Workday Start");
+}
+
+#[test]
 fn impossible_settings_get_a_calm_notice() {
     let mut form = WorkdaysForm::new("UTC");
     form.shutdown_time = "25:00".into();

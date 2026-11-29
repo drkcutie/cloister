@@ -503,6 +503,14 @@ impl WorkdaysForm {
         })
     }
 
+    /// Workday Start and Shutdown Time in minutes after midnight, while both read as times and
+    /// Shutdown Time comes after Workday Start (what the Set up mirror draws as you type).
+    pub fn times(&self) -> Option<(u32, u32)> {
+        let start = parse_time(&self.workday_start)?;
+        let shutdown = parse_time(&self.shutdown_time)?;
+        (shutdown > start).then_some((start, shutdown))
+    }
+
     /// One line saying what the settings mean, e.g. "Mon to Fri, 09:00 to 17:00. Evening
     /// Lockdown starts at 17:00."
     pub fn summary(&self) -> String {
