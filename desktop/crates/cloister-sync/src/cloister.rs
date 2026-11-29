@@ -65,9 +65,6 @@ pub struct Friend {
     /// Consecutive Locked In Workdays up to their latest Receipt (theirs alone).
     #[serde(default)]
     pub streak: u32,
-    /// 0 to 9, from their Locked In days ever; it never goes down.
-    #[serde(default)]
-    pub decoration_level: u32,
     /// Their Receipts of the last 14 days that you may see, newest first.
     #[serde(default)]
     pub receipts: Vec<Receipt>,
@@ -201,7 +198,7 @@ mod tests {
         let friend: Friend = serde_json::from_value(json!({
             "account": "a1", "display_name": "Ada", "host": true, "you": false,
             "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
-            "streak": 2, "decoration_level": 1,
+            "streak": 2,
             "receipts": [
                 {"date": "2026-01-10", "rest_day": true, "line": "rest_day_2"},
                 {"date": "2026-01-09", "rest_day": false, "verdict": "fell_off", "line": "fell_off_4",

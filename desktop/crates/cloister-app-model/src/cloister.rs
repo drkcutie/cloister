@@ -16,7 +16,7 @@ use crate::receipts::{receipt_row, week_row, ReceiptRow, WeekRow};
 pub const FRIENDS_SEE: &[&str] = &[
     "Your display name, and that you're in this cloister.",
     "Each day's Receipt once that day closes: whether your Shutdown Ritual was done, deep minutes done against planned, whether you used a Shutdown Delay, or that it was a Rest Day.",
-    "Your Streak and decorations, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
+    "Your Streak, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
     "That you're in a Deep Session, while you are. Nothing more about it.",
 ];
 
@@ -100,8 +100,6 @@ pub struct FriendRow {
     pub removable: bool,
     /// "Streak 3": consecutive Locked In Workdays, theirs alone.
     pub streak: String,
-    /// 0 to 9, for the decorations in their corner; it never goes down.
-    pub decoration_level: u32,
     /// Their latest Receipt, once a day of theirs has closed.
     pub latest: Option<ReceiptRow>,
     /// Their recent Receipts, newest first.
@@ -201,7 +199,6 @@ impl CloisterScreen {
                         }),
                         removable: you_are_host && !f.you,
                         streak: format!("Streak {}", f.streak),
-                        decoration_level: f.decoration_level,
                         latest: f.receipts.first().map(receipt_row),
                         history: f.receipts.iter().map(receipt_row).collect(),
                         week: f.week.as_ref().map(week_row),

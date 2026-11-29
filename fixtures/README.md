@@ -387,7 +387,7 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 ## Receipt scenarios (`fixtures/receipts`)
 
 `fixtures/receipts/*.json` pin what a cloister shows of each Friend's days (GLOSSARY "Accountability"):
-**Receipts**, **Streaks**, decoration levels and the weekly view. Receipts are derived by the backend from what it
+**Receipts**, **Streaks** and the weekly view. Receipts are derived by the backend from what it
 has recorded (ADR 0004), so there is one implementation and one runner:
 
 | Implementation | Runner |
@@ -396,7 +396,7 @@ has recorded (ADR 0004), so there is one implementation and one runner:
 
 ```jsonc
 {
-  "name": "streak-and-decorations",        // unique, matches the file name
+  "name": "streak",                        // unique, matches the file name
   "description": "One sentence: the rule this scenario pins down.",
   "friends": [                              // everyone in one cloister, in join order
     { "name": "ana",                        // also the Friend's display name
@@ -409,7 +409,7 @@ has recorded (ADR 0004), so there is one implementation and one runner:
       "records": { "ana": { ... } },        // optional: records reaching the backend now (State form, e.g. a late
                                             // Deep Session or a ritual completion queued offline), kept for later steps
       "expect": {                           // every Friend in the cloister, by name
-        "ana": { "streak": 6, "decoration_level": 2, "receipts": [ ... ], "week": { ... } }
+        "ana": { "streak": 6, "receipts": [ ... ], "week": { ... } }
       } }
   ]
 }
@@ -442,8 +442,8 @@ stand for planned deep time that wasn't done).
   is a key of the Receipt's kind and the same for every viewer and step while the verdict stays.
 
 **Streak**: the consecutive Locked In Workday Receipts ending at the latest one; Rest Days are skipped and a Fell
-Off day resets it to 0. **decoration_level**: how many of 1, 3, 7, 14, 30, 60, 100, 200, 365 the Friend's total
-Locked In days ever reach (0 to 9). Neither depends on the cloister or on join dates.
+Off day resets it to 0. It doesn't depend on the cloister or on join dates. (There is no decoration level: the
+**Garth** replaced it, `fixtures/garth`.)
 
 **week**: the Friend's ISO week (local) holding server time:
 
@@ -455,7 +455,7 @@ Locked In days ever reach (0 to 9). Neither depends on the cloister or on join d
 `breaches` count as in `fixtures/review`. Breaches appear only as this count.
 
 **Who sees what.** A viewer sees a Friend's Receipts and weekly figures only for that Friend's local dates on or
-after the later of their two `joined_at` (their own from their own). Streak and decoration level are always whole.
+after the later of their two `joined_at` (their own from their own). The Streak is always whole.
 The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
 `text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does.

@@ -548,7 +548,6 @@ struct ReceiptStep {
 #[serde(deny_unknown_fields)]
 struct ExpectFriend {
     streak: Option<Value>,
-    decoration_level: Option<Value>,
     receipts: Option<Value>,
     week: Option<Value>,
 }
@@ -756,13 +755,11 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
             }
             let got = json!({
                 "streak": f["streak"],
-                "decoration_level": f["decoration_level"],
                 "receipts": receipts,
                 "week": f["week"],
             });
             for (key, want) in [
                 ("streak", &want.streak),
-                ("decoration_level", &want.decoration_level),
                 ("receipts", &want.receipts),
                 ("week", &want.week),
             ] {

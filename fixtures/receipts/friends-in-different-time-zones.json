@@ -45,7 +45,6 @@
       "expect": {
         "ana": {
           "streak": 1,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }
           ],
@@ -53,7 +52,6 @@
         },
         "ben": {
           "streak": 1,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-06", "rest_day": false, "verdict": "locked_in", "deep_minutes": 120, "planned_deep_minutes": 120, "ritual": "completed", "shutdown_delay": false },
             { "date": "2026-01-05", "rest_day": true }
@@ -68,7 +66,6 @@
       "expect": {
         "ana": {
           "streak": 0,
-          "decoration_level": 1,
           "receipts": [
             { "date": "2026-01-06", "rest_day": false, "verdict": "fell_off", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "missed", "shutdown_delay": false },
             { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false }

@@ -1,6 +1,6 @@
 //! Cloister: your cloister and its Friends. Outside one, start a cloister (becoming its Host)
 //! or join with a pasted code, seeing who's in and what Friends see before accepting. Inside,
-//! every Friend with their latest verdict, its line, their Streak and (placeholder) decorations,
+//! every Friend with their latest verdict, its line, their Streak,
 //! the weekly view, each Friend's Receipt history, the invite to copy, leaving (at your next
 //! Workday Start) and, for the Host, removal. The backend decides everything; the view logic is
 //! in cloister-app-model.
@@ -196,14 +196,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                                     )
                                     .children(f.tags.iter().map(|t| ui::tag(&p, t))),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(space::S4)
-                                    .child(label(&p, f.streak.clone()))
-                                    .child(decorations(&p, f.decoration_level)),
-                            )
+                            .child(label(&p, f.streak.clone()))
                             .children(f.latest.as_ref().map(|r| latest_receipt(&p, r)))
                             .children(f.leaving.map(|l| label(&p, l))),
                     )
@@ -287,23 +280,6 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 )
         }
     }
-}
-
-/// Placeholder art for a Friend's corner: one brass square per decoration level (the real
-/// candle, plant, books... are keyed by the same level).
-fn decorations(p: &Palette, level: u32) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .children((0..level.min(9)).map(|_| {
-            div()
-                .size(px(8.))
-                .flex_none()
-                .bg(p.brass_tint)
-                .border_1()
-                .border_color(p.brass)
-        }))
 }
 
 /// A verdict beside its square, then its line: "Locked In · Fri 9 Jan", "The plan held."

@@ -1,6 +1,6 @@
 {
-  "name": "streak-and-decorations",
-  "description": "The Streak counts consecutive Locked In Workdays and skips Rest Days; a Fell Off day resets it to 0, while the decoration level, from the total Locked In days ever, never goes down.",
+  "name": "streak",
+  "description": "The Streak counts consecutive Locked In Workdays and skips Rest Days; and a Fell Off day resets it to 0.",
   "friends": [
     {
       "name": "ana",
@@ -35,7 +35,6 @@
       "expect": {
         "ana": {
           "streak": 6,
-          "decoration_level": 2,
           "receipts": [
             { "date": "2026-01-12", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
             { "date": "2026-01-11", "rest_day": true },
@@ -55,7 +54,6 @@
       "expect": {
         "ana": {
           "streak": 0,
-          "decoration_level": 2,
           "week": { "week_start": "2026-01-12", "locked_in": 1, "workdays": 5, "missed_rituals": 1, "shutdown_delays": 0, "breaches": 0 }
         }
       }
@@ -66,7 +64,6 @@
       "expect": {
         "ana": {
           "streak": 1,
-          "decoration_level": 3,
           "receipts": [
             { "date": "2026-01-14", "rest_day": false, "verdict": "locked_in", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "completed", "shutdown_delay": false },
             { "date": "2026-01-13", "rest_day": false, "verdict": "fell_off", "deep_minutes": 60, "planned_deep_minutes": 60, "ritual": "missed", "shutdown_delay": false },

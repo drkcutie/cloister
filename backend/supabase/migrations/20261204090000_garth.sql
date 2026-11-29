@@ -170,3 +170,46 @@ as $$
 $$;
 revoke execute on function public.garth() from public, anon;
 grant execute on function public.garth() to authenticated;
+
+-- The Garth replaces the decoration level (ADR 0006): a Friend's corner no longer grows with
+-- their Locked In days, which reward them only through the Streak and its Milestones. The
+-- cloister view is otherwise unchanged, as in 20261203090000_receipts.sql.
+
+-- What `viewer` (joined at `viewer_joined`) sees of Friend `m`'s days: their Streak
+-- (theirs alone, whole), their Receipts of the last 14 local days and their
+-- week, both only from the later of the two join dates (in the Friend's own time zone).
+create or replace function cloister.friend_days(m public.cloister_memberships, viewer_joined timestamptz,
+                                     t_at timestamptz) returns jsonb
+language sql stable
+set search_path = ''
+as $$
+  with z as (select cloister.user_time_zone(m.user_id) as tz),
+  v as (
+    select (greatest(m.joined_at, viewer_joined) at time zone z.tz)::date as visible_from,
+           (t_at at time zone z.tz)::date as today
+    from z
+  ),
+  t as (select * from cloister.track_record(m.user_id, t_at))
+  select jsonb_build_object(
+    'streak', t.streak,
+    'receipts', coalesce((
+      select jsonb_agg(case
+               when r.rest_day then jsonb_build_object(
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true,
+                 'line', cloister.receipt_line(m.user_id, r.day, 'rest_day'))
+               else jsonb_build_object(
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', false,
+                 'verdict', r.verdict,
+                 'line', cloister.receipt_line(m.user_id, r.day, r.verdict),
+                 'deep_minutes', r.deep_minutes,
+                 'planned_deep_minutes', r.planned_deep_minutes,
+                 'ritual', r.ritual,
+                 'shutdown_delay', r.shutdown_delay) end
+             order by r.day desc)
+      from cloister.receipts(m.user_id, greatest(v.visible_from, v.today - 13), v.today, t_at) r),
+      '[]'::jsonb),
+    'week', cloister.receipt_week(m.user_id, v.visible_from, t_at))
+  from v, t
+$$;
+
+drop function cloister.decoration_level(int);

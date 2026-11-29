@@ -30,7 +30,6 @@ fn friend(account: &str, name: &str, host: bool, you: bool) -> Friend {
         joined_at: t("2026-01-05T09:00:00Z"),
         leaving_at: None,
         streak: 0,
-        decoration_level: 0,
         receipts: vec![],
         week: None,
     }
@@ -433,7 +432,6 @@ fn every_line_the_backend_picks_has_copy_about_the_day() {
 fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
     let mut ada = friend("a", "Ada", true, true);
     ada.streak = 3;
-    ada.decoration_level = 2;
     ada.receipts = vec![
         workday(
             "2026-01-09",
@@ -459,7 +457,6 @@ fn the_cloister_view_shows_each_friends_latest_verdict_line_and_streak() {
 
     let ada = &friends[0];
     assert_eq!(ada.streak, "Streak 3");
-    assert_eq!(ada.decoration_level, 2);
     let latest = ada.latest.clone().unwrap();
     assert_eq!(latest.verdict, ReceiptVerdict::LockedIn);
     assert_eq!(latest.verdict.label(), "Locked In");
