@@ -1,11 +1,11 @@
 {
   "name": "seen-by-the-cloister-only-when-shared",
-  "description": "A Friend's Garth is hidden from the rest of the cloister until that Friend shares it, is the same Garth they see themselves once shared, is never shown to anyone outside the cloister even when shared, and is hidden again the moment they stop sharing.",
+  "description": "A Friend's Garden is hidden from the rest of the cloister until that Friend shares it, is the same Garden they see themselves once shared, is never shown to anyone outside the cloister even when shared, and is hidden again the moment they stop sharing.",
   "accounts": [
     {
       "name": "ana",
       "joined_at": "2026-01-05T00:00:00Z",
-      "shares_garth": true,
+      "shares_garden": true,
       "state": {
         "blocks": [
           { "id": "a1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T11:00:00Z", "blocklists": ["social"], "deep": true,
@@ -24,7 +24,7 @@
     },
     {
       "name": "cy",
-      "shares_garth": true,
+      "shares_garden": true,
       "state": {
         "blocks": [
           { "id": "c1", "starts_at": "2026-01-05T15:00:00Z", "ends_at": "2026-01-05T16:00:00Z", "blocklists": ["social"], "deep": true }
@@ -53,8 +53,8 @@
     {
       "at": "2026-01-06T09:00:00Z",
       "commands": {
-        "ana": [{ "type": "stop_sharing_garth" }],
-        "ben": [{ "type": "share_garth" }]
+        "ana": [{ "type": "stop_sharing_garden" }],
+        "ben": [{ "type": "share_garden" }]
       },
       "seen_by": {
         "ben": { "ana": null },
@@ -68,8 +68,8 @@
     {
       "at": "2026-01-06T09:05:00Z",
       "commands": {
-        "ana": [{ "type": "share_garth" }, { "type": "share_garth" }],
-        "ben": [{ "type": "stop_sharing_garth" }, { "type": "stop_sharing_garth" }]
+        "ana": [{ "type": "share_garden" }, { "type": "share_garden" }],
+        "ben": [{ "type": "stop_sharing_garden" }, { "type": "stop_sharing_garden" }]
       },
       "seen_by": {
         "ben": { "ana": { "deep_minutes": 120 } },
