@@ -36,7 +36,11 @@ fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
         (CatPose::Idle, CatArt::Idle),
     ];
     for (pose, art) in cases {
-        assert_eq!(cat_view(CatScene::Garth, &cat(None, pose)).art, art, "{pose:?}");
+        assert_eq!(
+            cat_view(CatScene::Garth, &cat(None, pose)).art,
+            art,
+            "{pose:?}"
+        );
     }
 }
 

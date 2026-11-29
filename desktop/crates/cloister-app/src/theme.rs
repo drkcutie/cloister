@@ -1,6 +1,8 @@
 //! Design tokens, defined once. Every colour, size, radius and duration on screen comes from
 //! here (spec #1, "UI and design system"). Corners are cut, not round; enclosure is drawn with
-//! tone and a 1px line: no shadows, blur or gradients, and no red anywhere.
+//! tone and a 1px line: no shadows, blur or gradients, and no red anywhere. Tonal gradients
+//! and grain are allowed only on illustrated surfaces (the Garth, the Cat, the celebration
+//! layer; ADR 0006), never on controls.
 
 use std::borrow::Cow;
 use std::time::Duration;
@@ -154,9 +156,23 @@ pub mod radius {
     pub const CARD: Pixels = px(4.);
 }
 
-/// Motion. Nothing bounces or celebrates; timers tick with no animation.
+/// Motion. Timers tick with no animation, and controls never move for show. The four
+/// celebrations (ADR 0006) are the exception, on illustrated surfaces only; under the system's
+/// reduce-motion setting each becomes a plain [`FADE`].
 pub mod motion {
     use super::Duration;
+    /// A new piece settling into the Garth (a Deep Session ended), ease-out.
+    pub const PIECE_SETTLES: Duration = Duration::from_millis(1400);
+    /// The Garth's lamps lighting one after another at "Shutdown complete", each.
+    pub const LAMP_LIGHTS: Duration = Duration::from_millis(700);
+    /// The gap between one lamp and the next.
+    pub const LAMP_STAGGER: Duration = Duration::from_millis(350);
+    /// The Weekly Review's look over the week's pieces, per piece.
+    pub const LOOK_BACK: Duration = Duration::from_millis(500);
+    /// A Milestone: larger and slower than a piece settling.
+    pub const MILESTONE: Duration = Duration::from_millis(2400);
+    /// The Cat's slow breathing loop while it sleeps (one breath).
+    pub const BREATH: Duration = Duration::from_millis(4200);
     /// State and screen changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
     /// Hold to commit, linear. Mirrors `cloister_app_model::Hold::DURATION`, which drives it.

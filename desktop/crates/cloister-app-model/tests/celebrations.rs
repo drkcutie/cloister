@@ -85,7 +85,10 @@ fn nothing_plays_while_a_block_is_running() {
     // A piece earned on another Device mid-Block waits for the Block to end.
     assert_eq!(celebrations.owed(&running, &garth(&[FIRST, SECOND])), None);
     let after = celebrations.owed(&idle(), &garth(&[FIRST, SECOND]));
-    assert_eq!(after.map(|c| c.kind), Some(CelebrationKind::DeepSessionEnded));
+    assert_eq!(
+        after.map(|c| c.kind),
+        Some(CelebrationKind::DeepSessionEnded)
+    );
 }
 
 #[test]
@@ -98,7 +101,9 @@ fn the_deep_session_celebration_never_skips_the_depth_rating() {
         ..idle()
     };
     assert_eq!(celebrations.owed(&rating, &garth(&[FIRST, SECOND])), None);
-    assert!(celebrations.owed(&idle(), &garth(&[FIRST, SECOND])).is_some());
+    assert!(celebrations
+        .owed(&idle(), &garth(&[FIRST, SECOND]))
+        .is_some());
 }
 
 #[test]
@@ -119,6 +124,22 @@ fn a_piece_grown_on_another_device_plays_the_next_time_this_one_opens() {
     assert_eq!(owed.pieces[0].id, "herb_bed_1");
     on_desktop.played(&owed);
     assert_eq!(desktop.open().owed(&idle(), &garth(&[FIRST, SECOND])), None);
+}
+
+#[test]
+fn the_ritual_kiosk_and_the_main_window_share_this_devices_record() {
+    let device = DeviceDir::new();
+    device.open().owed(&idle(), &garth(&[FIRST]));
+    let (mut main_window, mut kiosk) = (device.open(), device.open());
+    let lamps = kiosk
+        .owed(&shutdown("2026-01-05"), &garth(&[FIRST]))
+        .unwrap();
+    kiosk.played(&lamps);
+    // The main window, open all along, doesn't play it a second time.
+    assert_eq!(
+        main_window.owed(&shutdown("2026-01-05"), &garth(&[FIRST])),
+        None
+    );
 }
 
 #[test]
@@ -198,7 +219,10 @@ fn shutdown_complete_lights_the_lamps_once_per_ritual_on_this_device() {
 
     // The next day's ritual earns its own.
     let next = device.open().owed(&shutdown("2026-01-06"), &g);
-    assert_eq!(next.map(|c| c.kind), Some(CelebrationKind::ShutdownComplete));
+    assert_eq!(
+        next.map(|c| c.kind),
+        Some(CelebrationKind::ShutdownComplete)
+    );
 }
 
 #[test]
@@ -245,13 +269,17 @@ fn reduce_motion_turns_every_celebration_into_a_fade() {
     let device = DeviceDir::new();
     let mut celebrations = device.open();
     celebrations.owed(&idle(), &garth(&[FIRST]));
-    let full = celebrations.owed(&idle(), &garth(&[FIRST, SECOND])).unwrap();
+    let full = celebrations
+        .owed(&idle(), &garth(&[FIRST, SECOND]))
+        .unwrap();
     assert_eq!(full.motion, Motion::Full);
     let reduced = Moment {
         reduce_motion: true,
         ..idle()
     };
-    let faded = celebrations.owed(&reduced, &garth(&[FIRST, SECOND])).unwrap();
+    let faded = celebrations
+        .owed(&reduced, &garth(&[FIRST, SECOND]))
+        .unwrap();
     assert_eq!(faded.motion, Motion::Fade);
     let lamps = Moment {
         reduce_motion: true,
@@ -268,7 +296,9 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
     let mut celebrations = device.open();
     celebrations.owed(&idle(), &garth(&[FIRST]));
 
-    let piece = celebrations.owed(&idle(), &garth(&[FIRST, SECOND])).unwrap();
+    let piece = celebrations
+        .owed(&idle(), &garth(&[FIRST, SECOND]))
+        .unwrap();
     assert_eq!(piece.headline, "A herb bed settles into your Garth.");
     assert_eq!(piece.words, "Good, deep work.");
     assert_eq!(
@@ -292,7 +322,10 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
 
     let lamps = celebrations.owed(&shutdown("2026-01-06"), &named).unwrap();
     assert_eq!(lamps.headline, "Shutdown complete. The lamps are lit.");
-    assert_eq!(lamps.words, "Pumpkin settles in for the night. Well done today.");
+    assert_eq!(
+        lamps.words,
+        "Pumpkin settles in for the night. Well done today."
+    );
     assert_eq!(
         lamps.announcement,
         "Shutdown complete. The lamps in your Garth are lit and Pumpkin settles in."
@@ -307,7 +340,10 @@ fn each_celebration_has_warm_words_and_tells_a_screen_reader_what_happened() {
         "Weekly Review. This week your Garth gained a herb bed and a Streak of 7."
     );
     for words in [&week.headline, &week.words] {
-        assert!(!words.contains("only") && !words.contains("failed"), "{words}");
+        assert!(
+            !words.contains("only") && !words.contains("failed"),
+            "{words}"
+        );
     }
 }
 

@@ -1,18 +1,20 @@
 //! The main window. One view, [`MainView`], picks the screen: Today (Begin, with the Depth
 //! Rating prompt when one is owed, or the running Deep Session), the Day Plan, the Weekly
-//! Review, the cloister, or one of the Settings pages (Workday, Blocking, Devices & Account),
-//! chosen in the sidebar.
+//! Review, the Garth, the cloister, or one of the Settings pages (Workday, Blocking, Cat &
+//! Garth, Devices & Account),
+//! chosen in the sidebar. A celebration, when one is owed, plays over whichever is showing.
 //!
 //! To add a screen: add a module here with a `render_*` function taking `&mut MainView`
 //! (or a separate `Render` entity if it owns inputs), and choose it in `MainView::render`.
 
 mod begin;
 mod blocklists;
+mod cat_garth;
 mod cloister;
 pub(crate) mod day_plan;
 mod devices;
 mod ended;
-mod garth;
+pub(crate) mod garth;
 mod onboarding;
 mod rating;
 mod session;
@@ -26,8 +28,8 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use cloister_app_model::{
-    BeginForm, CloisterScreen, GarthScreen, Hold, InviteHold, Length, Notice, SettingsForm,
-    SettingsSection,
+    cat_view, BeginForm, CatNameForm, CatScene, Celebration, Celebrations, CloisterScreen,
+    GarthScreen, Hold, InviteHold, Length, Moment, Notice, SettingsForm, SettingsSection,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -72,8 +74,19 @@ pub struct MainView {
     cloister_screen: CloisterScreen,
     cloister_name: Entity<InputState>,
     cloister_code: Entity<InputState>,
-    /// The Garth screen: the backend's last Garth.
+    /// The Garth screen: the backend's last Garth (and your Cat).
     garth_screen: GarthScreen,
+    /// What this Device has celebrated, and the celebration playing now.
+    celebrations: Celebrations,
+    celebrating: Option<Celebration>,
+    celebration_focus: FocusHandle,
+    /// The running Block and whether a Depth Rating was owed, as last seen: a change means a
+    /// Block just ended or was rated, and a celebration may be owed.
+    seen: (Option<String>, bool),
+    /// The Cat & Garth page: the name field and its form.
+    cat_name: Entity<InputState>,
+    cat_form: Option<CatNameForm>,
+    cat_notice: Option<Notice>,
     form: BeginForm,
     intent: Entity<InputState>,
     custom: Entity<InputState>,
@@ -102,8 +115,20 @@ impl MainView {
         let cloister_name = cx.new(|cx| InputState::new(window, cx).placeholder("Your name"));
         let cloister_code =
             cx.new(|cx| InputState::new(window, cx).placeholder("Invite code or link"));
+        let cat_name = cx.new(|cx| InputState::new(window, cx).placeholder("Your Cat's name"));
         let subscriptions = vec![
-            cx.observe(&cloister, |_, _, cx| cx.notify()),
+            cx.observe_in(&cloister, window, |this, _, window, cx| {
+                this.watch_for_celebrations(window, cx);
+                cx.notify();
+            }),
+            cx.subscribe_in(&cat_name, window, |this, state, event, _, cx| {
+                if let InputEvent::Change = event {
+                    let name = state.read(cx).value().to_string();
+                    if let Some(form) = this.cat_form.as_mut() {
+                        form.name = name;
+                    }
+                }
+            }),
             cx.subscribe_in(&app_search, window, |_, _, event, _, cx| {
                 if let InputEvent::Change = event {
                     cx.notify();
@@ -142,12 +167,17 @@ impl MainView {
             }),
         ];
         intent.update(cx, |s, cx| s.focus(window, cx));
+        // Opening: a celebration owed by work on another Device plays now.
+        cx.defer_in(window, |this, window, cx| {
+            this.check_celebrations(window, cx)
+        });
         MainView {
             cloister,
             // Opening on another screen helps screenshots and manual checks.
             screen: match std::env::var("CLOISTER_SCREEN").as_deref() {
                 Ok("blocklists" | "blocking") => Screen::Settings(SettingsSection::Blocking),
                 Ok("devices") => Screen::Settings(SettingsSection::DevicesAndAccount),
+                Ok("cat-garth") => Screen::Settings(SettingsSection::CatAndGarth),
                 Ok("cloister") => Screen::Cloister,
                 Ok("day-plan") => Screen::DayPlan,
                 Ok("weekly-review") => Screen::WeeklyReview,
@@ -168,6 +198,13 @@ impl MainView {
             cloister_name,
             cloister_code,
             garth_screen: GarthScreen::default(),
+            celebrations: Celebrations::from_env(),
+            celebrating: None,
+            celebration_focus: cx.focus_handle(),
+            seen: (None, false),
+            cat_name,
+            cat_form: None,
+            cat_notice: None,
             form: BeginForm::default(),
             intent,
             custom,
@@ -202,10 +239,20 @@ impl MainView {
                 self.settings = Some(form);
             }
         }
-        if screen == Screen::Garth {
+        if screen == Screen::Settings(SettingsSection::CatAndGarth) {
+            self.cat_notice = None;
             if let Some(device) = self.cloister.read(cx).account().cloned() {
                 self.garth_screen.refresh(&device);
+                let form = CatNameForm::open(&self.garth_screen.garth().cat);
+                let name = form.name.clone();
+                self.cat_name
+                    .update(cx, |s, cx| s.set_value(name, window, cx));
+                self.cat_form = Some(form);
             }
+        }
+        if matches!(screen, Screen::Garth | Screen::WeeklyReview) {
+            // Refreshes the Garth; the Weekly Review's look back may be owed.
+            self.check_celebrations(window, cx);
         }
         if screen == Screen::Cloister {
             self.cloister_screen.notice = None;
@@ -225,6 +272,85 @@ impl MainView {
         self.moving = None;
         self.picking_app = false;
         self.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
+    }
+
+    fn save_cat_name(&mut self, cx: &mut Context<Self>) {
+        let Some(device) = self.cloister.read(cx).account().cloned() else {
+            return;
+        };
+        if let Some(form) = self.cat_form.as_mut() {
+            self.cat_notice = Some(form.save(&device));
+            self.garth_screen.refresh(&device);
+        }
+        cx.notify();
+    }
+
+    /// A Block that just ended, or a Depth Rating just given, may have grown the Garth.
+    fn watch_for_celebrations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.cloister.read(cx).view();
+        let seen = (
+            view.active.as_ref().map(|a| a.block_id.clone()),
+            view.rating.is_some(),
+        );
+        if seen != self.seen {
+            let ended = (self.seen.0.is_some() && seen.0.is_none()) || (self.seen.1 && !seen.1);
+            self.seen = seen;
+            if ended {
+                self.check_celebrations(window, cx);
+            }
+        }
+    }
+
+    /// Re-read the Garth and play the celebration owed now, if any (the model decides).
+    fn check_celebrations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(device) = self.cloister.read(cx).account().cloned() else {
+            return;
+        };
+        self.garth_screen.refresh(&device);
+        if self.celebrating.is_some() || self.garth_screen.notice.is_some() {
+            // Offline: the Garth isn't current, so nothing is decided from it.
+            return;
+        }
+        let view = self.cloister.read(cx).view();
+        let now = Utc::now();
+        // "Shutdown complete" in the last twelve hours, here or on another Device.
+        let ritual_completed = device.state().ok().and_then(|state| {
+            state
+                .rituals
+                .iter()
+                .filter(|r| {
+                    r.completed_at <= now && now - r.completed_at < chrono::Duration::hours(12)
+                })
+                .map(|r| r.date)
+                .max()
+        });
+        let weekly_review = (self.screen == Screen::WeeklyReview).then(|| {
+            use chrono::Datelike;
+            let today = chrono::Local::now().date_naive();
+            today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()))
+        });
+        let moment = Moment {
+            block_running: view.active.is_some(),
+            rating_pending: view.rating.is_some(),
+            ritual_completed,
+            weekly_review,
+            reduce_motion: crate::cat::reduce_motion(),
+        };
+        self.celebrating = self.celebrations.owed(&moment, self.garth_screen.garth());
+        if self.celebrating.is_some() {
+            self.celebration_focus.focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// One click or one key: the celebration has played on this Device. The next one owed
+    /// (a Deep Session ended after a Milestone, say) follows.
+    fn dismiss_celebration(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(played) = self.celebrating.take() {
+            self.celebrations.played(&played);
+            self.check_celebrations(window, cx);
+        }
+        cx.notify();
     }
 
     fn save_settings(&mut self, cx: &mut Context<Self>) {
@@ -344,7 +470,7 @@ impl Render for MainView {
             .bg(p.ground)
             .text_color(p.ink)
             .font_family(SANS);
-        match (self.screen, view.active.clone()) {
+        let screen = match (self.screen, view.active.clone()) {
             // The workday has ended: Night, and nothing to begin. A Block still running (a plain
             // one, or a Deep Session that began before Shutdown Time) stays the hero until it ends.
             (Screen::Today, None) if view.ended.is_some() && view.rating.is_none() => {
@@ -393,6 +519,13 @@ impl Render for MainView {
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }
+            (Screen::Settings(SettingsSection::CatAndGarth), _) => {
+                let content = cat_garth::render(self, cx);
+                root.child(ui::fade_in(
+                    "cat-garth",
+                    sidebar::with_sidebar(self, &view, content, cx),
+                ))
+            }
             (Screen::Settings(SettingsSection::DevicesAndAccount), _) => {
                 let content = devices::render(self, cx);
                 root.child(ui::fade_in(
@@ -415,7 +548,22 @@ impl Render for MainView {
                         .child(div().flex_1().min_w_0().h_full().child(plan)),
                 ))
             }
-        }
+        };
+        // Nothing celebrates while a Block runs (the model says so too).
+        let celebrating = self.celebrating.clone().filter(|_| view.active.is_none());
+        screen.relative().children(celebrating.map(|c| {
+            let scene = match c.kind {
+                cloister_app_model::CelebrationKind::DeepSessionEnded => CatScene::Ended,
+                _ => CatScene::Garth,
+            };
+            let cat = cat_view(scene, &self.garth_screen.garth().cat);
+            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, &cat)
+                .track_focus(&self.celebration_focus)
+                .on_click(cx.listener(|this, _, window, cx| this.dismiss_celebration(window, cx)))
+                .on_key_down(
+                    cx.listener(|this, _, window, cx| this.dismiss_celebration(window, cx)),
+                )
+        }))
     }
 }
 
@@ -459,6 +607,7 @@ pub fn open_main_window(cx: &mut App) {
                 Ok("weekly-review") => Some(Screen::WeeklyReview),
                 Ok("garth") => Some(Screen::Garth),
                 Ok("settings") => Some(Screen::Settings(SettingsSection::Workday)),
+                Ok("cat-garth") => Some(Screen::Settings(SettingsSection::CatAndGarth)),
                 _ => None,
             };
             if let Some(screen) = open {

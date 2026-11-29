@@ -195,6 +195,12 @@ fn reveal(id: &str, garth: &Garth) -> RevealedPiece {
     }
 }
 
+fn read(path: &std::path::Path) -> Option<Celebrated> {
+    std::fs::read_to_string(path)
+        .ok()
+        .map(|text| serde_json::from_str(&text).unwrap_or_default())
+}
+
 /// This Device's celebrations.
 #[derive(Debug, Clone)]
 pub struct Celebrations {
@@ -207,10 +213,10 @@ impl Celebrations {
     /// The record kept at `path` (missing: nothing seen yet on this Device).
     pub fn open(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
-        let celebrated = std::fs::read_to_string(&path)
-            .ok()
-            .map(|text| serde_json::from_str(&text).unwrap_or_default());
-        Celebrations { path, celebrated }
+        Celebrations {
+            celebrated: read(&path),
+            path,
+        }
     }
 
     /// `$CLOISTER_CELEBRATED`, else a file in the user's data directory.
@@ -226,6 +232,9 @@ impl Celebrations {
     /// ended, Shutdown complete, the Weekly Review. The first Garth this Device sees is its
     /// starting point: what grew before is not replayed.
     pub fn owed(&mut self, moment: &Moment, garth: &Garth) -> Option<Celebration> {
+        // The main window and the ritual kiosk are separate processes on one Device: what
+        // either played since is in the file.
+        self.celebrated = read(&self.path).or(self.celebrated.take());
         let Some(celebrated) = &self.celebrated else {
             self.celebrated = Some(Celebrated {
                 pieces: garth.pieces.iter().map(|p| p.id.clone()).collect(),
@@ -286,6 +295,7 @@ impl Celebrations {
 
     /// `celebration` has played (or was dismissed): it never plays again on this Device.
     pub fn played(&mut self, celebration: &Celebration) {
+        self.celebrated = read(&self.path).or(self.celebrated.take());
         let celebrated = self.celebrated.get_or_insert_with(Celebrated::default);
         celebrated
             .pieces

@@ -84,10 +84,7 @@ pub fn cat_view(scene: CatScene, cat: &Cat) -> CatView {
         (CatScene::Garth, CatPose::Away) => CatArt::Away,
         (CatScene::Garth, CatPose::Idle) => CatArt::Idle,
     };
-    let name = cat
-        .name
-        .clone()
-        .unwrap_or_else(|| "Your Cat".to_string());
+    let name = cat.name.clone().unwrap_or_else(|| "Your Cat".to_string());
     let doing = match art {
         CatArt::AsleepInCorner => "is asleep in the corner",
         CatArt::Waking => "wakes and comes over",
@@ -160,9 +157,9 @@ impl CatNameForm {
             }
             Ok(Some(code)) if code == "invalid_cat_name" => too_long(),
             Ok(Some(code)) => Notice::refused(&code, &cloister_core::Details::default()),
-            Err(_) => Notice::what_is_so(
-                "The backend can't be reached. Your Cat's name stays as it was.",
-            ),
+            Err(_) => {
+                Notice::what_is_so("The backend can't be reached. Your Cat's name stays as it was.")
+            }
         }
     }
 }

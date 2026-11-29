@@ -67,6 +67,15 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .child(label(&p, page.next_piece.clone()))
                 .children(page.this_week.clone().map(|w| label(&p, w))),
         )
+        .child(
+            // Your Cat lives here, in the pose the backend worked out.
+            div()
+                .flex()
+                .items_center()
+                .gap(space::S4)
+                .child(crate::cat::figure(&p, night, &page.cat, 88., "garth"))
+                .child(label(&p, page.cat.description.clone())),
+        )
         .child(courtyard(&p, night, &page.pieces))
         .when(!page.milestones.is_empty(), |d| {
             d.child(
@@ -181,7 +190,7 @@ fn part(x: f32, y: f32, w: f32, h: f32, color: Hsla) -> Div {
 
 /// Placeholder art for a piece kind, in the current palette. Unknown kinds (a newer kit than
 /// this build knows) get a plain stone, so a piece is never missing.
-fn piece_art(p: &Palette, night: bool, kind: &str) -> Vec<Div> {
+pub(crate) fn piece_art(p: &Palette, night: bool, kind: &str) -> Vec<Div> {
     let stone = if night { hex(0x5E6B68) } else { hex(0xB9B3A6) };
     let wood = if night { hex(0x5A4630) } else { hex(0x8A6A44) };
     let leaf = if night { depth(3) } else { depth(2) };

@@ -1,7 +1,7 @@
 //! The Depth Rating prompt: five squares on the depth ramp. It stays until answered and
 //! blocks nothing: it sits on the screen, not in front of it.
 
-use cloister_app_model::{format, RatingPrompt};
+use cloister_app_model::{cat_view, format, CatScene, RatingPrompt};
 use gpui_kit::*;
 
 use super::MainView;
@@ -11,6 +11,9 @@ use crate::ui;
 pub fn card(this: &mut MainView, prompt: &RatingPrompt, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let zone = this.cloister.read(cx).today().zone();
+    // The Block has ended: the Cat wakes and comes over.
+    let cat = cat_view(CatScene::Ended, &this.garth_screen.garth().cat);
+    let night = this.cloister.read(cx).night();
     let squares = (1u8..=5).map(|level| {
         let block_id = prompt.block_id.clone();
         Type::Figure(20.)
@@ -46,7 +49,14 @@ pub fn card(this: &mut MainView, prompt: &RatingPrompt, cx: &mut Context<MainVie
                 .flex()
                 .flex_col()
                 .gap(space::S1)
-                .child(ui::eyebrow(&p, "Depth Rating"))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(ui::eyebrow(&p, "Depth Rating"))
+                        .child(crate::cat::figure(&p, night, &cat, 56., "rating")),
+                )
                 .child(Type::Heading.apply(div()).child("How deep was it?"))
                 .children(prompt.intent.clone().map(|intent| {
                     Type::Intent

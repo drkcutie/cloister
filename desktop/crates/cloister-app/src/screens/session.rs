@@ -1,7 +1,7 @@
 //! The running Deep Session: the Intent as hero, a fixed-width countdown, when it ends, and
 //! that it can't be cancelled. There is no stop control anywhere.
 
-use cloister_app_model::{format, ActiveSession, View};
+use cloister_app_model::{cat_view, format, ActiveSession, CatScene, View};
 use gpui_kit::*;
 
 use super::{rating, MainView};
@@ -23,10 +23,21 @@ pub fn render(
         Some(intent) if active.deep => intent.clone(),
         _ => "Distraction List blocked.".to_string(),
     };
+    // The Cat, asleep in a corner, breathing slowly. It never reacts during a Deep Session.
+    let cat = cat_view(CatScene::DeepSession, &this.garth_screen.garth().cat);
+    let night = this.cloister.read(cx).night();
     div()
         .size_full()
+        .relative()
         .flex()
         .flex_col()
+        .child(
+            div()
+                .absolute()
+                .right(px(40.))
+                .bottom(px(32.))
+                .child(crate::cat::figure(&p, night, &cat, 72., "session")),
+        )
         .child(
             div()
                 .flex()
