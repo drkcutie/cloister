@@ -6,34 +6,8 @@
 
 mod common;
 
-use common::friends::{connect, Accounts};
+use common::friends::{connect, friend, Accounts};
 use serde_json::{json, Value};
-
-/// Mon–Fri 09:00–17:00 UTC from Sunday 4 January 2026, with an hour of deep work planned
-/// every Workday by a Schedule.
-fn workdays(db: &mut Accounts, account: &str) {
-    db.at("2026-01-04T12:00:00Z");
-    db.settings(account, "UTC", &[1, 2, 3, 4, 5], "09:00", "17:00");
-    db.expect(
-        json!({
-            "type": "put_schedule", "schedule_id": "weekdays", "time_zone": "UTC",
-            "weekdays": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
-            "slots": [
-                {"starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true},
-                {"starts": "10:00", "ends": "17:00", "label": "Shallow work"}
-            ]
-        }),
-        None,
-    );
-}
-
-/// The signed-in account's view of `name`: their Friend entry.
-fn friend(view: &Value, name: &str) -> Value {
-    view["cloister"]["friends"]
-        .as_array()
-        .and_then(|fs| fs.iter().find(|f| f["display_name"] == name).cloned())
-        .unwrap_or(Value::Null)
-}
 
 /// The dates of `name`'s Receipts in the signed-in account's view, newest first.
 fn receipt_dates(view: &Value, name: &str) -> Vec<String> {
@@ -53,8 +27,8 @@ fn a_friend_sees_receipts_only_from_the_later_of_the_two_join_dates() {
     let mut client = connect();
     let mut db = Accounts::begin(&mut client);
     let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
-    workdays(&mut db, &ada);
-    workdays(&mut db, &ben);
+    db.workdays(&ada);
+    db.workdays(&ben);
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     for day in ["05", "06", "07"] {
@@ -104,8 +78,8 @@ fn a_former_friends_receipts_disappear() {
     let mut client = connect();
     let mut db = Accounts::begin(&mut client);
     let (ada, ben) = (db.new_account("ada"), db.new_account("ben"));
-    workdays(&mut db, &ada);
-    workdays(&mut db, &ben);
+    db.workdays(&ada);
+    db.workdays(&ben);
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);
@@ -165,8 +139,8 @@ fn nobody_outside_the_cloister_sees_anything_and_friends_see_no_private_records(
         db.new_account("ben"),
         db.new_account("cy"),
     );
-    workdays(&mut db, &ada);
-    workdays(&mut db, &ben);
+    db.workdays(&ada);
+    db.workdays(&ben);
     db.at("2026-01-05T08:00:00Z");
     let token = db.start_with_invite(&ada);
     db.join(&ben, &token);

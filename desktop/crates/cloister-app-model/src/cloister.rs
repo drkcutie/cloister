@@ -5,19 +5,23 @@
 
 use std::path::PathBuf;
 
-use chrono::{DateTime, Utc};
-use cloister_sync::{CloisterCommand, CloisterView, CommandOutcome, Device, InvitePreview};
+use chrono::{DateTime, NaiveDate, Utc};
+use cloister_sync::{
+    Bell, CloisterCommand, CloisterView, CommandOutcome, Device, Friend, InvitePreview, Receipt,
+    Verdict,
+};
 
+use crate::cat::{cat, CatRow};
 use crate::format::{clock, day, Zone};
 use crate::notice::Notice;
-use crate::receipts::{receipt_row, week_row, ReceiptRow, WeekRow};
+use crate::receipts::{receipt_row, week_row, BellState, ReceiptRow, WeekRow};
 
 /// What a Friend sees about you, shown before you accept an invite.
 pub const FRIENDS_SEE: &[&str] = &[
     "Your display name, and that you're in this cloister.",
     "Each day's Receipt once that day closes: whether your Shutdown Ritual was done, deep minutes done against planned, whether you used a Shutdown Delay, or that it was a Rest Day.",
     "Your Streak, and each week your Locked In days, Missed Rituals, Shutdown Delays and a count of Breaches.",
-    "That you're in a Deep Session, while you are. Nothing more about it.",
+    "Your Cat, whose pose follows your day: its Deep Session pose while you're in one (nothing more about it), calm once your ritual is done, asleep on a Rest Day or in Evening Lockdown, ears up when a Friend rang your Bell.",
 ];
 
 /// What a Friend never sees.
@@ -73,8 +77,6 @@ pub enum CloisterPage {
         /// "Ada (Host)", "Ben".
         friends: Vec<String>,
         expires: String,
-        /// The name Friends see unless you choose another.
-        your_name: String,
         friends_see: &'static [&'static str],
         never_shared: &'static str,
     },
@@ -92,6 +94,8 @@ pub enum CloisterPage {
 pub struct FriendRow {
     pub account: String,
     pub name: String,
+    /// Their Cat, in the backend's pose.
+    pub cat: CatRow,
     /// "Host", "You".
     pub tags: Vec<&'static str>,
     /// "Ben is leaving. It takes effect Mon 12 Jan at 09:00."
@@ -146,6 +150,9 @@ pub fn cloister_refusal(code: &str) -> Notice {
         }
         "not_host" => "Only the Host can remove a Friend.",
         "not_a_friend" => "That person isn't a Friend in your cloister.",
+        "bell_not_allowed" => "The Bell only rings on a Friend's Fell Off Receipt.",
+        "bell_already_rung" => "You've already rung the Bell on this Receipt. Once is enough.",
+        "display_name_required" => NAME_REQUIRED,
         "invalid_command" => "A display name is 1 to 40 characters.",
         other => {
             eprintln!("cloister: refused with an unknown code: {other}");
@@ -154,9 +161,75 @@ pub fn cloister_refusal(code: &str) -> Notice {
     })
 }
 
+/// A Friend's Receipt as a row, with whether you can ring its Bell.
+fn friend_receipt(f: &Friend, r: &Receipt) -> ReceiptRow {
+    let mut row = receipt_row(r);
+    row.bell = if f.you || r.rest_day || r.verdict != Some(Verdict::FellOff) {
+        BellState::None
+    } else if f.you_rang.contains(&r.date) {
+        BellState::Rung
+    } else {
+        BellState::Ring
+    };
+    row
+}
+
+const NAME_REQUIRED: &str =
+    "Choose the name your Friends will see. It's all they see of who you are.";
+
 fn name_of(input: &str) -> Option<String> {
     let name = input.trim();
     (!name.is_empty()).then(|| name.to_string())
+}
+
+/// The Bells this Device has already notified, kept in a file so a Bell rung while the app
+/// wasn't running still notifies at its next start, and none notifies twice.
+pub struct BellLog(PathBuf);
+
+fn bell_key(b: &Bell) -> String {
+    format!(
+        "{}\t{}\t{}",
+        b.rung_at.to_rfc3339(),
+        b.date,
+        b.by.replace('\n', " ")
+    )
+}
+
+impl BellLog {
+    pub fn new(path: impl Into<PathBuf>) -> Self {
+        BellLog(path.into())
+    }
+
+    /// A file in the user's data directory.
+    pub fn from_env() -> Self {
+        Self::new(crate::devices::data_dir().join("notified-bells"))
+    }
+
+    /// The system notifications for the Bells in `view` this Device hasn't notified yet ("Ben
+    /// rang your Bell for Fri 9 Jan."), which are from then on notified.
+    pub fn notifications(&self, view: &CloisterView) -> Vec<String> {
+        let notified = std::fs::read_to_string(&self.0).unwrap_or_default();
+        let notified: Vec<&str> = notified.lines().collect();
+        let texts = view
+            .bells
+            .iter()
+            .filter(|b| !notified.contains(&bell_key(b).as_str()))
+            .map(|b| {
+                format!(
+                    "{} rang your Bell for {}.",
+                    b.by,
+                    b.date.format("%a %-d %b")
+                )
+            })
+            .collect();
+        // The view holds the last 14 days of Bells, so the file never grows past them.
+        let keys: Vec<String> = view.bells.iter().map(bell_key).collect();
+        if let Some(dir) = self.0.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&self.0, keys.join("\n"));
+        texts
+    }
 }
 
 impl CloisterScreen {
@@ -166,6 +239,11 @@ impl CloisterScreen {
             Ok(view) => self.view = view,
             Err(_) => self.notice = Some(offline()),
         }
+    }
+
+    /// Take a view read elsewhere (the app re-reads it when Realtime says it changed).
+    pub fn set_view(&mut self, view: CloisterView) {
+        self.view = view;
     }
 
     /// The backend's last view.
@@ -185,6 +263,7 @@ impl CloisterScreen {
                     .map(|f| FriendRow {
                         account: f.account.clone(),
                         name: f.display_name.clone(),
+                        cat: cat(&f.display_name, f.pose),
                         tags: [(f.host, "Host"), (f.you, "You")]
                             .into_iter()
                             .filter_map(|(on, tag)| on.then_some(tag))
@@ -199,8 +278,8 @@ impl CloisterScreen {
                         }),
                         removable: you_are_host && !f.you,
                         streak: format!("Streak {}", f.streak),
-                        latest: f.receipts.first().map(receipt_row),
-                        history: f.receipts.iter().map(receipt_row).collect(),
+                        latest: f.receipts.first().map(|r| friend_receipt(f, r)),
+                        history: f.receipts.iter().map(|r| friend_receipt(f, r)).collect(),
                         week: f.week.as_ref().map(week_row),
                     })
                     .collect(),
@@ -219,7 +298,6 @@ impl CloisterScreen {
             InvitePreview::Open {
                 friends,
                 expires_at,
-                your_display_name,
             },
         )) = &self.looking_at
         {
@@ -235,7 +313,6 @@ impl CloisterScreen {
                     })
                     .collect(),
                 expires: format!("Open until {}.", when(*expires_at, zone)),
-                your_name: your_display_name.clone(),
                 friends_see: FRIENDS_SEE,
                 never_shared: NEVER_SHARED,
             };
@@ -274,11 +351,13 @@ impl CloisterScreen {
         }
     }
 
-    /// Start a cloister as its Host. A blank name means the default one.
+    /// Start a cloister as its Host, seen by Friends as `display_name`.
     pub fn start(&mut self, account: &impl CloisterAccount, display_name: &str) {
-        let command = CloisterCommand::StartCloister {
-            display_name: name_of(display_name),
+        let Some(display_name) = name_of(display_name) else {
+            self.notice = Some(Notice::what_is_so(NAME_REQUIRED));
+            return;
         };
+        let command = CloisterCommand::StartCloister { display_name };
         self.send(account, command, |_| {
             "Your cloister has begun. You're its Host. Create an invite to bring Friends in.".into()
         });
@@ -320,14 +399,19 @@ impl CloisterScreen {
         self.notice = None;
     }
 
-    /// Accept the invite being looked at. Returns whether you joined.
+    /// Accept the invite being looked at, seen by Friends as `display_name`. Returns whether
+    /// you joined.
     pub fn join(&mut self, account: &impl CloisterAccount, display_name: &str) -> bool {
         let Some((token, _)) = self.looking_at.clone() else {
             return false;
         };
+        let Some(display_name) = name_of(display_name) else {
+            self.notice = Some(Notice::what_is_so(NAME_REQUIRED));
+            return false;
+        };
         let command = CloisterCommand::AcceptInvite {
             token,
-            display_name: name_of(display_name),
+            display_name,
         };
         let joined = self.send(account, command, |_| "You're in the cloister.".into());
         if joined {
@@ -369,6 +453,22 @@ impl CloisterScreen {
         self.send(account, command, |_| {
             format!("{name} is no longer in your cloister.")
         });
+    }
+
+    /// Ring the Bell on `friend`'s Fell Off Receipt of `date`.
+    pub fn ring(&mut self, account: &impl CloisterAccount, friend: &str, date: NaiveDate) {
+        let name = self
+            .view
+            .cloister
+            .as_ref()
+            .and_then(|c| c.friends.iter().find(|f| f.account == friend))
+            .map(|f| format!("{}'s", f.display_name))
+            .unwrap_or_else(|| "their".into());
+        let command = CloisterCommand::RingBell {
+            friend: friend.to_string(),
+            date,
+        };
+        self.send(account, command, |_| format!("You rang {name} Bell."));
     }
 
     pub fn dismiss_removal(&mut self, account: &impl CloisterAccount) {

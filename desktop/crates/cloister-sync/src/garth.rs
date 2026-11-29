@@ -9,7 +9,7 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::{CommandOutcome, Device, Error, Result};
+use crate::{CommandOutcome, Device, Error, Pose, Result};
 
 /// What `public.garth` returns.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Default)]
@@ -33,25 +33,9 @@ pub struct Cat {
     /// None until you name it.
     #[serde(default)]
     pub name: Option<String>,
+    /// The one pose the backend works out, as a Friend's Cat has in the cloister view.
     #[serde(default)]
-    pub pose: CatPose,
-}
-
-/// The pose the backend works out from what Cloister recorded, highest priority first. None
-/// is negative: after a Fell Off day the Cat is simply away.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Default)]
-#[serde(rename_all = "snake_case")]
-pub enum CatPose {
-    /// In a Deep Session right now.
-    Deep,
-    /// A Rest Day or Evening Lockdown.
-    Asleep,
-    /// Today's ritual is done.
-    Calm,
-    /// The latest Receipt is Fell Off: out of view, nothing more.
-    Away,
-    #[default]
-    Idle,
+    pub pose: Pose,
 }
 
 /// Name the account's Cat (`set_cat_name`), or clear its name with None. Rejection:
@@ -187,7 +171,7 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(garth.cat.name.as_deref(), Some("Pumpkin"));
-        assert_eq!(garth.cat.pose, CatPose::Away);
+        assert_eq!(garth.cat.pose, Pose::Away);
     }
 
     #[test]

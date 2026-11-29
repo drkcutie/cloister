@@ -2,16 +2,19 @@
 //! [`Today`]. The main window and the menu-bar item both read it; only the enforcement
 //! service (over IPC) can change what is enforced.
 
+use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use chrono::Utc;
 use cloister_app_model::{
-    devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, Blocklists,
-    BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules, SocketEnforcer,
-    Suggestion, SystemApps, Today, View,
+    devices_view, open_account, shutdown_delay, AccountRules, AppChoice, BeginForm, BellLog,
+    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
+    SocketEnforcer, Suggestion, SystemApps, Today, View,
 };
 use cloister_core::EntryKind;
-use cloister_sync::{Device, DeviceSummary, SyncHandle, SyncOptions, SyncStatus};
+use cloister_sync::{
+    CloisterView, Device, DeviceSummary, SyncEvent, SyncHandle, SyncOptions, SyncStatus,
+};
 use gpui_kit::*;
 
 /// How often the app asks the service for its Blocks. The countdown redraws every second
@@ -20,6 +23,11 @@ const REFRESH: Duration = Duration::from_secs(5);
 
 /// How often the Devices list is re-read from the backend.
 const DEVICES_EVERY: Duration = Duration::from_secs(15);
+
+/// How often the cloister view is re-read without a Realtime signal: what changes by the clock
+/// alone (a Missed Ritual's Receipt at the next Workday Start, a planned deep Slot, a Bell's
+/// window ending) isn't signalled.
+const CLOISTER_EVERY: Duration = Duration::from_secs(60);
 
 pub struct Cloister {
     today: Today<SocketEnforcer>,
@@ -31,6 +39,13 @@ pub struct Cloister {
     /// This Device's account, when the backend is configured and it is signed in.
     account: Option<Device>,
     devices: Vec<DeviceSummary>,
+    /// The account's cloister as last read, and how many times it has been read (so a window
+    /// can tell it changed). Kept here, not in a window, so a Bell is notified with every
+    /// window closed.
+    cloister: Option<(u64, CloisterView)>,
+    /// The Bells this Device has notified, across restarts.
+    bell_log: BellLog,
+    sync_events: Option<Receiver<SyncEvent>>,
     _sync: Option<SyncHandle>,
     _ticker: Task<()>,
     /// Whether the app wears Night (Evening Lockdown, Rest Days), and the settle under way.
@@ -65,12 +80,14 @@ impl Cloister {
         };
         let mut blocklists = Blocklists::new(rules).with_installed_apps(Box::new(SystemApps));
         blocklists.refresh();
+        let sync_events = account.as_ref().map(Device::events);
         let sync = account
             .as_ref()
             .map(|device| device.start_sync(SyncOptions::default()));
         let ticker = cx.spawn(async move |this, cx| {
             let mut since_refresh = Duration::ZERO;
             let mut since_devices = DEVICES_EVERY;
+            let mut since_cloister = CLOISTER_EVERY;
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 since_refresh += Duration::from_secs(1);
@@ -90,6 +107,23 @@ impl Cloister {
                                 cx.notify();
                             });
                         }
+                    }
+                }
+                since_cloister += Duration::from_secs(1);
+                let account = this.update(cx, |this, _| {
+                    let pushed = this.cloister_signalled();
+                    (pushed || since_cloister >= CLOISTER_EVERY)
+                        .then(|| this.account.clone())
+                        .flatten()
+                });
+                if let Ok(Some(device)) = account {
+                    since_cloister = Duration::ZERO;
+                    let read = cx.background_spawn(async move { device.cloister() }).await;
+                    if let Ok(view) = read {
+                        let _ = this.update(cx, |this, cx| {
+                            this.adopt_cloister(view);
+                            cx.notify();
+                        });
                     }
                 }
                 let alive = this.update(cx, |this, cx| {
@@ -126,11 +160,44 @@ impl Cloister {
             blocklists_notice: None,
             account,
             devices: Vec::new(),
+            cloister: None,
+            bell_log: BellLog::from_env(),
+            sync_events,
             _sync: sync,
             _ticker: ticker,
             night,
             _settle: None,
         }
+    }
+
+    /// Whether Realtime said the cloister changed since last asked.
+    fn cloister_signalled(&self) -> bool {
+        self.sync_events.as_ref().is_some_and(|events| {
+            events
+                .try_iter()
+                .filter(|e| *e == SyncEvent::CloisterChanged)
+                .count()
+                > 0
+        })
+    }
+
+    /// A freshly read cloister view: notify each Bell rung on your Receipts that this Device
+    /// hasn't notified yet (also those rung while the app wasn't running), and keep it for the
+    /// windows.
+    fn adopt_cloister(&mut self, view: CloisterView) {
+        let seq = self.cloister.take().map_or(0, |(seq, _)| seq);
+        for text in self.bell_log.notifications(&view) {
+            notify(&text);
+        }
+        self.cloister = Some((seq + 1, view));
+    }
+
+    /// The cloister as last read, with its read count, when it is newer than `seen`.
+    pub fn cloister_since(&self, seen: u64) -> Option<(u64, &CloisterView)> {
+        self.cloister
+            .as_ref()
+            .filter(|(seq, _)| *seq > seen)
+            .map(|(seq, view)| (*seq, view))
     }
 
     pub fn view(&self) -> View {

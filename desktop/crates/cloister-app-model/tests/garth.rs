@@ -5,7 +5,7 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use cloister_app_model::{piece_kind, CatArt, GarthAccount, GarthScreen, NoticeKind, Zone};
-use cloister_sync::{Cat, CatPose, Garth, GarthPiece, Milestone};
+use cloister_sync::{Cat, Garth, GarthPiece, Milestone, Pose};
 
 fn t(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
@@ -50,7 +50,7 @@ fn grown() -> Garth {
         ],
         cat: Cat {
             name: Some("Pumpkin".into()),
-            pose: CatPose::Calm,
+            pose: Pose::Calm,
         },
     }
 }

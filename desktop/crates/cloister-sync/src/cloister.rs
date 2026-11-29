@@ -8,30 +8,38 @@ use serde_json::json;
 
 use crate::{CommandOutcome, Device, Error, Result};
 
-/// A cloister command, in the backend's JSON form. Rejection codes: `already_in_cloister`,
+/// A cloister command, in the backend's JSON form. Rejection codes: `display_name_required`,
+/// `already_in_cloister`,
 /// `invite_invalid`, `invite_expired`, `cloister_full`, `not_a_friend`, `not_host`,
-/// `invalid_command`.
+/// `bell_not_allowed`, `bell_already_rung`, `invalid_command`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CloisterCommand {
-    /// Start a cloister and become its Host. Without a display name, the email's local part.
+    /// Start a cloister and become its Host, seen by Friends as `display_name` (1 to 40
+    /// characters; there is no default).
     StartCloister {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        display_name: Option<String>,
+        display_name: String,
     },
     /// An invite for 7 days; it shows up in [`CloisterInfo::invites`].
     CreateInvite,
     AcceptInvite {
         token: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        display_name: Option<String>,
+        display_name: String,
     },
     /// Takes effect at your next Workday Start.
     LeaveCloister,
     /// Host only; at once.
-    RemoveFriend { account: String },
+    RemoveFriend {
+        account: String,
+    },
     /// Forget "you were removed".
     DismissRemovalNotice,
+    /// Ring the Bell on a Friend's Fell Off Receipt (their account, the Receipt's date): once
+    /// per Receipt, never on a Locked In or Rest Day one.
+    RingBell {
+        friend: String,
+        date: NaiveDate,
+    },
 }
 
 /// What `public.cloister_view` returns.
@@ -40,6 +48,40 @@ pub struct CloisterView {
     pub cloister: Option<CloisterInfo>,
     /// When the Host removed you, until dismissed or you join another cloister.
     pub removed_at: Option<DateTime<Utc>>,
+    /// The Bells Friends rang on your Receipts of the last 14 days, newest first.
+    #[serde(default)]
+    pub bells: Vec<Bell>,
+}
+
+/// A Bell rung on one of your Receipts.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Bell {
+    /// The ringer's display name.
+    pub by: String,
+    /// Your Receipt's date.
+    pub date: NaiveDate,
+    pub rung_at: DateTime<Utc>,
+}
+
+/// What a Cat is doing, worked out by the backend in one derivation for a Friend's Cat in the
+/// cloister view and your own in `public.garth` (`fixtures/receipts/poses.json`), highest
+/// priority first. `Deep` is the only live signal and says nothing more about the session.
+/// None is negative: after a Fell Off day the Cat is simply away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Pose {
+    /// In a Deep Session now.
+    Deep,
+    /// A Friend rang their Bell recently.
+    Belled,
+    /// Today's ritual is done, until local midnight.
+    Calm,
+    /// A Rest Day, or Evening Lockdown.
+    Asleep,
+    /// Their latest Receipt is Fell Off: the Cat is out of view.
+    Away,
+    #[default]
+    Idle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -71,6 +113,11 @@ pub struct Friend {
     /// Their week so far, counting only what you may see.
     #[serde(default)]
     pub week: Option<WeekFigures>,
+    #[serde(default)]
+    pub pose: Pose,
+    /// The dates of their Receipts you rang the Bell on, newest first.
+    #[serde(default)]
+    pub you_rang: Vec<NaiveDate>,
 }
 
 /// One closed day of a Friend, as the cloister sees it (`fixtures/receipts`).
@@ -82,8 +129,10 @@ pub struct Receipt {
     /// None on a Rest Day.
     #[serde(default)]
     pub verdict: Option<Verdict>,
-    /// A copy key (`locked_in_3`, `fell_off_1`, `rest_day_2`...): the same for every viewer.
-    pub line: String,
+    /// The verdict's copy key (`locked_in_3`, `fell_off_1`...): the same for every viewer.
+    /// None on a Rest Day, which has no verdict.
+    #[serde(default)]
+    pub line: Option<String>,
     #[serde(default)]
     pub deep_minutes: Option<u32>,
     #[serde(default)]
@@ -132,8 +181,6 @@ pub enum InvitePreview {
     Open {
         friends: Vec<PreviewFriend>,
         expires_at: DateTime<Utc>,
-        /// The name Friends will see unless you choose another.
-        your_display_name: String,
     },
     /// The code accepting would be refused with.
     Refused { reason: String },
@@ -161,28 +208,20 @@ impl Device {
     /// Who is in the cloister `token` opens, or why it can't be joined.
     pub fn preview_invite(&self, token: &str) -> Result<InvitePreview> {
         #[derive(Deserialize)]
-        struct You {
-            display_name: String,
-        }
-        #[derive(Deserialize)]
         struct Answer {
             outcome: String,
             reason: Option<String>,
             friends: Option<Vec<PreviewFriend>>,
             expires_at: Option<DateTime<Utc>>,
-            you: Option<You>,
         }
         let v = self.rpc("invite_preview", json!({ "token": token }))?;
         let a: Answer =
             serde_json::from_value(v.clone()).map_err(|e| Error::Protocol(e.to_string()))?;
-        match (a.outcome.as_str(), a.reason, a.friends, a.expires_at, a.you) {
-            ("accepted", _, Some(friends), Some(expires_at), Some(you)) => {
-                Ok(InvitePreview::Open {
-                    friends,
-                    expires_at,
-                    your_display_name: you.display_name,
-                })
-            }
+        match (a.outcome.as_str(), a.reason, a.friends, a.expires_at) {
+            ("accepted", _, Some(friends), Some(expires_at)) => Ok(InvitePreview::Open {
+                friends,
+                expires_at,
+            }),
             ("rejected", Some(reason), ..) => Ok(InvitePreview::Refused { reason }),
             _ => Err(Error::Protocol(v.to_string())),
         }
@@ -200,7 +239,7 @@ mod tests {
             "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
             "streak": 2,
             "receipts": [
-                {"date": "2026-01-10", "rest_day": true, "line": "rest_day_2"},
+                {"date": "2026-01-10", "rest_day": true},
                 {"date": "2026-01-09", "rest_day": false, "verdict": "fell_off", "line": "fell_off_4",
                  "deep_minutes": 79, "planned_deep_minutes": 100, "ritual": "missed",
                  "shutdown_delay": true}
@@ -221,5 +260,35 @@ mod tests {
         );
         assert!(workday.shutdown_delay);
         assert_eq!(friend.week.unwrap().breaches, 3);
+        assert_eq!(friend.pose, Pose::Idle, "an older view has no pose");
+    }
+
+    #[test]
+    fn poses_and_bells_are_read_from_the_backends_view() {
+        let view: CloisterView = serde_json::from_value(json!({
+            "cloister": {"id": "c1", "created_at": "2026-01-05T09:00:00Z", "invites": [],
+              "friends": [{"account": "a1", "display_name": "Ada", "host": true, "you": false,
+                "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
+                "pose": "belled", "you_rang": ["2026-01-09"]}]},
+            "bells": [{"by": "Ben", "date": "2026-01-08", "rung_at": "2026-01-09T10:00:00Z"}],
+            "removed_at": null
+        }))
+        .unwrap();
+        let ada = &view.cloister.unwrap().friends[0];
+        assert_eq!(ada.pose, Pose::Belled);
+        assert_eq!(ada.you_rang, [NaiveDate::from_ymd_opt(2026, 1, 9).unwrap()]);
+        assert_eq!(view.bells[0].by, "Ben");
+    }
+
+    #[test]
+    fn ringing_the_bell_names_the_friend_and_the_receipts_date() {
+        let ring = CloisterCommand::RingBell {
+            friend: "a1".into(),
+            date: NaiveDate::from_ymd_opt(2026, 1, 9).unwrap(),
+        };
+        assert_eq!(
+            serde_json::to_value(&ring).unwrap(),
+            json!({"type": "ring_bell", "friend": "a1", "date": "2026-01-09"})
+        );
     }
 }

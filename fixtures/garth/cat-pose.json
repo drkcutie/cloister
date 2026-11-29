@@ -1,13 +1,13 @@
 {
   "name": "cat-pose",
-  "description": "The Cat's pose, in priority order: deep in a running Deep Session, asleep in Evening Lockdown or on a Rest Day, calm once today's ritual is done, away (never anything worse) after a Fell Off Receipt, idle otherwise.",
+  "description": "public.garth() carries the account's own Cat with its pose from the one pose derivation (the order is pinned by fixtures/receipts/poses.json): deep in a running Deep Session, calm from today's ritual until local midnight, asleep in Evening Lockdown or on a Rest Day, away (never anything worse) after a Fell Off Receipt, idle otherwise.",
   "accounts": [
     {
       "name": "ana",
       "state": {
         "blocks": [],
         "schedules": [
-          { "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+          { "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
             "slots": [
               { "starts": "09:00", "ends": "10:00", "label": "Deep work", "deep": true },
               { "starts": "10:00", "ends": "17:00", "label": "Shallow work", "deep": false }
@@ -27,11 +27,12 @@
     { "at": "2026-01-05T08:00:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "asleep" } } } },
     { "at": "2026-01-05T09:30:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "deep" } } } },
     { "at": "2026-01-05T12:00:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "idle" } } } },
-    { "at": "2026-01-05T17:30:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "asleep" } } } },
+    { "at": "2026-01-05T17:30:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "calm" } } } },
     { "at": "2026-01-07T09:30:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "deep" } } } },
     { "at": "2026-01-07T12:00:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "away" } } } },
     { "at": "2026-01-08T17:20:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "calm" } } } },
-    { "at": "2026-01-08T17:40:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "asleep" } } } },
+    { "at": "2026-01-08T17:40:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "calm" } } } },
+    { "at": "2026-01-09T01:00:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "asleep" } } } },
     { "at": "2026-01-10T12:00:00Z", "expect": { "ana": { "cat": { "name": null, "pose": "asleep" } } } }
   ]
 }

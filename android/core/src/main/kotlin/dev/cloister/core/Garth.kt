@@ -84,19 +84,25 @@ data class Cat(
 )
 
 /**
- * The pose the backend works out from what Cloister recorded, highest priority first. None is
- * negative: after a Fell Off day the Cat is simply away.
+ * The pose the backend works out from what Cloister recorded, highest priority first: the one pose
+ * derivation, for your own Cat in `public.garth()` and each Friend's in the cloister view
+ * (`fixtures/receipts/poses.json`). None is negative: after a Fell Off day the Cat is simply away.
  */
 enum class CatPose(val wire: String) {
-    /** In a Deep Session right now. */
+    /** In a Deep Session right now. It says nothing more about the session. */
     Deep("deep"),
+    /** A Friend rang their Bell recently. */
+    Belled("belled"),
+    /** Today's ritual is done, until local midnight. */
+    Calm("calm"),
     /** A Rest Day or Evening Lockdown. */
     Asleep("asleep"),
-    /** Today's ritual is done. */
-    Calm("calm"),
     /** The latest Receipt is Fell Off: out of view, nothing more. */
     Away("away"),
     Idle("idle");
+
+    /** The backend's name for it (the art key's suffix). */
+    val key: String get() = wire
 
     companion object {
         /** A pose this client doesn't know (or none) is idle. */
@@ -214,6 +220,8 @@ enum class CatArt(val key: String, val doing: String) {
     Waking("waking", "wakes and comes over"),
     /** Curling up for the night. */
     CurledUp("curled_up", "curls up for the night"),
+    /** Ears up: a Friend rang the Bell. */
+    Belled("belled", "has its ears up: a Friend rang the Bell"),
     Asleep("asleep", "is asleep"),
     Calm("calm", "is settled and calm"),
     /** Out of view. */
@@ -240,6 +248,7 @@ data class CatView(
                 CatScene.Ritual -> CatArt.CurledUp
                 CatScene.Garth -> when (cat.pose) {
                     CatPose.Deep -> CatArt.AsleepInCorner
+                    CatPose.Belled -> CatArt.Belled
                     CatPose.Asleep -> CatArt.Asleep
                     CatPose.Calm -> CatArt.Calm
                     CatPose.Away -> CatArt.Away

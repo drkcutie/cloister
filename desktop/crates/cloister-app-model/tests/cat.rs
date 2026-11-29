@@ -4,9 +4,9 @@
 use std::cell::RefCell;
 
 use cloister_app_model::{cat_view, CatAccount, CatArt, CatNameForm, CatScene, NoticeKind};
-use cloister_sync::{Cat, CatPose};
+use cloister_sync::{Cat, Pose};
 
-fn cat(name: Option<&str>, pose: CatPose) -> Cat {
+fn cat(name: Option<&str>, pose: Pose) -> Cat {
     Cat {
         name: name.map(str::to_string),
         pose,
@@ -16,7 +16,7 @@ fn cat(name: Option<&str>, pose: CatPose) -> Cat {
 #[test]
 fn the_cat_sleeps_through_a_deep_session_wakes_at_its_end_and_curls_up_at_shutdown() {
     // Whatever the backend says, each of these screens has its own pose.
-    for pose in [CatPose::Deep, CatPose::Idle, CatPose::Away] {
+    for pose in [Pose::Deep, Pose::Idle, Pose::Away] {
         let c = cat(None, pose);
         let session = cat_view(CatScene::DeepSession, &c);
         assert_eq!(session.art, CatArt::AsleepInCorner);
@@ -29,11 +29,11 @@ fn the_cat_sleeps_through_a_deep_session_wakes_at_its_end_and_curls_up_at_shutdo
 #[test]
 fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
     let cases = [
-        (CatPose::Deep, CatArt::AsleepInCorner),
-        (CatPose::Asleep, CatArt::Asleep),
-        (CatPose::Calm, CatArt::Calm),
-        (CatPose::Away, CatArt::Away),
-        (CatPose::Idle, CatArt::Idle),
+        (Pose::Deep, CatArt::AsleepInCorner),
+        (Pose::Asleep, CatArt::Asleep),
+        (Pose::Calm, CatArt::Calm),
+        (Pose::Away, CatArt::Away),
+        (Pose::Idle, CatArt::Idle),
     ];
     for (pose, art) in cases {
         assert_eq!(
@@ -46,7 +46,7 @@ fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
 
 #[test]
 fn after_a_fell_off_day_the_cat_is_simply_away_with_nothing_negative_said() {
-    let away = cat_view(CatScene::Garth, &cat(Some("Pumpkin"), CatPose::Away));
+    let away = cat_view(CatScene::Garth, &cat(Some("Pumpkin"), Pose::Away));
     assert_eq!(away.art.key(), "away");
     assert_eq!(away.description, "Pumpkin is out exploring.");
     for scene in [
@@ -55,13 +55,7 @@ fn after_a_fell_off_day_the_cat_is_simply_away_with_nothing_negative_said() {
         CatScene::Garth,
         CatScene::Kiosk,
     ] {
-        for pose in [
-            CatPose::Deep,
-            CatPose::Asleep,
-            CatPose::Calm,
-            CatPose::Away,
-            CatPose::Idle,
-        ] {
+        for pose in [Pose::Deep, Pose::Asleep, Pose::Calm, Pose::Away, Pose::Idle] {
             let view = cat_view(scene, &cat(None, pose));
             for word in ["sad", "disappointed", "hurt", "fell", "miss", "fail"] {
                 assert!(
@@ -77,10 +71,10 @@ fn after_a_fell_off_day_the_cat_is_simply_away_with_nothing_negative_said() {
 
 #[test]
 fn an_unnamed_cat_is_your_cat() {
-    let view = cat_view(CatScene::DeepSession, &cat(None, CatPose::Deep));
+    let view = cat_view(CatScene::DeepSession, &cat(None, Pose::Deep));
     assert_eq!(view.name, "Your Cat");
     assert_eq!(view.description, "Your Cat is asleep in the corner.");
-    let named = cat_view(CatScene::Ended, &cat(Some("Pumpkin"), CatPose::Idle));
+    let named = cat_view(CatScene::Ended, &cat(Some("Pumpkin"), Pose::Idle));
     assert_eq!(named.name, "Pumpkin");
     assert_eq!(named.description, "Pumpkin wakes and comes over.");
 }
@@ -122,7 +116,7 @@ fn naming_the_cat_sends_the_trimmed_name_to_the_account() {
 #[test]
 fn a_name_can_be_cleared_and_an_unchanged_name_sends_nothing() {
     let account = Fake::new();
-    let mut form = CatNameForm::open(&cat(Some("Pumpkin"), CatPose::Idle));
+    let mut form = CatNameForm::open(&cat(Some("Pumpkin"), Pose::Idle));
     assert_eq!(form.name, "Pumpkin");
     assert!(!form.is_changed());
     form.name = "   ".into();

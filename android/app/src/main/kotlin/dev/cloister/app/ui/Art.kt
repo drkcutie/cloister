@@ -97,6 +97,14 @@ private fun catParts(art: CatArt, c: CloisterColors): List<Part> {
                 Part(20f, 78f, 40f, 6f, dark, round = true),
             )
         }
+        // Sitting up, ears raised high, eyes wide: a Friend rang the Bell.
+        CatArt.Belled -> listOf(
+            Part(30f, 40f, 36f, 44f, fur, round = true),
+            Part(32f, 18f, 32f, 28f, fur, round = true),
+            Part(34f, 4f, 10f, 16f, fur), Part(52f, 4f, 10f, 16f, fur),
+            Part(40f, 28f, 5f, 5f, eye), Part(52f, 28f, 5f, 5f, eye),
+            Part(20f, 78f, 40f, 6f, dark, round = true),
+        )
         // Out of view: only its cushion, and a few paw marks leading off. Never anything worse.
         CatArt.Away -> listOf(
             Part(10f, 70f, 76f, 14f, cushion, round = true),

@@ -7,7 +7,7 @@
       {
         "id": "weekdays",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1,
           2,
           3,
@@ -76,7 +76,7 @@
             {
               "id": "weekdays",
               "time_zone": "UTC",
-              "weekdays": [
+              "days": [
                 1,
                 2,
                 3,

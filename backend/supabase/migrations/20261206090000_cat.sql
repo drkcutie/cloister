@@ -1,15 +1,18 @@
--- Your Cat (GLOSSARY "Reward", ADR 0006), pinned by fixtures/garth (cat-pose) and the
--- cloister_garth Seam 2 tests:
+-- Your Cat (GLOSSARY "Reward", ADR 0006), pinned by fixtures/receipts/poses.json,
+-- fixtures/garth (cat-pose) and the cloister_garth Seam 2 tests:
 --   set_cat_name {name}   name: a string of 1 to 40 characters (trimmed), or null or blank to
 --                         clear it.                                      invalid_cat_name
--- public.garth() gains the signed-in account's Cat: {"name", "pose"}. The pose is worked out
--- here from what Cloister recorded, never sent up by a client, and is never negative. In
--- priority order (#23's, with `away` in place of `fell_off`; `belled` joins with the Bell):
---   deep    a Deep Session is running now
---   asleep  a Rest Day or Evening Lockdown
---   calm    today's ritual is done
---   away    the latest Receipt is Fell Off: the Cat is simply out of view
---   idle    otherwise
+-- public.garth() gains the signed-in account's Cat: {"name", "pose"}. There is one pose
+-- derivation, cloister.pose (20261204090000_cat_poses_and_bells.sql), serving both the cloister
+-- view and public.garth(); it is redefined here with calm before asleep. The pose is worked out
+-- from what Cloister recorded, never sent up by a client, and is never negative. In priority
+-- order (the first that holds), pinned by fixtures/receipts/poses.json:
+--   deep    in a Deep Session now (a deep Block, or a deep Slot of the plan);
+--   belled  a Friend rang their Bell within the last 2 hours (cloister.bell_window());
+--   calm    today's (local) ritual is completed: from its completion until local midnight;
+--   asleep  a Rest Day, or Evening Lockdown (after midnight, or before the ritual is done);
+--   away    the latest Receipt (the viewer sees) is Fell Off: the Cat is simply out of view;
+--   idle    otherwise.
 -- The name lives with the account, so it is the same on every Device. Only the account
 -- itself reads it (public.accounts' row-level security); the cloister view doesn't carry it.
 
@@ -35,23 +38,48 @@ begin
 end
 $$;
 
--- The Cat's pose at `t_at` (above).
-create function cloister.cat_pose(uid uuid, t_at timestamptz) returns text
+-- The account's Cat's pose at `t_at` (above), given the latest Receipt the viewer sees (null:
+-- none). The one pose derivation.
+create or replace function cloister.pose(uid uuid, latest_receipt jsonb, t_at timestamptz) returns text
+language plpgsql stable
+set search_path = ''
+as $$
+declare
+  today date := (t_at at time zone cloister.user_time_zone(uid))::date;
+begin
+  if cloister.in_deep_session(uid, t_at) then
+    return 'deep';
+  end if;
+  if exists (select 1 from public.bells b
+             where b.recipient = uid and b.rung_at <= t_at
+               and b.rung_at > t_at - cloister.bell_window()) then
+    return 'belled';
+  end if;
+  if exists (select 1 from public.rituals r
+             where r.user_id = uid and r.date = today and r.completed_at <= t_at) then
+    return 'calm';
+  end if;
+  if cloister.lockdown(uid, t_at) is not null then
+    return 'asleep';
+  end if;
+  if latest_receipt->>'verdict' = 'fell_off' then
+    return 'away';
+  end if;
+  return 'idle';
+end
+$$;
+
+-- The account's own latest Receipt of the last 14 local days at `t_at` (null: none), as the
+-- account sees its own: what cloister.pose takes for public.garth()'s Cat.
+create function cloister.own_latest_receipt(uid uuid, t_at timestamptz) returns jsonb
 language sql stable
 set search_path = ''
 as $$
-  with z as (select cloister.user_time_zone(uid) as tz),
-  today as (select (t_at at time zone z.tz)::date as d from z)
-  select case
-    when exists (select 1 from cloister.deep_sessions(uid, t_at - interval '25 hours', t_at) s
-                 where s.starts_at <= t_at and t_at < s.ends_at) then 'deep'
-    when cloister.lockdown(uid, t_at) is not null then 'asleep'
-    when exists (select 1 from public.rituals r, today
-                 where r.user_id = uid and r.date = today.d and r.completed_at <= t_at) then 'calm'
-    when (select r.verdict from today, cloister.receipts(uid, today.d - 14, today.d, t_at) r
-          order by r.day desc limit 1) = 'fell_off' then 'away'
-    else 'idle'
-  end
+  with today as (select (t_at at time zone cloister.user_time_zone(uid))::date as d)
+  select jsonb_build_object('rest_day', r.rest_day, 'verdict', r.verdict)
+  from today, cloister.receipts(uid, today.d - 13, today.d, t_at) r
+  order by r.day desc
+  limit 1
 $$;
 
 -- The signed-in user's own Garth with their Cat, at server time. It runs as the caller and
@@ -65,6 +93,9 @@ as $$
                    || jsonb_build_object('cat', jsonb_build_object(
                         'name', (select a.cat_name from public.accounts a
                                  where a.user_id = (select auth.uid())),
-                        'pose', cloister.cat_pose((select auth.uid()), cloister.server_now())))
+                        'pose', cloister.pose((select auth.uid()),
+                                              cloister.own_latest_receipt((select auth.uid()),
+                                                                          cloister.server_now()),
+                                              cloister.server_now())))
          end
 $$;

@@ -5,7 +5,7 @@
     "blocks": [],
     "schedules": [
       {
-        "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5], "starts": "08:00", "ends": "17:00",
+        "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "08:00", "ends": "17:00",
         "slots": [
           { "starts": "08:00", "ends": "11:00", "label": "Deep work", "deep": true },
           { "starts": "11:00", "ends": "12:00", "label": "Email and chat", "deep": false }
@@ -26,7 +26,7 @@
     {
       "server_time": "2026-01-05T07:00:00Z",
       "command": {
-        "type": "put_schedule", "schedule_id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5],
+        "type": "put_schedule", "schedule_id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5],
         "starts": "08:00", "ends": "17:00",
         "slots": [{ "starts": "11:00", "ends": "12:00", "label": "Email and chat", "deep": false }]
       },
@@ -46,7 +46,7 @@
           ],
           "schedules": [
             {
-              "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5], "starts": "08:00", "ends": "17:00",
+              "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5], "starts": "08:00", "ends": "17:00",
               "slots": [{ "starts": "11:00", "ends": "12:00", "label": "Email and chat", "deep": false }]
             }
           ]

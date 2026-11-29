@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 // --- Sign-in -----------------------------------------------------------------------------
 
 @Composable
-fun SignInScreen(device: Device, configured: Boolean, actions: Actions) {
+fun SignInScreen(device: Device, configured: Boolean, actions: Actions, inviteHeld: Boolean = false) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
     var email by rememberSaveable { mutableStateOf("") }
@@ -57,6 +57,7 @@ fun SignInScreen(device: Device, configured: Boolean, actions: Actions) {
             style = Type.body, color = c.ink2,
         )
         if (!configured) Notice("This build has no backend key. Build with -Pcloister.anonKey=... to sign in.")
+        if (inviteHeld) Notice("Invite kept. Sign in, and it opens in Cloister, with who's in before you accept.", recorded = true)
         LineField(email, { email = it.trim() }, "Email", keyboard = KeyboardOptions(keyboardType = KeyboardType.Email))
         if (!sent) {
             CommitButton("Send sign-in email", enabled = configured && "@" in email) {

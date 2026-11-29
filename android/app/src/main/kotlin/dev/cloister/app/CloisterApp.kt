@@ -2,6 +2,8 @@ package dev.cloister.app
 
 import android.app.Application
 import android.os.Build
+import dev.cloister.app.cloister.CloisterFeed
+import dev.cloister.app.cloister.InviteHold
 import dev.cloister.app.enforce.AndroidClock
 import dev.cloister.app.enforce.Enforcer
 import dev.cloister.sync.Device
@@ -10,6 +12,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Holds the one [Device] and starts enforcement for the life of the process. */
 class CloisterApp : Application() {
@@ -21,6 +24,13 @@ class CloisterApp : Application() {
     /** The Garth as last read, celebrations owed on this phone, and its sound. */
     lateinit var rewards: Rewards
         private set
+    lateinit var cloister: CloisterFeed
+        private set
+    /** An invite opened before signing in (or before the cloister screen), until it is looked up. */
+    lateinit var inviteHold: InviteHold
+        private set
+    /** Set when an invite link or a Bell notification opened the app: show the cloister. */
+    val openCloister = MutableStateFlow(false)
 
     /** False when the build has no backend key (the app still enforces its cached state). */
     val configured get() = BuildConfig.ANON_KEY.isNotEmpty()
@@ -35,6 +45,9 @@ class CloisterApp : Application() {
         enforcer = Enforcer(this, device, scope)
         rewards = Rewards(this, device)
         enforcer.start()
+        cloister = CloisterFeed(this, device)
+        cloister.start(scope)
+        inviteHold = InviteHold(File(filesDir, "held-invite"))
     }
 
     companion object {

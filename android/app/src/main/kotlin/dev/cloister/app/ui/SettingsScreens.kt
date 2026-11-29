@@ -50,7 +50,6 @@ import dev.cloister.sync.CommandOutcome
 import dev.cloister.sync.Device
 import dev.cloister.sync.DeviceSummary
 import dev.cloister.sync.GarthSharing
-import dev.cloister.sync.cloisterFriends
 import dev.cloister.sync.devices
 import dev.cloister.sync.garthSharing
 import dev.cloister.sync.setCatName
@@ -74,6 +73,7 @@ private suspend fun Device.say(command: Command, offline: String, accepted: (Sta
 @Composable
 fun SettingsScreen(
     device: Device, now: EnforcementNow, version: Long, actions: Actions, rewards: Rewards,
+    cloister: CloisterParts,
     openFriendGarth: (CloisterFriend) -> Unit,
 ) {
     val c = LocalColors.current
@@ -105,7 +105,7 @@ fun SettingsScreen(
         when (open) {
             SettingsSection.Workday -> WorkdayPage(device, state, serverNow)
             SettingsSection.Blocking -> BlockingPage(device, state, serverNow)
-            SettingsSection.Cloister -> CloisterPage(device, openFriendGarth)
+            SettingsSection.Cloister -> CloisterPage(device, cloister, openFriendGarth)
             SettingsSection.CatAndGarth -> CatAndGarthPage(device, rewards, version)
             SettingsSection.DevicesAndAccount -> DevicesAndAccountPage(device, now, version, actions)
         }
@@ -359,29 +359,20 @@ private fun QuitSocial(ends: Instant?, start: () -> Unit) {
 // --- Cloister --------------------------------------------------------------------------------
 
 @Composable
-private fun CloisterPage(device: Device, openFriendGarth: (CloisterFriend) -> Unit) {
+private fun CloisterPage(device: Device, cloister: CloisterParts, openFriendGarth: (CloisterFriend) -> Unit) {
     val c = LocalColors.current
     val scope = rememberCoroutineScope()
-    var friends by remember { mutableStateOf<List<CloisterFriend>?>(null) }
     var sharing by remember { mutableStateOf(GarthSharing()) }
     var notice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val offline = "Offline, still enforcing. Sharing your Garth needs a connection."
     LaunchedEffect(Unit) {
-        runCatching { friends = device.cloisterFriends(); sharing = device.garthSharing() }.onFailure { notice = offline to false }
+        runCatching { sharing = device.garthSharing() }.onFailure { notice = offline to false }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Friends", style = Type.heading, color = c.ink)
-        val list = friends
-        when {
-            list == null -> {}
-            list.isEmpty() -> Text("You aren't in a cloister.", style = Type.detail, color = c.ink2)
-            else -> for (f in list) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (f.you) "${f.displayName} (you)" else f.displayName, style = Type.body, color = c.ink, modifier = Modifier.weight(1f))
-                    // A name opens a Garth only while its Friend shares it: one at a time, never side by side.
-                    if (!f.you && f.account in sharing.friends) TextAction("Open their Garth") { openFriendGarth(f) }
-                }
-            }
+    // The cloister's Friends, managed as on the Cloister tab. A name opens a Garth only while its
+    // Friend shares it: one at a time, never side by side.
+    CloisterBody(device, cloister.feed, cloister.hold, friendsOnly = true) { f ->
+        if ("You" !in f.tags && f.account in sharing.friends) {
+            TextAction("Open their Garth") { openFriendGarth(CloisterFriend(f.account, f.name, you = false)) }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

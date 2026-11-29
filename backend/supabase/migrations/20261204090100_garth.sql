@@ -195,8 +195,7 @@ as $$
     'receipts', coalesce((
       select jsonb_agg(case
                when r.rest_day then jsonb_build_object(
-                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true,
-                 'line', cloister.receipt_line(m.user_id, r.day, 'rest_day'))
+                 'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', true)
                else jsonb_build_object(
                  'date', to_char(r.day, 'YYYY-MM-DD'), 'rest_day', false,
                  'verdict', r.verdict,

@@ -43,6 +43,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cloister" android:host="auth" />
             </intent-filter>
+            <!-- An invite link: cloister://join/<token>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cloister" android:host="join" />
+            </intent-filter>
         </activity>
 
         <!-- DNS filter: only the fake resolver address is routed into the tun. -->

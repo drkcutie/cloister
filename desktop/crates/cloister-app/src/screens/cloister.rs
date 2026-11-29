@@ -1,13 +1,17 @@
 //! Cloister: your cloister and its Friends. Outside one, start a cloister (becoming its Host)
 //! or join with a pasted code, seeing who's in and what Friends see before accepting. Inside,
-//! every Friend with their latest verdict, its line, their Streak,
-//! the weekly view, each Friend's Receipt history, the invite to copy, leaving (at your next
-//! Workday Start) and, for the Host, removal. A Friend who shares their Garth has a name that
-//! opens it. The backend decides everything; the view logic is in cloister-app-model.
+//! every Friend as their Cat (placeholder art keyed by pose) with their latest verdict, its
+//! line, their Streak, the weekly view, each Friend's Receipt history with the Bell on their
+//! Fell Off Receipts, the invite to copy, leaving (at your next Workday Start) and, for the
+//! Host, removal. A Friend who shares their Garth has a name that opens it. It updates live:
+//! the app re-reads the view when Realtime says the cloister changed, and every minute. The
+//! backend decides everything; the view logic is in cloister-app-model.
 
 use cloister_app_model::{
-    CloisterPage, FriendGarth, FriendRow, InviteHold, Notice, ReceiptRow, ReceiptVerdict,
+    BellState, CatRow, CloisterPage, FriendGarth, FriendRow, InviteHold, Notice, ReceiptRow,
+    ReceiptVerdict,
 };
+use cloister_sync::Pose;
 use gpui_kit::component::input::Input;
 use gpui_kit::*;
 
@@ -76,6 +80,16 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     if this.cloister.read(cx).account().is_none() {
         return render_signed_out(this, column, &p, cx);
     }
+    // Live: take the shared view whenever the app has read a newer one.
+    let newer = this
+        .cloister
+        .read(cx)
+        .cloister_since(this.cloister_seen)
+        .map(|(seq, view)| (seq, view.clone()));
+    if let Some((seq, view)) = newer {
+        this.cloister_seen = seq;
+        this.cloister_screen.set_view(view);
+    }
     let zone = this.cloister.read(cx).today().zone();
     match this.cloister_screen.page(&zone) {
         CloisterPage::Outside { removed } => column
@@ -85,14 +99,16 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                     .items_center()
                     .gap(space::S4)
                     .child(ui::notice(&p, &Notice::what_is_so(text)))
-                    .child(button(&p, "dismiss-removal", "Dismiss", false).on_click(
-                        cx.listener(|this, _, _, cx| {
-                            if let Some(device) = this.cloister.read(cx).account().cloned() {
-                                this.cloister_screen.dismiss_removal(&device);
-                            }
-                            cx.notify();
-                        }),
-                    ))
+                    .child(
+                        button(&p, "dismiss-removal", "Dismiss", false).on_click(cx.listener(
+                            |this, _, _, cx| {
+                                if let Some(device) = this.cloister.read(cx).account().cloned() {
+                                    this.cloister_screen.dismiss_removal(&device);
+                                }
+                                cx.notify();
+                            },
+                        )),
+                    )
             }))
             .child(
                 ui::card(&p, "1", "Start a cloister").child(
@@ -102,31 +118,37 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .gap(space::S3)
                         .child(label(
                             &p,
-                            "You become its Host. Choose the name your Friends see, or leave it blank for the one from your email.",
+                            "You become its Host. Choose the name your Friends will see.",
                         ))
                         .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
-                        .child(button(&p, "start-cloister", "Start a cloister", true).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                let name = this.cloister_name.read(cx).value().to_string();
-                                if let Some(device) = this.cloister.read(cx).account().cloned() {
-                                    this.cloister_screen.start(&device, &name);
-                                }
-                                cx.notify();
-                            }),
-                        )),
+                        .child(
+                            button(&p, "start-cloister", "Start a cloister", true).on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    let name = this.cloister_name.read(cx).value().to_string();
+                                    if let Some(device) = this.cloister.read(cx).account().cloned()
+                                    {
+                                        this.cloister_screen.start(&device, &name);
+                                    }
+                                    cx.notify();
+                                }),
+                            ),
+                        ),
                 ),
             )
             .child(join_card(this, &p, cx)),
         CloisterPage::Preview {
             friends,
             expires,
-            your_name,
             friends_see,
             never_shared,
         } => column.child(
             ui::card(&p, "", "Join this cloister")
                 .child(ui::eyebrow(&p, "Who's in"))
-                .children(friends.into_iter().map(|f| Type::Body.apply(div()).child(f)))
+                .children(
+                    friends
+                        .into_iter()
+                        .map(|f| Type::Body.apply(div()).child(f)),
+                )
                 .child(label(&p, expires))
                 .child(ui::eyebrow(&p, "Here's exactly what Friends see about you"))
                 .children(
@@ -134,31 +156,38 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .iter()
                         .map(|line| Type::Body.apply(div()).child(*line)),
                 )
-                .child(Type::Body.apply(div()).text_color(p.ink_2).child(never_shared))
-                .child(label(
-                    &p,
-                    format!("Friends will see you as \"{your_name}\" unless you choose another name."),
-                ))
+                .child(
+                    Type::Body
+                        .apply(div())
+                        .text_color(p.ink_2)
+                        .child(never_shared),
+                )
+                .child(label(&p, "Choose the name your Friends will see."))
                 .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
                 .child(
                     div()
                         .flex()
                         .gap(space::S3)
-                        .child(button(&p, "accept-invite", "Join", true).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                let name = this.cloister_name.read(cx).value().to_string();
-                                if let Some(device) = this.cloister.read(cx).account().cloned() {
-                                    this.cloister_screen.join(&device, &name);
-                                }
-                                cx.notify();
-                            },
-                        )))
-                        .child(button(&p, "cancel-join", "Not now", false).on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.cloister_screen.cancel_join();
-                                cx.notify();
-                            }),
-                        )),
+                        .child(
+                            button(&p, "accept-invite", "Join", true).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    let name = this.cloister_name.read(cx).value().to_string();
+                                    if let Some(device) = this.cloister.read(cx).account().cloned()
+                                    {
+                                        this.cloister_screen.join(&device, &name);
+                                    }
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                        .child(
+                            button(&p, "cancel-join", "Not now", false).on_click(cx.listener(
+                                |this, _, _, cx| {
+                                    this.cloister_screen.cancel_join();
+                                    cx.notify();
+                                },
+                            )),
+                        ),
                 ),
         ),
         CloisterPage::Inside {
@@ -167,48 +196,59 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             you_are_host,
             count,
         } => {
-            let history_card = receipts_card(&p, &friends);
+            let history_card = receipts_card(&p, &friends, cx);
             let week_card = week_card(&p, &friends);
-            let rows = friends.into_iter().map(|f| {
-                let account = f.account.clone();
-                div()
-                    .min_h(px(56.))
-                    .py(space::S2)
-                    .flex()
-                    .justify_between()
-                    .items_center()
-                    .gap(space::S4)
-                    .border_b_1()
-                    .border_color(p.line)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(space::S1)
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(space::S2)
-                                    .child(friend_name(this, &p, &f, cx))
-                                    .children(f.tags.iter().map(|t| ui::tag(&p, t))),
-                            )
-                            .child(label(&p, f.streak.clone()))
-                            .children(f.latest.as_ref().map(|r| latest_receipt(&p, r)))
-                            .children(f.leaving.map(|l| label(&p, l))),
-                    )
-                    .children(f.removable.then(|| {
-                        button(&p, format!("remove-{account}"), "Remove", false).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                if let Some(device) = this.cloister.read(cx).account().cloned() {
-                                    this.cloister_screen.remove(&device, &account);
-                                }
-                                cx.notify();
-                            }),
+            let rows = friends
+                .into_iter()
+                .map(|f| {
+                    let account = f.account.clone();
+                    div()
+                        .min_h(px(56.))
+                        .py(space::S2)
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .gap(space::S4)
+                        .border_b_1()
+                        .border_color(p.line)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(space::S4)
+                                .child(cat_art(&p, &f.cat))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(space::S1)
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(space::S2)
+                                                .child(friend_name(this, &p, &f, cx))
+                                                .children(f.tags.iter().map(|t| ui::tag(&p, t))),
+                                        )
+                                        .child(label(&p, f.streak.clone()))
+                                        .child(label(&p, f.cat.caption.clone()))
+                                        .children(f.latest.as_ref().map(|r| latest_receipt(&p, r)))
+                                        .children(f.leaving.map(|l| label(&p, l))),
+                                ),
                         )
-                    }))
-            })
-            .collect::<Vec<_>>();
+                        .children(f.removable.then(|| {
+                            button(&p, format!("remove-{account}"), "Remove", false).on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    if let Some(device) = this.cloister.read(cx).account().cloned()
+                                    {
+                                        this.cloister_screen.remove(&device, &account);
+                                    }
+                                    cx.notify();
+                                }),
+                            )
+                        }))
+                })
+                .collect::<Vec<_>>();
             let invite_card = ui::card(&p, "", "Bring a Friend in").child(match invite {
                 Some(invite) => {
                     let share = invite.share_text.clone();
@@ -279,6 +319,56 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     }
 }
 
+/// Placeholder art for a Friend's Cat, keyed by pose (`cat.art`): a head with two ears, raised
+/// when belled, and a mark for the pose. The designed Cat replaces this without other changes.
+fn cat_art(p: &Palette, cat: &CatRow) -> Div {
+    let (mark, ears_up, faded) = match cat.pose {
+        Pose::Deep => ("\u{2026}", false, false),
+        Pose::Belled => ("!", true, false),
+        Pose::Asleep => ("z", false, false),
+        Pose::Calm => ("~", false, false),
+        Pose::Away => ("", false, true),
+        Pose::Idle => ("\u{b7}", false, false),
+    };
+    let ear = || {
+        div()
+            .size(px(10.))
+            .flex_none()
+            .bg(if faded { p.line } else { p.brass_tint })
+            .border_1()
+            .border_color(if faded { p.line } else { p.brass })
+    };
+    div()
+        .w(px(44.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_center()
+        .child(
+            div()
+                .w(px(36.))
+                .flex()
+                .justify_between()
+                .mb(if ears_up { px(2.) } else { px(-3.) })
+                .child(ear())
+                .child(ear()),
+        )
+        .child(
+            Type::Body
+                .apply(div())
+                .size(px(36.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if faded { p.line } else { p.brass })
+                .bg(if faded { p.line } else { p.brass_tint })
+                .text_color(p.ink)
+                .child(mark),
+        )
+}
+
 /// A Friend's name. While they share their Garth with you it opens it, alone on the screen
 /// and only to look at (ADR 0006); otherwise it is just their name.
 fn friend_name(
@@ -318,13 +408,35 @@ fn latest_receipt(p: &Palette, r: &ReceiptRow) -> Div {
             format!("{} · {}", r.verdict.label(), r.date),
             r.verdict == ReceiptVerdict::LockedIn,
         ))
-        .child(label(p, r.line))
+        .children(r.line.map(|line| label(p, line)))
 }
 
-fn receipt_line(p: &Palette, r: &ReceiptRow) -> Div {
+/// The Bell on a Friend's Fell Off Receipt: a button until you ring it, then a note.
+fn bell(p: &Palette, account: &str, r: &ReceiptRow, cx: &mut Context<MainView>) -> Option<Div> {
+    match r.bell {
+        BellState::None => None,
+        BellState::Rung => Some(label(p, "You rang the Bell")),
+        BellState::Ring => {
+            let (account, day) = (account.to_string(), r.day);
+            Some(div().child(
+                button(p, format!("ring-{account}-{day}"), "Ring the Bell", false).on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        if let Some(device) = this.cloister.read(cx).account().cloned() {
+                            this.cloister_screen.ring(&device, &account, day);
+                        }
+                        cx.notify();
+                    }),
+                ),
+            ))
+        }
+    }
+}
+
+fn receipt_line(p: &Palette, account: &str, r: &ReceiptRow, cx: &mut Context<MainView>) -> Div {
     div()
         .py(space::S1)
         .flex()
+        .items_center()
         .gap(space::S4)
         .child(div().w(px(96.)).flex_none().child(label(p, r.date.clone())))
         .child(
@@ -337,13 +449,14 @@ fn receipt_line(p: &Palette, r: &ReceiptRow) -> Div {
                     r.verdict.label(),
                     r.verdict == ReceiptVerdict::LockedIn,
                 ))
-                .child(label(p, r.line))
+                .children(r.line.map(|line| label(p, line)))
                 .children((!r.details.is_empty()).then(|| label(p, r.details.join(" · ")))),
         )
+        .children(bell(p, account, r, cx))
 }
 
 /// Each Friend's recent Receipts, newest first.
-fn receipts_card(p: &Palette, friends: &[FriendRow]) -> Div {
+fn receipts_card(p: &Palette, friends: &[FriendRow], cx: &mut Context<MainView>) -> Div {
     ui::card(p, "", "Receipts").child(div().flex().flex_col().gap(space::S4).children(
         friends.iter().map(|f| {
             div()
@@ -356,7 +469,12 @@ fn receipts_card(p: &Palette, friends: &[FriendRow]) -> Div {
                         label(p, "No Receipt yet. One posts when a day of theirs closes.")
                     }),
                 )
-                .children(f.history.iter().map(|r| receipt_line(p, r)))
+                .children(
+                    f.history
+                        .iter()
+                        .map(|r| receipt_line(p, &f.account, r, cx))
+                        .collect::<Vec<_>>(),
+                )
         }),
     ))
 }

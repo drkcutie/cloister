@@ -1,10 +1,15 @@
 //! Your Cat (GLOSSARY "Reward", ADR 0006): the companion who lives in your Garth. It responds
 //! to what you did and never to what you didn't: no pose is negative, and after a Fell Off day
-//! or a Breach it is simply asleep or away. The backend works out its pose (`public.garth`);
+//! or a Breach it is simply asleep or away. The backend works out its pose in one derivation
+//! (`public.garth` for yours, the cloister view for each Friend's, `fixtures/receipts/poses.json`);
 //! some screens have a pose of their own. The skin draws placeholder art from [`CatArt::key`],
 //! so the commissioned art can drop in by the same keys.
+//!
+//! Each Friend appears in the cloister as their Cat ([`cat`]), in the pose the backend worked
+//! out. The art is placeholder for now, keyed by pose, so the designed Cat can be dropped in
+//! without changing any logic. After a Fell Off day it is simply out of view.
 
-use cloister_sync::{Cat, CatPose, Device};
+use cloister_sync::{Cat, Device, Pose};
 
 use crate::notice::Notice;
 
@@ -33,6 +38,8 @@ pub enum CatArt {
     Waking,
     /// Curling up for the night.
     CurledUp,
+    /// Ears up: a Friend rang the Bell.
+    Belled,
     Asleep,
     Calm,
     /// Out of view.
@@ -46,6 +53,7 @@ impl CatArt {
             CatArt::AsleepInCorner => "asleep_in_corner",
             CatArt::Waking => "waking",
             CatArt::CurledUp => "curled_up",
+            CatArt::Belled => "belled",
             CatArt::Asleep => "asleep",
             CatArt::Calm => "calm",
             CatArt::Away => "away",
@@ -78,17 +86,19 @@ pub fn cat_view(scene: CatScene, cat: &Cat) -> CatView {
         (CatScene::DeepSession, _) => CatArt::AsleepInCorner,
         (CatScene::Ended, _) => CatArt::Waking,
         (CatScene::Kiosk, _) => CatArt::CurledUp,
-        (CatScene::Garth, CatPose::Deep) => CatArt::AsleepInCorner,
-        (CatScene::Garth, CatPose::Asleep) => CatArt::Asleep,
-        (CatScene::Garth, CatPose::Calm) => CatArt::Calm,
-        (CatScene::Garth, CatPose::Away) => CatArt::Away,
-        (CatScene::Garth, CatPose::Idle) => CatArt::Idle,
+        (CatScene::Garth, Pose::Deep) => CatArt::AsleepInCorner,
+        (CatScene::Garth, Pose::Belled) => CatArt::Belled,
+        (CatScene::Garth, Pose::Asleep) => CatArt::Asleep,
+        (CatScene::Garth, Pose::Calm) => CatArt::Calm,
+        (CatScene::Garth, Pose::Away) => CatArt::Away,
+        (CatScene::Garth, Pose::Idle) => CatArt::Idle,
     };
     let name = cat.name.clone().unwrap_or_else(|| "Your Cat".to_string());
     let doing = match art {
         CatArt::AsleepInCorner => "is asleep in the corner",
         CatArt::Waking => "wakes and comes over",
         CatArt::CurledUp => "curls up for the night",
+        CatArt::Belled => "has its ears up: a Friend rang the Bell",
         CatArt::Asleep => "is asleep",
         CatArt::Calm => "is settled and calm",
         CatArt::Away => "is out exploring",
@@ -161,5 +171,42 @@ impl CatNameForm {
                 Notice::what_is_so("The backend can't be reached. Your Cat's name stays as it was.")
             }
         }
+    }
+}
+
+/// A Friend's Cat as the screen shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatRow {
+    pub pose: Pose,
+    /// The art's key: `cat-deep`, `cat-belled`, `cat-asleep`, `cat-calm`, `cat-away`, `cat-idle`.
+    pub art: &'static str,
+    /// "Ada's Cat: in a Deep Session"
+    pub caption: String,
+}
+
+/// What a pose says, in a few words. `Deep` says nothing more about the session.
+pub fn pose_words(pose: Pose) -> &'static str {
+    match pose {
+        Pose::Deep => "in a Deep Session",
+        Pose::Belled => "ears up, someone rang the Bell",
+        Pose::Asleep => "asleep",
+        Pose::Calm => "calm, the day is closed",
+        Pose::Away => "out of view",
+        Pose::Idle => "around",
+    }
+}
+
+pub fn cat(name: &str, pose: Pose) -> CatRow {
+    CatRow {
+        pose,
+        art: match pose {
+            Pose::Deep => "cat-deep",
+            Pose::Belled => "cat-belled",
+            Pose::Asleep => "cat-asleep",
+            Pose::Calm => "cat-calm",
+            Pose::Away => "cat-away",
+            Pose::Idle => "cat-idle",
+        },
+        caption: format!("{name}'s Cat: {}", pose_words(pose)),
     }
 }

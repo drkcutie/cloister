@@ -33,11 +33,14 @@ pub use blocklists::{
     site_input, takes_effect, title, AppChoice, Blocklists, BlocklistsView, EntryView, ListView,
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
-pub use cat::{cat_view, CatAccount, CatArt, CatNameForm, CatScene, CatView, CAT_NAME_MAX};
+pub use cat::{
+    cat, cat_view, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene, CatView,
+    CAT_NAME_MAX,
+};
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{
-    cloister_refusal, parse_invite, CloisterAccount, CloisterPage, CloisterScreen, FriendRow,
-    InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
+    cloister_refusal, parse_invite, BellLog, CloisterAccount, CloisterPage, CloisterScreen,
+    FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
 };
 pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP_MINUTES};
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
@@ -52,7 +55,9 @@ pub use onboarding::{
     day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
     OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
 };
-pub use receipts::{receipt_row, verdict_line, week_row, ReceiptRow, ReceiptVerdict, WeekRow};
+pub use receipts::{
+    receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
+};
 pub use ritual::{
     deep_hours_this_week, shutdown_delay, shutdown_warning, use_shutdown_delay, warning_text,
     DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,

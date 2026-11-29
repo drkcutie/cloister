@@ -11,7 +11,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "Mars/Olympus",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -29,7 +29,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           8
         ],
         "starts": "08:00",
@@ -47,7 +47,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           0
         ],
         "starts": "08:00",
@@ -65,7 +65,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1,
           1
         ],
@@ -84,7 +84,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "8:00",
@@ -102,7 +102,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "17:00",
@@ -120,7 +120,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -138,7 +138,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -163,7 +163,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -188,7 +188,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -213,7 +213,7 @@
         "type": "put_schedule",
         "schedule_id": "x",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -244,7 +244,7 @@
         "type": "put_schedule",
         "schedule_id": "mornings",
         "time_zone": "Asia/Manila",
-        "weekdays": [
+        "days": [
           1
         ],
         "starts": "08:00",
@@ -266,7 +266,7 @@
             {
               "id": "mornings",
               "time_zone": "Asia/Manila",
-              "weekdays": [
+              "days": [
                 1
               ],
               "starts": "08:00",
@@ -290,7 +290,7 @@
         "type": "put_schedule",
         "schedule_id": "weekends",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           6,
           7,
           1
@@ -310,7 +310,7 @@
         "type": "put_schedule",
         "schedule_id": "weekends",
         "time_zone": "UTC",
-        "weekdays": [
+        "days": [
           6,
           7
         ],
@@ -326,7 +326,7 @@
             {
               "id": "mornings",
               "time_zone": "Asia/Manila",
-              "weekdays": [
+              "days": [
                 1
               ],
               "starts": "08:00",
@@ -343,7 +343,7 @@
             {
               "id": "weekends",
               "time_zone": "UTC",
-              "weekdays": [
+              "days": [
                 6,
                 7
               ],

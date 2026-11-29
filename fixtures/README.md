@@ -109,7 +109,7 @@ A blocked domain always covers its subdomains, so `youtube.com` in the set block
   ],
   "schedules": [
     {
-      "id": "weekdays", "time_zone": "UTC", "weekdays": [1, 2, 3, 4, 5],
+      "id": "weekdays", "time_zone": "UTC", "days": [1, 2, 3, 4, 5],
       "starts": "08:00", "ends": "17:00",
       "slots": [ { "starts": "08:00", "ends": "11:00", "label": "Deep work", "deep": true } ]
     }
@@ -118,7 +118,8 @@ A blocked domain always covers its subdomains, so `youtube.com` in the set block
 ```
 
 - Day Plans are sorted by `date`, their Slots by start; Schedules by `id`, their Slots by start
-  and `weekdays` ascending (ISO: 1 = Monday ... 7 = Sunday). Labels are trimmed.
+  and `days` ascending (ISO: 1 = Monday ... 7 = Sunday). Labels are trimmed. Before the rename
+  `days` was `weekdays`; every engine still reads that name in state and in `put_schedule`.
 - A Day Plan's `starts_at`/`ends_at` are the Workday's bounds. Without settings they are given with the
   plan; with settings they must match them (see **Settings and Evening Lockdown**).
 - `planned_deep_minutes` is the total length of the deep Slots, in minutes.
@@ -210,7 +211,7 @@ Entries and removals are sorted by `(blocklist, kind, entry)` in byte order (`ap
 | `cancel_block` | `block_id` | Always rejected: a Block can't be cancelled. |
 | `record_depth_rating` | `block_id`, `rating` | Records a Deep Session's Depth Rating (1 to 5), once, at or after its end. `block_id` may be a deep Slot's id. |
 | `write_day_plan` | `date`, `starts_at`, `ends_at`, `slots` (each `id`, `starts_at`, `ends_at`, `label`, `deep` (default `false`)) | Saves the Day Plan for `date`, replacing a saved one. Depth Ratings of unchanged Slots are kept. |
-| `put_schedule` | `schedule_id`, `time_zone`, `weekdays`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
+| `put_schedule` | `schedule_id`, `time_zone`, `days`, `starts`, `ends`, `slots` (each `starts`, `ends`, `label`, `deep` (default `false`)) | Creates or replaces a Schedule. If today (in the old Schedule's time zone) runs on the old Schedule with no saved plan and its plan hasn't ended, that plan is first saved as today's Day Plan when it has started, or when the new Schedule would give today fewer Planned Deep Minutes (none if it no longer covers today). So a change never cuts today's deep time; it applies from the next day. |
 | `add_blocklist_entry` | `blocklist` (optional), `kind` (`domain` or `app`), `entry` | Adds to a Blocklist; without `blocklist`, to the catalog's `default_blocklist` (Social). Applies immediately, also to running Blocks. Cancels a removal of the same entry. Adding an entry already listed changes nothing. There is no move: moving an entry is an addition to the new list (now) plus a removal from the old one (tomorrow). |
 | `remove_blocklist_entry` | `blocklist`, `kind`, `entry` | Stores a removal that takes effect at the next day boundary. Removing an entry whose removal is pending changes nothing (the date stays). |
 | `opt_out_of_blocklist` | `blocklist` | Distraction List categories only. From the next day boundary, new Blocks leave the category out. A running Block keeps it. |
@@ -413,8 +414,12 @@ has recorded (ADR 0004), so there is one implementation and one runner:
       "viewer": "ana",                      // whose cloister view is read
       "records": { "ana": { ... } },        // optional: records reaching the backend now (State form, e.g. a late
                                             // Deep Session or a ritual completion queued offline), kept for later steps
+      "ring": [                             // optional: Bells rung at `at` by command (ring_bell), before the view is
+        { "by": "ben", "friend": "ana", "date": "2026-01-12", "reason": null } ],   // read; reason: the refusal, or null
+      "bells": [ ... ],                     // optional: the Bells on the viewer's own Receipts, compared exactly
       "expect": {                           // every Friend in the cloister, by name
-        "ana": { "streak": 6, "receipts": [ ... ], "week": { ... } }
+        "ana": { "streak": 6, "receipts": [ ... ], "week": { ... },
+                 "pose": "away", "you_rang": ["2026-01-12"] }
       } }
   ]
 }
@@ -429,7 +434,7 @@ stand for planned deep time that wasn't done).
 ```json
 { "date": "2026-01-05", "rest_day": false, "verdict": "locked_in", "line": "locked_in_3",
   "deep_minutes": 80, "planned_deep_minutes": 100, "ritual": "completed", "shutdown_delay": false }
-{ "date": "2026-01-10", "rest_day": true, "line": "rest_day_2" }
+{ "date": "2026-01-10", "rest_day": true }
 ```
 
 - A Receipt exists for each local date of the Friend once it has closed, under the Friend's own Workdays, settings
@@ -441,10 +446,11 @@ stand for planned deep time that wasn't done).
   the rest of its day. `planned_deep_minutes` is the saved Day Plan's, else the Schedule's for the date, else 0.
 - `verdict`: `locked_in` when `planned_deep_minutes >= 1`, `deep_minutes >= 80%` of it and the ritual was
   completed; otherwise `fell_off`. A client shows "nothing planned" when `planned_deep_minutes` is 0.
-- `line` is a copy key from a fixed set, chosen from (account, date) so every viewer sees the same one:
-  `locked_in_1` to `locked_in_6`, `fell_off_1` to `fell_off_6`, `rest_day_1` to `rest_day_4`. The wording lives in
-  each client's copy layer and is about the day, never the person. Scenarios leave `line` out; the runner checks it
-  is a key of the Receipt's kind and the same for every viewer and step while the verdict stays.
+- `line` (Workday Receipts only: a Rest Day has no verdict, so no line) is a copy key from a fixed set for the
+  verdict, chosen from (account, date) so every viewer sees the same one: `locked_in_1` to `locked_in_6`,
+  `fell_off_1` to `fell_off_6`. The wording lives in each client's copy layer and is about the day, never the
+  person. Scenarios leave `line` out; the runner checks it is a key of the Receipt's verdict and the same for every
+  viewer and step while the verdict stays.
 
 **Streak**: the consecutive Locked In Workday Receipts ending at the latest one; Rest Days are skipped and a Fell
 Off day resets it to 0. It doesn't depend on the cloister or on join dates. (There is no decoration level: the
@@ -459,11 +465,37 @@ Off day resets it to 0. It doesn't depend on the cloister or on join dates. (The
 `workdays` counts the week's Workdays that have a ritual (future ones too); `missed_rituals`, `shutdown_delays` and
 `breaches` count as in `fixtures/review`. Breaches appear only as this count.
 
+**pose**: what the Friend's Cat is doing at server time, the first that holds of the list below. This is the one
+pose derivation (`cloister.pose`): `public.garth()`'s `cat.pose` is the same, for the account's own Cat and its own
+latest Receipt. `poses.json` pins each pose and the order between them, and the runner checks that the viewer's own
+pose in the view is their `public.garth()` Cat's pose. The Cat never looks disappointed (ADR 0006).
+
+1. `deep`: in a Deep Session now, a deep Block or a deep Slot of the saved Day Plan or Schedule. The only live signal,
+   and it says nothing more: no Intent, no timer, no end time.
+2. `belled`: a Friend rang their Bell within the last 2 hours (rung at or before server time, and more than 2 hours
+   before it is too late).
+3. `calm`: today's (local) ritual is completed, from its completion until local midnight, Evening Lockdown or not.
+4. `asleep`: a Rest Day, or Evening Lockdown (after midnight, or before the ritual is completed).
+5. `away`: their latest Receipt the viewer sees is Fell Off. The Cat is simply out of view, never anything worse; the
+   Receipt says Fell Off in words.
+6. `idle`: otherwise.
+
+**you_rang**: the dates of this Friend's Receipts the viewer rang the Bell on (from the later join date), newest first.
+
+**The Bell.** `ring_bell` `{"friend": <account>, "date": "YYYY-MM-DD"}` rings a Friend's Receipt of that local date.
+It is checked in this order: `invalid_command` (malformed, or your own), `not_a_friend` (either of you isn't an active
+Friend of the same cloister), `bell_not_allowed` (no such Receipt among the 14 days the ringer sees, or it is Locked In
+or a Rest Day), `bell_already_rung` (this ringer already rang this Receipt). The viewer's `bells` are those rung on
+their Receipts of the last 14 days by Friends in their cloister now, newest first:
+`{ "by": "ben", "date": "2026-01-05", "rung_at": "2026-01-05T18:00:00Z" }` (`by` is the display name).
+
 **Who sees what.** A viewer sees a Friend's Receipts and weekly figures only for that Friend's local dates on or
 after the later of their two `joined_at` (their own from their own). The Streak is always whole.
 The view never holds an Intent, Slot label, Depth Rating, Loose End, Blocklist, Breach detail or Block time: on
 every step the runner checks that no key such as `intent`, `label`, `depth_rating`, `starts_at`, `blocklists` or
-`text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does.
+`text` appears and that no string from the Friends' states (Intents, labels, Loose Ends, entries, ids) does, and
+that each Friend entry holds only `account`, `display_name`, `host`, `you`, `joined_at`, `leaving_at`, `streak`,
+`receipts`, `week`, `pose` and `you_rang`.
 
 ## Garth scenarios (`fixtures/garth`)
 

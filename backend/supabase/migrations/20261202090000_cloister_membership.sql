@@ -5,10 +5,10 @@
 -- Clients only read these tables, and row-level security shows a cloister only to its own
 -- Friends. Every change goes through public.command() (cloister.command_* below) and is
 -- answered accepted/rejected with a reason code:
---   start_cloister   {display_name?}         already_in_cloister
+--   start_cloister   {display_name}          display_name_required, already_in_cloister
 --   create_invite    {}                      not_a_friend
---   accept_invite    {token, display_name?}  invite_invalid, invite_expired, already_in_cloister,
---                                            cloister_full
+--   accept_invite    {token, display_name}   display_name_required, invite_invalid,
+--                                            invite_expired, already_in_cloister, cloister_full
 --   leave_cloister   {}                      not_a_friend
 --   remove_friend    {account}               not_a_friend, not_host
 --   dismiss_removal_notice {}
@@ -93,7 +93,10 @@ revoke insert, update, delete, truncate on public.cloisters, public.cloister_mem
   public.cloister_invites, public.cloister_removals from anon, authenticated;
 grant select on public.cloisters, public.cloister_memberships, public.cloister_invites,
   public.cloister_removals to authenticated;
-alter publication supabase_realtime add table public.cloister_memberships;
+-- None of these tables is in the Realtime publication: Realtime doesn't filter DELETE events
+-- by row-level security, so a published membership table would tell every subscriber the
+-- account of each Friend who leaves. Devices hear of changes through public.cloister_signals
+-- (20261204090000_cat_poses_and_bells.sql), which holds nothing but a counter of their own.
 
 -- Guards ----------------------------------------------------------------------------------
 
@@ -167,23 +170,40 @@ $$;
 
 -- Helpers ---------------------------------------------------------------------------------
 
--- The display name a person gives (trimmed), else their email's local part.
-create function cloister.display_name(uid uuid, given jsonb) returns text
-language plpgsql stable
+-- The display name a person gives, trimmed. There is no default (an email address is never
+-- shown to Friends): a missing or blank one is display_name_required, and one that isn't a
+-- string or is over 40 characters is invalid_command.
+create function cloister.display_name(given jsonb) returns text
+language plpgsql immutable
 set search_path = ''
 as $$
-declare
-  name text;
 begin
-  if given is null or given = 'null'::jsonb then
-    select split_part(coalesce(a.email, ''), '@', 1) into name
-    from public.accounts a where a.user_id = uid;
-    return coalesce(nullif(left(name, 40), ''), 'Friend');
+  if given is null or given = 'null'::jsonb
+     or (jsonb_typeof(given) = 'string' and btrim(given #>> '{}') = '') then
+    perform cloister.reject('display_name_required');
   end if;
-  if jsonb_typeof(given) <> 'string' or length(btrim(given #>> '{}')) not between 1 and 40 then
+  if jsonb_typeof(given) <> 'string' or length(btrim(given #>> '{}')) > 40 then
     perform cloister.reject('invalid_command');
   end if;
   return btrim(given #>> '{}');
+end
+$$;
+
+-- Add `uid` to cloister `cid`. A person is in at most one cloister: when another command of
+-- theirs got there first (two Devices starting or joining at the same moment), this waits for
+-- it and then rejects with already_in_cloister rather than failing on the key.
+create function cloister.add_membership(uid uuid, cid uuid, name text, host boolean) returns void
+language plpgsql
+set search_path = ''
+as $$
+begin
+  insert into public.cloister_memberships (user_id, cloister_id, display_name, joined_at, is_host)
+  values (uid, cid, name, cloister.server_now(), host)
+  on conflict (user_id) do nothing;
+  if not found then
+    perform cloister.reject('already_in_cloister');
+  end if;
+  delete from public.cloister_removals r where r.user_id = uid;
 end
 $$;
 
@@ -242,15 +262,13 @@ declare
   new_id uuid;
 begin
   perform cloister.check_keys(cmd, array[]::text[], array['display_name']);
-  name := cloister.display_name(uid, cmd->'display_name');
+  name := cloister.display_name(cmd->'display_name');
   perform cloister.settle_cloisters();
   if exists (select 1 from public.cloister_memberships m where m.user_id = uid) then
     perform cloister.reject('already_in_cloister');
   end if;
   insert into public.cloisters (created_at) values (cloister.server_now()) returning cloisters.id into new_id;
-  insert into public.cloister_memberships (user_id, cloister_id, display_name, joined_at, is_host)
-  values (uid, new_id, name, cloister.server_now(), true);
-  delete from public.cloister_removals r where r.user_id = uid;
+  perform cloister.add_membership(uid, new_id, name, true);
 end
 $$;
 
@@ -283,12 +301,10 @@ begin
   if jsonb_typeof(cmd->'token') <> 'string' then
     perform cloister.reject('invalid_command');
   end if;
-  name := cloister.display_name(uid, cmd->'display_name');
+  name := cloister.display_name(cmd->'display_name');
   perform cloister.settle_cloisters();
   cid := cloister.check_invite(uid, cmd->>'token');
-  insert into public.cloister_memberships (user_id, cloister_id, display_name, joined_at)
-  values (uid, cid, name, cloister.server_now());
-  delete from public.cloister_removals r where r.user_id = uid;
+  perform cloister.add_membership(uid, cid, name, false);
 end
 $$;
 
@@ -409,7 +425,7 @@ $$;
 
 -- What an invited person sees before accepting:
 --   {"outcome": "accepted", "reason": null, "expires_at",
---    "friends": [{"display_name", "host"}], "you": {"display_name"}}
+--    "friends": [{"display_name", "host"}]}
 -- or {"outcome": "rejected", "reason": <accept_invite's rejection>}.
 create function public.invite_preview(token text) returns jsonb
 language plpgsql security definer
@@ -436,8 +452,7 @@ begin
     'friends', (select coalesce(jsonb_agg(jsonb_build_object(
                   'display_name', m.display_name, 'host', m.is_host)
                   order by m.joined_at, m.joined_seq), '[]'::jsonb)
-                from public.cloister_memberships m where m.cloister_id = cid),
-    'you', jsonb_build_object('display_name', cloister.display_name(uid, null)));
+                from public.cloister_memberships m where m.cloister_id = cid));
 end
 $$;
 

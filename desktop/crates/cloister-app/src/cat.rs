@@ -111,6 +111,16 @@ fn parts(p: &Palette, night: bool, art: CatArt, s: f32) -> Vec<Div> {
             ),
             part(s, 20., 78., 40., 6., dark).rounded_full(),
         ],
+        // Sitting up, ears raised high, eyes wide: a Friend rang the Bell.
+        CatArt::Belled => vec![
+            part(s, 30., 40., 36., 44., fur).rounded_full(),
+            part(s, 32., 18., 32., 28., fur).rounded_full(),
+            part(s, 34., 4., 10., 16., fur),
+            part(s, 52., 4., 10., 16., fur),
+            part(s, 40., 28., 5., 5., eye),
+            part(s, 52., 28., 5., 5., eye),
+            part(s, 20., 78., 40., 6., dark).rounded_full(),
+        ],
         // Out of view: only its cushion, and a few paw marks leading off.
         CatArt::Away => vec![
             part(s, 10., 70., 76., 14., cushion).rounded_full(),
