@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use cloister_core::Command;
 use cloister_sync::{
-    CloisterCommand, CommandOutcome, Device, DeviceInfo, GarthCommand, InvitePreview, Platform,
+    CloisterCommand, CommandOutcome, Device, DeviceInfo, GarthCommand, GarthSharing, InvitePreview,
+    Platform,
 };
 
 fn signed_in(dir: &Path, name: &str) -> Device {
@@ -189,14 +190,23 @@ fn a_device_opens_a_friends_garth_only_while_they_share_it() {
         .clone();
 
     assert_eq!(ben.friend_garth(&ada_id).unwrap(), None, "off by default");
-    assert_eq!(ben.garth_shares().unwrap(), Vec::<String>::new());
+    assert_eq!(ada.account_id(), Some(ada_id.clone()));
+    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
 
     assert_eq!(
         ada.send_garth(GarthCommand::ShareGarth).unwrap(),
         CommandOutcome::Accepted
     );
-    assert_eq!(ada.garth_shares().unwrap(), [ada_id.clone()]);
-    assert_eq!(ben.garth_shares().unwrap(), [ada_id.clone()]);
+    let ada_shares = GarthSharing {
+        you: true,
+        friends: vec![],
+    };
+    assert_eq!(ada.garth_sharing().unwrap(), ada_shares);
+    let ben_sees = GarthSharing {
+        you: false,
+        friends: vec![ada_id.clone()],
+    };
+    assert_eq!(ben.garth_sharing().unwrap(), ben_sees);
     assert_eq!(
         ben.friend_garth(&ada_id).unwrap(),
         Some(ada.garth().unwrap())
@@ -204,5 +214,5 @@ fn a_device_opens_a_friends_garth_only_while_they_share_it() {
 
     ada.send_garth(GarthCommand::StopSharingGarth).unwrap();
     assert_eq!(ben.friend_garth(&ada_id).unwrap(), None);
-    assert!(ben.garth_shares().unwrap().is_empty());
+    assert_eq!(ben.garth_sharing().unwrap(), GarthSharing::default());
 }

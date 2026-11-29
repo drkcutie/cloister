@@ -71,18 +71,35 @@ impl Device {
         serde_json::from_value(v).map_err(|e| Error::Protocol(e.to_string()))
     }
 
-    /// The accounts sharing their Garth that you may know of: yours, if you share it, and each
-    /// Friend in your cloister who does.
-    pub fn garth_shares(&self) -> Result<Vec<String>> {
+    /// Whether you share your Garth, and which Friends in your cloister share theirs (row-level
+    /// security shows nobody else's).
+    pub fn garth_sharing(&self) -> Result<GarthSharing> {
         #[derive(Deserialize)]
         struct Row {
             user_id: String,
         }
-        let rows = self.select("garth_shares?select=user_id")?;
+        let rows = self.select("garth_shares?select=user_id&order=user_id")?;
         let rows: Vec<Row> =
             serde_json::from_value(rows).map_err(|e| Error::Protocol(e.to_string()))?;
-        Ok(rows.into_iter().map(|r| r.user_id).collect())
+        let you = self.account_id();
+        let (yours, friends): (Vec<_>, Vec<_>) = rows
+            .into_iter()
+            .map(|r| r.user_id)
+            .partition(|id| Some(id) == you.as_ref());
+        Ok(GarthSharing {
+            you: !yours.is_empty(),
+            friends,
+        })
     }
+}
+
+/// Who shares a Garth, as far as you may know.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GarthSharing {
+    /// Your cloister can open your Garth.
+    pub you: bool,
+    /// The account ids of the Friends in your cloister whose Garth you can open.
+    pub friends: Vec<String>,
 }
 
 #[cfg(test)]

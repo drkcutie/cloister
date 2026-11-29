@@ -250,6 +250,13 @@ impl Device {
         self.session().ok().and_then(|s| s.email)
     }
 
+    /// The signed-in account's id, if signed in.
+    pub fn account_id(&self) -> Option<String> {
+        lock(&self.inner.session)
+            .as_ref()
+            .map(|s| s.user_id.clone())
+    }
+
     pub fn sign_out(&self) -> Result<()> {
         *lock(&self.inner.session) = None;
         lock(&self.inner.mirror).remove(SESSION_KEY)
