@@ -7,12 +7,14 @@
 
 use chrono::{DateTime, Duration, Utc};
 use cloister_core::{
-    distraction_ids_in_force, effective_entries, BlocklistKind, Catalog, Command, EntryKind, State,
+    default_blocklist, distraction_ids_in_force, effective_entries, normalize_site, BlocklistKind,
+    Catalog, Command, EntryKind, State,
 };
 use cloister_enforcer::ipc::{Request, Response};
 
 use crate::enforcer::Enforcer;
 use crate::format::{clock, Zone};
+use crate::installed_apps::{InstalledApp, InstalledApps};
 use crate::notice::Notice;
 
 /// Where Blocklist edits are decided.
@@ -76,6 +78,19 @@ pub struct Blocklists<R> {
     state: State,
     now: DateTime<Utc>,
     reachable: bool,
+    /// Where the app picker's apps come from, and what it last listed.
+    installed: Option<Box<dyn InstalledApps>>,
+    apps: Vec<InstalledApp>,
+}
+
+/// An installed app in the picker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppChoice {
+    pub name: String,
+    /// What goes on the Blocklist.
+    pub id: String,
+    /// Already blocked by a Blocklist that is on.
+    pub blocked: bool,
 }
 
 /// What the Blocklists screen shows.
@@ -87,6 +102,8 @@ pub struct BlocklistsView {
     pub work: ListView,
     /// Loosening changes not yet in force, soonest first.
     pub pending: Vec<PendingChange>,
+    /// Common distractions not in force yet, one tap each.
+    pub suggestions: Vec<Suggestion>,
     /// The running Quit-Social Block, if any: when it ends.
     pub quit_social_ends: Option<DateTime<Utc>>,
 }
@@ -134,35 +151,77 @@ pub fn title(id: &str) -> String {
     }
 }
 
-/// What the user typed for a site, made into a domain: no scheme, path, port or `www.`.
+/// What the user typed or pasted for a site, as the rules store it: the bare domain of a URL
+/// ([`normalize_site`]). Left as typed when it isn't a domain, for the rules to refuse.
 pub fn site_input(input: &str) -> String {
-    let s = input.trim();
-    let s = s.split_once("://").map_or(s, |(_, rest)| rest);
-    let s = s.split(['/', '?', '#']).next().unwrap_or_default();
-    let s = s.rsplit_once('@').map_or(s, |(_, host)| host);
-    let s = s.split(':').next().unwrap_or_default();
-    let lower = s.to_ascii_lowercase();
-    lower.strip_prefix("www.").unwrap_or(&lower).to_string()
+    normalize_site(input).unwrap_or_else(|| input.trim().to_string())
 }
 
 /// "Takes effect tomorrow at 00:00." / "Takes effect on Wed 7 Jan at 00:00."
 pub fn takes_effect(at: DateTime<Utc>, now: DateTime<Utc>, zone: &Zone) -> String {
+    format!("Takes effect {}.", when(at, now, zone))
+}
+
+/// "tomorrow at 00:00" / "on Wed 7 Jan at 00:00".
+pub(crate) fn when(at: DateTime<Utc>, now: DateTime<Utc>, zone: &Zone) -> String {
     let date = |t: DateTime<Utc>| match zone {
         Zone::Local => t.with_timezone(&chrono::Local).date_naive(),
         Zone::Utc => t.date_naive(),
     };
     if date(at) == date(now) + Duration::days(1) {
-        format!("Takes effect tomorrow at {}.", clock(at, zone))
+        format!("tomorrow at {}", clock(at, zone))
     } else {
-        format!(
-            "Takes effect on {} at {}.",
-            date(at).format("%a %-d %b"),
-            clock(at, zone)
-        )
+        format!("on {} at {}", date(at).format("%a %-d %b"), clock(at, zone))
     }
 }
 
 const TOMORROW: &str = "Takes effect tomorrow";
+
+/// A common distraction not blocked yet, one tap from its Blocklist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    pub blocklist: String,
+    pub kind: EntryKind,
+    pub entry: String,
+}
+
+/// The app's own list of common distractions the built-in Blocklists don't hold:
+/// `(Blocklist, kind, entry)`. Apps are names, which match on every desktop.
+pub const SUGGESTIONS: &[(&str, EntryKind, &str)] = &[
+    ("social", EntryKind::Domain, "linkedin.com"),
+    ("social", EntryKind::Domain, "discord.com"),
+    ("social", EntryKind::Domain, "messenger.com"),
+    ("social", EntryKind::Domain, "web.whatsapp.com"),
+    ("news", EntryKind::Domain, "espn.com"),
+    ("news", EntryKind::Domain, "buzzfeed.com"),
+    ("news", EntryKind::Domain, "medium.com"),
+    ("video", EntryKind::Domain, "dailymotion.com"),
+    ("video", EntryKind::Domain, "kick.com"),
+    ("forums", EntryKind::Domain, "imgur.com"),
+    ("forums", EntryKind::Domain, "9gag.com"),
+    ("shopping", EntryKind::Domain, "store.steampowered.com"),
+    ("social", EntryKind::App, "WhatsApp"),
+    ("social", EntryKind::App, "Telegram"),
+    ("social", EntryKind::App, "Messenger"),
+    ("video", EntryKind::App, "Steam"),
+];
+
+/// Whether `entry` is held now by a Blocklist that is on (a Distraction List category in
+/// force, or the Work List). Apps compare ignoring case, as the app blocker matches them.
+fn held_now(state: &State, now: DateTime<Utc>, kind: EntryKind, entry: &str) -> bool {
+    let catalog = Catalog::builtin();
+    distraction_ids_in_force(state, now)
+        .into_iter()
+        .chain(catalog.work_ids())
+        .any(|list| {
+            effective_entries(state, &list, kind, now)
+                .iter()
+                .any(|e| match kind {
+                    EntryKind::Domain => e == entry,
+                    EntryKind::App => e.eq_ignore_ascii_case(entry),
+                })
+        })
+}
 
 impl<R: Rules> Blocklists<R> {
     pub fn new(rules: R) -> Self {
@@ -172,12 +231,57 @@ impl<R: Rules> Blocklists<R> {
             state: State::default(),
             now: Utc::now(),
             reachable: false,
+            installed: None,
+            apps: Vec::new(),
         }
     }
 
     pub fn in_zone(mut self, zone: Zone) -> Self {
         self.zone = zone;
         self
+    }
+
+    /// Where the app picker lists installed apps from.
+    pub fn with_installed_apps(mut self, apps: Box<dyn InstalledApps>) -> Self {
+        self.installed = Some(apps);
+        self
+    }
+
+    /// List the installed apps again (when the picker opens: it reads the disk).
+    pub fn load_installed_apps(&mut self) {
+        let mut apps = self
+            .installed
+            .as_ref()
+            .map(|a| a.installed())
+            .unwrap_or_default();
+        apps.sort_by(|a, b| {
+            a.name
+                .to_lowercase()
+                .cmp(&b.name.to_lowercase())
+                .then(a.id.cmp(&b.id))
+        });
+        apps.dedup();
+        self.apps = apps;
+    }
+
+    /// The installed apps whose name holds `query` (ignoring case), by name.
+    pub fn app_choices(&self, query: &str) -> Vec<AppChoice> {
+        let query = query.trim().to_lowercase();
+        self.apps
+            .iter()
+            .filter(|a| a.name.to_lowercase().contains(&query))
+            .map(|a| AppChoice {
+                name: a.name.clone(),
+                id: a.id.clone(),
+                blocked: held_now(&self.state, self.now, EntryKind::App, &a.id)
+                    || held_now(&self.state, self.now, EntryKind::App, &a.name),
+            })
+            .collect()
+    }
+
+    /// Add an app chosen in the picker to the default Blocklist. Applies immediately.
+    pub fn add_app(&mut self, app: &AppChoice) -> Result<Notice, Notice> {
+        self.add(None, EntryKind::App, &app.id)
     }
 
     pub fn refresh(&mut self) {
@@ -255,11 +359,22 @@ impl<R: Rules> Blocklists<R> {
             .collect();
         pending.sort_by(|a, b| a.at.cmp(&b.at).then(a.what.cmp(&b.what)));
 
+        let suggestions = SUGGESTIONS
+            .iter()
+            .filter(|(_, kind, entry)| !held_now(state, now, *kind, entry))
+            .map(|(list, kind, entry)| Suggestion {
+                blocklist: list.to_string(),
+                kind: *kind,
+                entry: entry.to_string(),
+            })
+            .collect();
+
         BlocklistsView {
             reachable: self.reachable,
             distraction,
             work,
             pending,
+            suggestions,
             quit_social_ends: state
                 .blocks
                 .iter()
@@ -269,22 +384,40 @@ impl<R: Rules> Blocklists<R> {
         }
     }
 
-    /// Add a site (as typed: a URL is fine) or an app. Applies immediately.
-    pub fn add(&mut self, blocklist: &str, kind: EntryKind, input: &str) -> Result<Notice, Notice> {
+    /// Add a site (as pasted: a URL is fine) or an app. Applies immediately. Without a
+    /// Blocklist it goes to the rules' default one (Social).
+    pub fn add<'a>(
+        &mut self,
+        blocklist: impl Into<Option<&'a str>>,
+        kind: EntryKind,
+        input: &str,
+    ) -> Result<Notice, Notice> {
+        let blocklist = blocklist
+            .into()
+            .map_or_else(default_blocklist, str::to_string);
         let entry = match kind {
             EntryKind::Domain => site_input(input),
             EntryKind::App => input.trim().to_string(),
         };
         let shown = entry.clone();
         self.send(Command::AddBlocklistEntry {
-            blocklist: blocklist.into(),
+            blocklist: blocklist.clone(),
             kind,
             entry,
         })?;
         Ok(Notice::recorded(format!(
             "{shown} is in {} from now.",
-            title(blocklist)
+            title(&blocklist)
         )))
+    }
+
+    /// Add a suggestion to its Blocklist. Applies immediately.
+    pub fn add_suggestion(&mut self, suggestion: &Suggestion) -> Result<Notice, Notice> {
+        self.add(
+            suggestion.blocklist.as_str(),
+            suggestion.kind,
+            &suggestion.entry,
+        )
     }
 
     /// Remove a site or app. Stored as pending; takes effect tomorrow.
@@ -294,12 +427,52 @@ impl<R: Rules> Blocklists<R> {
         kind: EntryKind,
         entry: &str,
     ) -> Result<Notice, Notice> {
+        let entry = match kind {
+            EntryKind::Domain => site_input(entry),
+            EntryKind::App => entry.trim().to_string(),
+        };
         self.send(Command::RemoveBlocklistEntry {
             blocklist: blocklist.into(),
             kind,
-            entry: entry.into(),
+            entry: entry.clone(),
         })?;
-        Ok(Notice::what_is_so("Removals take effect tomorrow."))
+        Ok(Notice::what_is_so(format!(
+            "{entry} leaves {}. {}",
+            title(blocklist),
+            self.removal_takes_effect(blocklist, kind, &entry)
+        )))
+    }
+
+    /// Move an entry to another Blocklist: an addition to `to` (applies now), then a removal
+    /// from `from` (takes effect tomorrow). Nothing loosens today.
+    pub fn move_entry(
+        &mut self,
+        from: &str,
+        to: &str,
+        kind: EntryKind,
+        entry: &str,
+    ) -> Result<Notice, Notice> {
+        if from == to {
+            return Err(Notice::what_is_so(format!(
+                "{entry} is already in {}.",
+                title(to)
+            )));
+        }
+        let entry = match kind {
+            EntryKind::Domain => site_input(entry),
+            EntryKind::App => entry.trim().to_string(),
+        };
+        self.add(to, kind, &entry)?;
+        self.remove(from, kind, &entry)?;
+        let when = self
+            .removal_at(from, kind, &entry)
+            .map(|at| when(at, self.now, &self.zone))
+            .unwrap_or_else(|| "tomorrow".into());
+        Ok(Notice::recorded(format!(
+            "{entry} is in {} from now. It leaves {} {when}.",
+            title(to),
+            title(from)
+        )))
     }
 
     /// Switch a Distraction List category off, from tomorrow.
@@ -307,10 +480,32 @@ impl<R: Rules> Blocklists<R> {
         self.send(Command::OptOutOfBlocklist {
             blocklist: blocklist.into(),
         })?;
+        let when = self
+            .state
+            .blocklist_opt_outs
+            .iter()
+            .find(|o| o.blocklist == blocklist)
+            .map(|o| takes_effect(o.effective_at, self.now, &self.zone))
+            .unwrap_or_else(|| "Takes effect tomorrow.".into());
         Ok(Notice::what_is_so(format!(
-            "{} is switched off from tomorrow.",
+            "{} is switched off. {when}",
             title(blocklist)
         )))
+    }
+
+    /// "Takes effect tomorrow at 00:00." for the removal of `entry` just recorded.
+    fn removal_takes_effect(&self, blocklist: &str, kind: EntryKind, entry: &str) -> String {
+        self.removal_at(blocklist, kind, entry)
+            .map(|at| takes_effect(at, self.now, &self.zone))
+            .unwrap_or_else(|| "Takes effect tomorrow.".into())
+    }
+
+    fn removal_at(&self, blocklist: &str, kind: EntryKind, entry: &str) -> Option<DateTime<Utc>> {
+        self.state
+            .blocklist_removals
+            .iter()
+            .find(|r| r.blocklist == blocklist && r.kind == kind && r.entry == entry)
+            .map(|r| r.effective_at)
     }
 
     /// Switch a category back on. Applies immediately.
