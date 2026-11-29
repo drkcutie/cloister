@@ -3,7 +3,7 @@
 //! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
 //! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garden
 //! scenario in `fixtures/garden` through `public.garden()` (a Friend's, through
-//! `public.friend_garden()`), and again through the Garth names until they are dropped.
+//! `public.friend_garden()`).
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -19,7 +19,6 @@ use std::path::{Path, PathBuf};
 
 use cloister_core::{Command, EntryKind, State};
 use common::db::{act_as, connect, new_account};
-use common::garden::{GardenNames, BOTH};
 use postgres::{Client, Transaction};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -938,7 +937,7 @@ fn piece_ids(garden: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn run_garden(client: &mut Client, path: &Path, names: GardenNames) -> Result<(), String> {
+fn run_garden(client: &mut Client, path: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let scenario: GardenScenario =
         serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
@@ -981,13 +980,10 @@ fn run_garden(client: &mut Client, path: &Path, names: GardenNames) -> Result<()
             let answer = query_json(
                 &mut tx,
                 "select public.command($1)",
-                &[&json!({"type": names.share})],
+                &[&json!({"type": "share_garden"})],
             );
             if answer["outcome"] != "accepted" {
-                return Err(format!(
-                    "{name}: {} {}: {answer}",
-                    account.name, names.share
-                ));
+                return Err(format!("{name}: {} share_garden: {answer}", account.name));
             }
             tx.batch_execute("reset role").unwrap();
         }
@@ -1022,7 +1018,6 @@ fn run_garden(client: &mut Client, path: &Path, names: GardenNames) -> Result<()
             )
             .unwrap();
             for command in commands {
-                let command = &names.command(command);
                 let answer = query_json(&mut tx, "select public.command($1)", &[command]);
                 if answer["outcome"] != "accepted" {
                     return Err(at(format!("{account} {command}: {answer}")));
@@ -1039,7 +1034,7 @@ fn run_garden(client: &mut Client, path: &Path, names: GardenNames) -> Result<()
             )
             .unwrap();
             let garden = tx
-                .query_one(&format!("select public.{}()", names.own), &[])
+                .query_one("select public.garden()", &[])
                 .map_err(|e| at(db_message(e)))?
                 .get::<_, Value>(0);
             let now = piece_ids(&garden);
@@ -1075,7 +1070,7 @@ fn run_garden(client: &mut Client, path: &Path, names: GardenNames) -> Result<()
             for (account, want) in seen {
                 let got = tx
                     .query_one(
-                        &format!("select public.{}($1::text::uuid)", names.friend),
+                        "select public.friend_garden($1::text::uuid)",
                         &[&ids[account]],
                     )
                     .map_err(|e| at(db_message(e)))?
@@ -1122,7 +1117,7 @@ fn check_garden(garden: &Value, want: &ExpectGarden) -> Result<(), String> {
 
 #[test]
 #[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
-fn every_garden_scenario_passes_against_postgres_under_both_names() {
+fn every_garden_scenario_passes_against_postgres() {
     let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/garden"))
         .expect("fixtures/garden exists")
         .map(|e| e.unwrap().path())
@@ -1131,18 +1126,13 @@ fn every_garden_scenario_passes_against_postgres_under_both_names() {
     paths.sort();
     assert!(!paths.is_empty(), "no Garden fixtures found");
     let mut client = connect();
-    let failures: Vec<String> = BOTH
+    let failures: Vec<String> = paths
         .iter()
-        .flat_map(|names| paths.iter().map(move |p| (*names, p)))
-        .filter_map(|(names, p)| {
-            run_garden(&mut client, p, names)
-                .err()
-                .map(|e| format!("through public.{}(): {e}", names.own))
-        })
+        .filter_map(|p| run_garden(&mut client, p).err())
         .collect();
     assert!(
         failures.is_empty(),
-        "{} Garden scenario run(s) failed against Postgres:\n{}",
+        "{} Garden scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );
