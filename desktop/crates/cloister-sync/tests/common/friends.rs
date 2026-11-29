@@ -5,8 +5,8 @@
 //! rolled back when the [`Accounts`] is dropped, so these tests leave nothing behind.
 //!
 //! Only the public interface is used: `public.command`, `public.cloister_view`,
-//! `public.invite_preview`, `public.garth`, `public.friend_garth`, and plain `select`s that
-//! row-level security filters.
+//! `public.invite_preview`, `public.garden` and `public.friend_garden` (or their Garth names,
+//! see [`GardenNames`]), and plain `select`s that row-level security filters.
 #![allow(dead_code)]
 
 use std::collections::HashMap;
@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 
 pub use super::db::connect;
 use super::db::{act_as, new_account};
+use super::garden::{GardenNames, GARDEN};
 
 pub struct Accounts<'a> {
     tx: Transaction<'a>,
@@ -23,6 +24,8 @@ pub struct Accounts<'a> {
     current: Option<String>,
     /// Each account's name, the display name it starts or joins a cloister with.
     names: HashMap<String, String>,
+    /// The names `garden`, `friend_garden` and [`Accounts::garden_names`] use.
+    garden: GardenNames,
 }
 
 /// The signed-in account's view of `name`: their Friend entry (null when not there).
@@ -39,7 +42,19 @@ impl<'a> Accounts<'a> {
             tx: client.transaction().unwrap(),
             current: None,
             names: HashMap::new(),
+            garden: GARDEN,
         }
+    }
+
+    /// Read and share Gardens through `garden`'s names (the Garden ones by default).
+    pub fn with_garden_names(mut self, garden: GardenNames) -> Self {
+        self.garden = garden;
+        self
+    }
+
+    /// The names this test reads and shares Gardens through.
+    pub fn garden_names(&self) -> GardenNames {
+        self.garden
     }
 
     /// Keep everything done so far, for tests about concurrent transactions. The accounts are
@@ -185,21 +200,17 @@ impl<'a> Accounts<'a> {
             .get(0)
     }
 
-    /// The signed-in account's own Garth (`public.garth`).
-    pub fn garth(&mut self) -> Value {
-        self.tx
-            .query_one("select public.garth()", &[])
-            .unwrap()
-            .get(0)
+    /// The signed-in account's own Garden (`public.garden`).
+    pub fn garden(&mut self) -> Value {
+        let sql = format!("select public.{}()", self.garden.own);
+        self.tx.query_one(&sql, &[]).unwrap().get(0)
     }
 
-    /// `account`'s Garth as the signed-in account reads it (`public.friend_garth`): None when
+    /// `account`'s Garden as the signed-in account reads it (`public.friend_garden`): None when
     /// hidden.
-    pub fn friend_garth(&mut self, account: &str) -> Option<Value> {
-        self.tx
-            .query_one("select public.friend_garth($1::text::uuid)", &[&account])
-            .unwrap()
-            .get(0)
+    pub fn friend_garden(&mut self, account: &str) -> Option<Value> {
+        let sql = format!("select public.{}($1::text::uuid)", self.garden.friend);
+        self.tx.query_one(&sql, &[&account]).unwrap().get(0)
     }
 
     pub fn preview(&mut self, token: &str) -> Value {
