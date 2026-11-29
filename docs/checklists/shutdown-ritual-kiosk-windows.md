@@ -30,6 +30,7 @@ checking.
 ## Warnings and the Shutdown Delay
 
 - [ ] At T−15 and T−5 a notification says "Shutdown Time in 15 minutes, at HH:MM." (and 5).
+- [ ] Quit the app before T−15: the warnings still come (the service sends them), once each.
 - [ ] The tray menu shows the Shutdown Delays left; using one moves the ritual 30 minutes later.
 
 ## The kiosk at Shutdown Time

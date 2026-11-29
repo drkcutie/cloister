@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use chrono::Utc;
 use cloister_app_model::{
-    devices_view, open_account, shutdown_delay, shutdown_warning, AccountRules, BeginForm,
-    Blocklists, BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules,
-    SocketEnforcer, Today, View,
+    devices_view, open_account, shutdown_delay, AccountRules, BeginForm, Blocklists,
+    BlocklistsView, DelayView, DevicesView, Enforcer, Notice, Rules, ServiceRules, SocketEnforcer,
+    Today, View,
 };
 use cloister_core::EntryKind;
 use cloister_sync::{Device, DeviceSummary, SyncHandle, SyncOptions, SyncStatus};
@@ -36,8 +36,6 @@ pub struct Cloister {
     /// Whether the app wears Night (Evening Lockdown, Rest Days), and the settle under way.
     night: bool,
     _settle: Option<Task<()>>,
-    /// The last Shutdown Time warning shown: (due at, minutes before).
-    warned: Option<(chrono::DateTime<Utc>, i64)>,
 }
 
 /// Global handle so the tray and any window can reach the one [`Cloister`].
@@ -103,7 +101,6 @@ impl Cloister {
                         this.hand_off_to_service();
                         this.blocklists.refresh();
                     }
-                    this.warn_before_shutdown();
                     // Shutdown Time and Workday Start: settle into Night or back to Day.
                     let night = this.today.view(now).night();
                     if night != this.night {
@@ -128,7 +125,6 @@ impl Cloister {
             _ticker: ticker,
             night,
             _settle: None,
-            warned: None,
         }
     }
 
@@ -176,22 +172,6 @@ impl Cloister {
         std::thread::spawn(move || {
             let _ = device.report_enforcing(reached);
         });
-    }
-
-    /// Shutdown Time warnings, 15 and 5 minutes before (later with a Shutdown Delay): a
-    /// system notification, once each.
-    fn warn_before_shutdown(&mut self) {
-        let Some(device) = &self.account else { return };
-        let Ok(state) = device.state() else { return };
-        let Some(warning) = shutdown_warning(&state, device.server_time(), &self.today.zone())
-        else {
-            return;
-        };
-        let key = (warning.due_at, warning.minutes);
-        if self.warned != Some(key) {
-            self.warned = Some(key);
-            notify(&warning.text);
-        }
     }
 
     /// Shutdown Delays left this week, when signed in (a delay goes through the account).
@@ -282,7 +262,8 @@ impl Cloister {
     }
 }
 
-/// A system notification on any desktop (warnings reach you even with the window closed).
+/// A system notification on any desktop. (Shutdown Time warnings come from the service, so
+/// they reach you with the app closed.)
 fn notify(text: &str) {
     cloister_app_model::notify::notify(text);
 }

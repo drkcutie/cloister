@@ -161,6 +161,46 @@ pub fn shutdown_ritual_at(state: &State, now: DateTime<Utc>) -> Option<DateTime<
         .or_else(|| ritual(state, now).map(|r| r.due_at))
 }
 
+/// A warning before Shutdown Time: 15 minutes before today's ritual is due (later with a
+/// Shutdown Delay) until 5 minutes before, then the 5-minute one until it is due.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShutdownWarning {
+    /// 15 or 5.
+    pub minutes: i64,
+    pub due_at: DateTime<Utc>,
+}
+
+impl ShutdownWarning {
+    /// One line, as the service keeps the last one shown: `15 2026-01-05T17:00:00Z`.
+    pub fn to_line(&self) -> String {
+        format!(
+            "{} {}",
+            self.minutes,
+            self.due_at
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+        )
+    }
+
+    /// "Shutdown Time in 15 minutes, at 17:00.", with the due time already written as `at`.
+    pub fn text(&self, at: &str) -> String {
+        format!("Shutdown Time in {} minutes, at {at}.", self.minutes)
+    }
+}
+
+/// The warning due at `now`, if any.
+pub fn shutdown_warning(state: &State, now: DateTime<Utc>) -> Option<ShutdownWarning> {
+    let due_at = ritual_due_at(state, local_date(state, now), now)?;
+    let left = due_at - now;
+    let minutes = if left <= Duration::zero() || left > Duration::minutes(15) {
+        return None;
+    } else if left > Duration::minutes(5) {
+        15
+    } else {
+        5
+    };
+    Some(ShutdownWarning { minutes, due_at })
+}
+
 /// How many Shutdown Delays are left in the ISO week of `now` (local): 1 or 0.
 pub fn shutdown_delays_left(state: &State, now: DateTime<Utc>) -> u8 {
     let week = iso_week(local_date(state, now));

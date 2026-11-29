@@ -69,16 +69,16 @@ pub fn ritual_path_unit() -> String {
     )
 }
 
-/// `loginctl list-users --no-legend` output: the names of logged-in users with a uid of 1000
-/// or more (people, not system accounts).
-pub fn parse_loginctl_users(output: &str) -> Vec<String> {
+/// `loginctl list-users --no-legend` output: the logged-in users (uid, name) with a uid of
+/// 1000 or more (people, not system accounts).
+pub fn parse_loginctl_users(output: &str) -> Vec<(u32, String)> {
     output
         .lines()
         .filter_map(|line| {
             let mut fields = line.split_whitespace();
             let uid: u32 = fields.next()?.parse().ok()?;
             let name = fields.next()?;
-            (uid >= 1000).then(|| name.to_string())
+            (uid >= 1000).then(|| (uid, name.to_string()))
         })
         .collect()
 }
@@ -212,7 +212,7 @@ mod platform {
     /// may have been stopped or its path unit disabled).
     fn keep_ritual_running() -> io::Result<()> {
         let users = parse_loginctl_users(&run("loginctl", &["list-users", "--no-legend"])?);
-        for user in users {
+        for (_, user) in users {
             let machine = format!("{user}@");
             if run(
                 "systemctl",
@@ -237,6 +237,23 @@ mod platform {
     }
 
     impl Platform for LinuxPlatform {
+        /// A notification on every logged-in user's session bus.
+        fn show_warning(&mut self, warning: &cloister_core::ShutdownWarning) -> io::Result<()> {
+            use crate::notify::{as_linux_user, notification_command, warning_text, DesktopOs};
+            let text = warning_text(warning);
+            for (uid, user) in
+                parse_loginctl_users(&run("loginctl", &["list-users", "--no-legend"])?)
+            {
+                let (program, args) =
+                    as_linux_user(uid, &user, notification_command(DesktopOs::Linux, &text));
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                if let Err(e) = run(&program, &args) {
+                    eprintln!("cloisterd: shutdown warning for {user}: {e}");
+                }
+            }
+            Ok(())
+        }
+
         fn apply(&mut self, enforcement: &Enforcement) -> io::Result<()> {
             let domains = DomainSet::new(&enforcement.blocked_domains);
             let changed = self.last_domains.as_ref() != Some(&domains);
@@ -295,7 +312,10 @@ mod tests {
     #[test]
     fn only_people_get_a_ritual_window() {
         let out = "   0 root   no  active\n1000 ana    yes active\n 977 gdm    no  active\n1001 ben    no  online\n";
-        assert_eq!(parse_loginctl_users(out), ["ana", "ben"]);
+        assert_eq!(
+            parse_loginctl_users(out),
+            [(1000, "ana".to_string()), (1001, "ben".to_string())]
+        );
     }
 
     #[test]

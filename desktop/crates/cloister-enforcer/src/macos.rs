@@ -210,6 +210,22 @@ mod platform {
     }
 
     impl Platform for MacPlatform {
+        /// A notification in the console user's GUI session.
+        fn show_warning(&mut self, warning: &cloister_core::ShutdownWarning) -> io::Result<()> {
+            use crate::notify::{
+                as_mac_console_user, notification_command, warning_text, DesktopOs,
+            };
+            let Some(uid) = console_user() else {
+                return Ok(());
+            };
+            let (program, args) = as_mac_console_user(
+                uid,
+                notification_command(DesktopOs::MacOs, &warning_text(warning)),
+            );
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            run(&program, &args).map(|_| ())
+        }
+
         fn apply(&mut self, enforcement: &Enforcement) -> io::Result<()> {
             let domains = DomainSet::new(&enforcement.blocked_domains);
             let changed = self.last_domains.as_ref() != Some(&domains);

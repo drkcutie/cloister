@@ -13,7 +13,7 @@ mod enforcer;
 pub mod format;
 mod hold;
 mod notice;
-pub mod notify;
+pub use cloister_enforcer::notify;
 mod onboarding;
 mod ritual;
 mod scoreboard;
@@ -36,8 +36,9 @@ pub use onboarding::{
     OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
 };
 pub use ritual::{
-    deep_hours_this_week, shutdown_delay, shutdown_warning, use_shutdown_delay, DelayView, Review,
-    ReviewSession, RitualFlow, RitualStep, ShutdownWarning, DEFAULT_WEEKLY_TARGET,
+    deep_hours_this_week, shutdown_delay, shutdown_warning, use_shutdown_delay, warning_text,
+    DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,
+    DEFAULT_WEEKLY_TARGET,
 };
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
 pub use settings::{pending_changes, weekday_names, SettingsForm};

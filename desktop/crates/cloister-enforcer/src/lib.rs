@@ -14,6 +14,7 @@ pub mod ipc;
 pub mod linux;
 pub mod macos;
 pub mod nft;
+pub mod notify;
 pub mod pf;
 pub mod privileges;
 pub mod service;

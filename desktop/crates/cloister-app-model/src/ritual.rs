@@ -364,26 +364,19 @@ pub struct ShutdownWarning {
     pub text: String,
 }
 
-/// The warning to show at `now`: 15 minutes before today's Shutdown Time (or the delayed one)
-/// until 5 minutes before, then the 5-minute one until it is due.
+/// The warning to show at `now` (the rule is `cloister_core::shutdown_warning`), in words.
 pub fn shutdown_warning(state: &State, now: DateTime<Utc>, zone: &Zone) -> Option<ShutdownWarning> {
-    let due_at = ritual_due_at(state, local_date(state, now), now)?;
-    let left = due_at - now;
-    let minutes = if left <= Duration::zero() || left > Duration::minutes(15) {
-        return None;
-    } else if left > Duration::minutes(5) {
-        15
-    } else {
-        5
-    };
+    let w = cloister_core::shutdown_warning(state, now)?;
     Some(ShutdownWarning {
-        minutes,
-        due_at,
-        text: format!(
-            "Shutdown Time in {minutes} minutes, at {}.",
-            clock(due_at, zone)
-        ),
+        minutes: w.minutes,
+        due_at: w.due_at,
+        text: warning_text(&w, zone),
     })
+}
+
+/// "Shutdown Time in 15 minutes, at 17:00."
+pub fn warning_text(w: &cloister_core::ShutdownWarning, zone: &Zone) -> String {
+    w.text(&clock(w.due_at, zone))
 }
 
 /// How many Shutdown Delays are left this week, in words.
