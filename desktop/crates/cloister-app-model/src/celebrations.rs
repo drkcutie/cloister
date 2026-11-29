@@ -12,7 +12,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use cloister_sync::Garth;
 use serde::{Deserialize, Serialize};
 
@@ -170,6 +170,29 @@ pub struct Moment {
     pub weekly_review: Option<NaiveDate>,
     /// The system asks for reduced motion: celebrations become simple fades.
     pub reduce_motion: bool,
+}
+
+impl Moment {
+    /// The moment at `now` as this Device's `state` has it, for a screen that shows no running
+    /// Block itself (the ritual kiosk): a Block runs (as the Today screen shows one, so not the
+    /// Quit-Social Block), or the latest Deep Session that ended waits for its Depth Rating.
+    pub fn in_state(state: &cloister_core::State, now: DateTime<Utc>) -> Moment {
+        let block_running = state
+            .blocks
+            .iter()
+            .any(|b| b.is_active(now) && !b.quit_social);
+        let rating_pending = state
+            .blocks
+            .iter()
+            .filter(|b| b.deep && b.ends_at <= now)
+            .max_by_key(|b| b.ends_at)
+            .is_some_and(|b| b.depth_rating.is_none());
+        Moment {
+            block_running,
+            rating_pending,
+            ..Moment::default()
+        }
+    }
 }
 
 /// What this Device has already celebrated, kept in a small JSON file.

@@ -91,6 +91,60 @@ fn nothing_plays_while_a_block_is_running() {
     );
 }
 
+fn block(id: &str, starts_at: &str, ends_at: &str) -> cloister_core::Block {
+    cloister_core::Block {
+        id: id.into(),
+        starts_at: t(starts_at),
+        ends_at: t(ends_at),
+        blocklists: vec!["social".into()],
+        deep: true,
+        intent: None,
+        depth_rating: None,
+        extra_domains: vec![],
+        extra_apps: vec![],
+        quit_social: false,
+    }
+}
+
+#[test]
+fn the_moment_holds_celebrations_back_while_a_block_of_this_devices_state_runs() {
+    // The ritual kiosk reads the moment from the state, not from a screen: a Block started
+    // before Shutdown Time may still run while the ritual is due.
+    let mut state = cloister_core::State {
+        blocks: vec![block("b1", "2026-01-05T16:30:00Z", "2026-01-05T17:30:00Z")],
+        ..Default::default()
+    };
+    let during = Moment::in_state(&state, t("2026-01-05T17:10:00Z"));
+    assert!(during.block_running);
+
+    let device = DeviceDir::new();
+    let mut celebrations = device.open();
+    celebrations.owed(&idle(), &garth(&[FIRST]));
+    let lamps = Moment {
+        ritual_completed: Some(date("2026-01-05")),
+        ..during
+    };
+    assert_eq!(celebrations.owed(&lamps, &garth(&[FIRST, SECOND])), None);
+
+    // Once it has ended, the Depth Rating still comes first; then what was owed plays.
+    let ended = Moment::in_state(&state, t("2026-01-05T17:40:00Z"));
+    assert!(!ended.block_running && ended.rating_pending);
+    state.blocks[0].depth_rating = Some(4);
+    let rated = Moment::in_state(&state, t("2026-01-05T17:40:00Z"));
+    assert_eq!(rated, Moment::default());
+    assert!(celebrations
+        .owed(&rated, &garth(&[FIRST, SECOND]))
+        .is_some());
+
+    // The 30-day Quit-Social Block doesn't hold celebrations back, as the Today screen
+    // doesn't show it as a running Block.
+    let mut quit = block("q", "2026-01-01T00:00:00Z", "2026-01-31T00:00:00Z");
+    quit.quit_social = true;
+    quit.deep = false;
+    state.blocks = vec![quit];
+    assert!(!Moment::in_state(&state, t("2026-01-05T17:10:00Z")).block_running);
+}
+
 #[test]
 fn the_deep_session_celebration_never_skips_the_depth_rating() {
     let device = DeviceDir::new();

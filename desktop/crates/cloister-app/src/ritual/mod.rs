@@ -323,7 +323,16 @@ impl RitualView {
             return;
         };
         self.garth = garth;
+        // A Block started before Shutdown Time may still run: nothing celebrates or sounds
+        // then, nor before its Depth Rating (the main window plays it afterwards).
+        let held = self
+            .plans
+            .state()
+            .map(|state| Moment::in_state(&state, self.plans.server_time()))
+            .unwrap_or_default();
         let moment = Moment {
+            block_running: held.block_running,
+            rating_pending: held.rating_pending,
             reduce_motion: crate::cat::reduce_motion(),
             ..moment
         };
