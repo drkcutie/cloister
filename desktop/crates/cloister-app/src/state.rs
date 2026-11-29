@@ -38,6 +38,11 @@ pub struct Cloister {
     _settle: Option<Task<()>>,
 }
 
+/// `CLOISTER_NIGHT=on` wears Night whatever the hour, for screenshots and manual checks.
+fn night_forced() -> bool {
+    std::env::var("CLOISTER_NIGHT").as_deref() == Ok("on")
+}
+
 /// Global handle so the tray and any window can reach the one [`Cloister`].
 pub struct CloisterHandle(pub Entity<Cloister>);
 impl Global for CloisterHandle {}
@@ -47,7 +52,7 @@ impl Cloister {
         let mut today = Today::new(SocketEnforcer::from_env());
         today.refresh(Utc::now());
         // Opened at night: already Night, no settle.
-        let night = today.view(Utc::now()).night();
+        let night = today.view(Utc::now()).night() || night_forced();
         if night {
             crate::theme::use_palette(cx, crate::theme::Palette::night());
         }
@@ -102,7 +107,7 @@ impl Cloister {
                         this.blocklists.refresh();
                     }
                     // Shutdown Time and Workday Start: settle into Night or back to Day.
-                    let night = this.today.view(now).night();
+                    let night = this.today.view(now).night() || night_forced();
                     if night != this.night {
                         this.night = night;
                         this._settle = Some(crate::theme::settle(cx, night));
@@ -130,6 +135,11 @@ impl Cloister {
 
     pub fn view(&self) -> View {
         self.today.view(Utc::now())
+    }
+
+    /// Whether the app wears Night (Evening Lockdown, Rest Days).
+    pub fn night(&self) -> bool {
+        self.night
     }
 
     pub fn today(&self) -> &Today<SocketEnforcer> {

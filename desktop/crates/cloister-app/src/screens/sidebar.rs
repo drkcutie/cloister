@@ -76,6 +76,7 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> D
                 .child(item(Screen::DayPlan, "Day Plan", cx))
                 .child(item(Screen::Blocklists, "Blocklists", cx))
                 .child(item(Screen::WeeklyReview, "Weekly Review", cx))
+                .child(item(Screen::Garth, "Garth", cx))
                 .child(item(Screen::Cloister, "Cloister", cx))
                 .child(item(Screen::Devices, "Devices", cx))
                 .child(item(Screen::Settings, "Settings", cx)),

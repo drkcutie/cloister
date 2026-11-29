@@ -11,6 +11,7 @@ mod cloister;
 pub(crate) mod day_plan;
 mod devices;
 mod ended;
+mod garth;
 mod onboarding;
 mod rating;
 mod session;
@@ -22,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use cloister_app_model::{
-    BeginForm, CloisterScreen, Hold, InviteHold, Length, Notice, SettingsForm,
+    BeginForm, CloisterScreen, GarthScreen, Hold, InviteHold, Length, Notice, SettingsForm,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -39,6 +40,7 @@ pub enum Screen {
     DayPlan,
     Blocklists,
     WeeklyReview,
+    Garth,
     Cloister,
     Devices,
     Settings,
@@ -63,6 +65,8 @@ pub struct MainView {
     cloister_screen: CloisterScreen,
     cloister_name: Entity<InputState>,
     cloister_code: Entity<InputState>,
+    /// The Garth screen: the backend's last Garth.
+    garth_screen: GarthScreen,
     form: BeginForm,
     intent: Entity<InputState>,
     custom: Entity<InputState>,
@@ -130,6 +134,7 @@ impl MainView {
                 Ok("blocklists") => Screen::Blocklists,
                 Ok("devices") => Screen::Devices,
                 Ok("cloister") => Screen::Cloister,
+                Ok("garth") => Screen::Garth,
                 Ok("day-plan") => Screen::DayPlan,
                 Ok("weekly-review") => Screen::WeeklyReview,
                 Ok("settings") => Screen::Settings,
@@ -146,6 +151,7 @@ impl MainView {
             cloister_screen: CloisterScreen::default(),
             cloister_name,
             cloister_code,
+            garth_screen: GarthScreen::default(),
             form: BeginForm::default(),
             intent,
             custom,
@@ -178,6 +184,11 @@ impl MainView {
                 self.settings_time_zone
                     .update(cx, |s, cx| s.set_value(tz, window, cx));
                 self.settings = Some(form);
+            }
+        }
+        if screen == Screen::Garth {
+            if let Some(device) = self.cloister.read(cx).account().cloned() {
+                self.garth_screen.refresh(&device);
             }
         }
         if screen == Screen::Cloister {
@@ -335,6 +346,13 @@ impl Render for MainView {
                 let content = settings::render(self, cx);
                 root.child(ui::fade_in(
                     "settings",
+                    sidebar::with_sidebar(self, &view, content, cx),
+                ))
+            }
+            (Screen::Garth, _) => {
+                let content = garth::render(self, cx);
+                root.child(ui::fade_in(
+                    "garth",
                     sidebar::with_sidebar(self, &view, content, cx),
                 ))
             }

@@ -42,7 +42,9 @@ fn the_garth_read_is_always_your_own() {
     // Being Friends shows nothing of Ada's Garth: sharing it is opt-in (ADR 0006).
     let view = db.view().to_string();
     for piece in ["flagstone_1", "herb_bed_1", "pieces", "garth"] {
-        assert!(!view.contains(piece), "{piece} in Ben's cloister view: {view}");
+        assert!(
+            !view.contains(piece),
+            "{piece} in Ben's cloister view: {view}"
+        );
     }
 }
-

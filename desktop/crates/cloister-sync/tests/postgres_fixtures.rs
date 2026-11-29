@@ -848,8 +848,7 @@ fn piece_ids(garth: &Value) -> Vec<String> {
 
 fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let scenario: GarthScenario =
-        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let scenario: GarthScenario = serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
     let name = &scenario.name;
     let mut tx = client.transaction().map_err(|e| e.to_string())?;
     let mut ids = BTreeMap::new();

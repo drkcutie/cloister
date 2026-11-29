@@ -140,3 +140,28 @@ fn friends_join_with_an_invite_and_the_host_removes_one() {
         "leaving waits for the next Workday Start"
     );
 }
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn a_device_reads_its_own_garth() {
+    let dir = tempfile::tempdir().unwrap();
+    let (ada, ben) = (signed_in(dir.path(), "ada"), signed_in(dir.path(), "ben"));
+    // A Deep Session under way: not a whole Deep Hour yet, so nothing has grown.
+    ada.send(&Command::StartBlock {
+        block_id: cloister_sync::new_block_id(),
+        minutes: 30,
+        deep: true,
+        blocklists: vec![],
+        confirm_long: false,
+        client_time: None,
+        intent: None,
+        extra_domains: vec![],
+        extra_apps: vec![],
+    })
+    .unwrap();
+    let garth = ada.garth().unwrap();
+    assert!(garth.deep_minutes < 60, "{garth:?}");
+    assert!(garth.pieces.is_empty() && garth.milestones.is_empty());
+    assert!(garth.this_week.is_empty());
+    assert_eq!(ben.garth().unwrap(), cloister_sync::Garth::default());
+}
