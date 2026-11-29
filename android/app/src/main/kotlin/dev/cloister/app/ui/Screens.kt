@@ -3,6 +3,8 @@ package dev.cloister.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,6 +90,7 @@ fun SignInScreen(device: Device, configured: Boolean, actions: Actions) {
 
 private val LENGTHS = listOf(25L, 50L, 90L, 120L, 180L)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetup: () -> Unit, back: (() -> Unit)? = null) {
     val c = LocalColors.current
@@ -114,7 +117,8 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Eyebrow("Length", c.ink2)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps: five lengths don't fit one row on a phone.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (m in LENGTHS) Choice(Copy.minutes(m), m == minutes) { minutes = m }
             }
         }
