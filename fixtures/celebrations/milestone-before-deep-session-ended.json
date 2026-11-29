@@ -3,7 +3,7 @@
   "description": "When a Milestone and new growth are owed at once, the Milestone plays first with only its piece, then the Deep Session ended with the growth.",
   "steps": [
     {
-      "garth": { "deep_minutes": 360, "this_week": ["birdbath_1"], "milestones": [],
+      "garden": { "deep_minutes": 360, "this_week": ["birdbath_1"], "milestones": [],
         "pieces": [
           { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
           { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" },
@@ -15,7 +15,7 @@
       "owed": null
     },
     {
-      "garth": { "deep_minutes": 420, "this_week": ["birdbath_1", "lemon_tree_1", "milestone_7"],
+      "garden": { "deep_minutes": 420, "this_week": ["birdbath_1", "lemon_tree_1", "milestone_7"],
         "milestones": [ { "streak": 7, "piece": "milestone_7", "date": "2026-01-13", "earned_at": "2026-01-13T17:10:00Z" } ],
         "pieces": [
           { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },

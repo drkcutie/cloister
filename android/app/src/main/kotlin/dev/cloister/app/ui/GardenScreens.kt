@@ -23,51 +23,51 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cloister.app.Rewards
-import dev.cloister.core.Garth
-import dev.cloister.core.GarthPage
+import dev.cloister.core.Garden
+import dev.cloister.core.GardenPage
 import dev.cloister.core.WeekGrowth
 import dev.cloister.sync.Device
-import dev.cloister.sync.friendGarth
+import dev.cloister.sync.friendGarden
 import java.time.ZoneId
 
-/** Your Garth: every piece in the order it was earned, its Milestones, this week's growth and the Cat. */
+/** Your Garden: every piece in the order it was earned, its Milestones, this week's growth and the Cat. */
 @Composable
-fun GarthScreen(rewards: Rewards, version: Long) {
-    val garth by rewards.garth.collectAsState()
+fun GardenScreen(rewards: Rewards, version: Long) {
+    val garden by rewards.garden.collectAsState()
     var offline by remember { mutableStateOf(false) }
     LaunchedEffect(version) { offline = rewards.refresh() == null }
     Page {
-        Eyebrow("Garth")
-        Text("Your Garth", style = Type.title, color = LocalColors.current.ink, modifier = Modifier.semantics { heading() })
-        if (offline) Notice("Offline, still enforcing. Your Garth shows what it held when last online.")
-        garth?.let { GarthBody(GarthPage.of(it, ZoneId.systemDefault())) }
+        Eyebrow("Garden")
+        Text("Your Garden", style = Type.title, color = LocalColors.current.ink, modifier = Modifier.semantics { heading() })
+        if (offline) Notice("Offline, still enforcing. Your Garden shows what it held when last online.")
+        garden?.let { GardenBody(GardenPage.of(it, ZoneId.systemDefault())) }
     }
 }
 
-/** A Friend's Garth they share, opened from their name: alone on the screen, only to look at. */
+/** A Friend's Garden they share, opened from their name: alone on the screen, only to look at. */
 @Composable
-fun FriendGarthScreen(device: Device, account: String, name: String, back: () -> Unit) {
+fun FriendGardenScreen(device: Device, account: String, name: String, back: () -> Unit) {
     val c = LocalColors.current
-    var garth by remember { mutableStateOf<Garth?>(null) }
+    var garden by remember { mutableStateOf<Garden?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(account) {
-        runCatching { device.friendGarth(account) }.fold(
-            { garth = it; notice = if (it == null) "$name's Garth is private." else null },
-            { notice = "Offline, still enforcing. A Friend's Garth needs a connection." },
+        runCatching { device.friendGarden(account) }.fold(
+            { garden = it; notice = if (it == null) "$name's Garden is private." else null },
+            { notice = "Offline, still enforcing. A Friend's Garden needs a connection." },
         )
     }
     Page {
         TextAction("Back to Cloister", onClick = back)
-        Text(GarthPage.friendTitle(name), style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
-        Text(GarthPage.friendLine(name), style = Type.detail, color = c.ink2)
+        Text(GardenPage.friendTitle(name), style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
+        Text(GardenPage.friendLine(name), style = Type.detail, color = c.ink2)
         notice?.let { Notice(it) }
-        garth?.let { GarthBody(GarthPage.ofFriend(it, name, ZoneId.systemDefault())) }
+        garden?.let { GardenBody(GardenPage.ofFriend(it, name, ZoneId.systemDefault())) }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GarthBody(page: GarthPage) {
+private fun GardenBody(page: GardenPage) {
     val c = LocalColors.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         CatFigure(page.cat, size = 96.dp)
@@ -101,16 +101,16 @@ private fun GarthBody(page: GarthPage) {
 }
 
 /**
- * What the Garth gained this week (story 23), for the Weekly Review: the backend's `this_week`
- * pieces with their art. Nothing shows until the Garth has been read.
+ * What the Garden gained this week (story 23), for the Weekly Review: the backend's `this_week`
+ * pieces with their art. Nothing shows until the Garden has been read.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeekGrowthSection(garth: Garth?) {
+fun WeekGrowthSection(garden: Garden?) {
     val c = LocalColors.current
-    val growth = remember(garth) { garth?.let(WeekGrowth::of) } ?: return
+    val growth = remember(garden) { garden?.let(WeekGrowth::of) } ?: return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Eyebrow("Your Garth this week", c.ink2)
+        Eyebrow("Your Garden this week", c.ink2)
         Text(growth.line, style = Type.body, color = c.ink)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (piece in growth.pieces) {

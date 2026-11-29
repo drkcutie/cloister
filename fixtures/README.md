@@ -604,7 +604,7 @@ celebration state, so this is the clients' rule, written twice:
         "ritual_completed": "2026-01-05",  // the ritual of this date was just completed, here or elsewhere
         "weekly_review": "2026-01-05",     // the Weekly Review of the week from this Monday is open
         "reduce_motion": false },
-      "garth": { ... },                    // optional: public.garden()'s form; a step without one reads the last
+      "garden": { ... },                   // optional: public.garden()'s form; a step without one reads the last
       "owed": {                            // null: nothing is owed now
         "kind": "deep_session_ended",      // or "shutdown_complete", "weekly_review", "milestone_reached"
         "pieces": ["herb_bed_1"],          // the ids it reveals, in order (always checked)

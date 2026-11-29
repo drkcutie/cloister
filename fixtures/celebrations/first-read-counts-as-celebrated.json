@@ -3,7 +3,7 @@
   "description": "The first Garden a Device reads is its starting point: nothing that grew before plays, and only a piece earned after it does.",
   "steps": [
     {
-      "garth": { "deep_minutes": 120, "this_week": ["flagstone_1", "herb_bed_1"], "milestones": [],
+      "garden": { "deep_minutes": 120, "this_week": ["flagstone_1", "herb_bed_1"], "milestones": [],
         "pieces": [
           { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
           { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" }
@@ -13,7 +13,7 @@
     { "owed": null },
     {
       "reopen": true,
-      "garth": { "deep_minutes": 180, "this_week": ["flagstone_1", "herb_bed_1", "bench_1"], "milestones": [],
+      "garden": { "deep_minutes": 180, "this_week": ["flagstone_1", "herb_bed_1", "bench_1"], "milestones": [],
         "pieces": [
           { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
           { "id": "herb_bed_1", "earned_at": "2026-01-06T10:00:00Z" },

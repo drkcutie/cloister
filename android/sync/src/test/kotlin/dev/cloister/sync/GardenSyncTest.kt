@@ -20,14 +20,14 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
- * The Garth, the Cat's name and Garth sharing from the phone, against a local Supabase (run
- * through `backend/scripts/test.sh`; skipped otherwise). How a Garth grows is pinned by
- * `fixtures/garth`; these check that the phone reads and sends what the desktop does.
+ * The Garden, the Cat's name and Garden sharing from the phone, against a local Supabase (run
+ * through `backend/scripts/test.sh`; skipped otherwise). How a Garden grows is pinned by
+ * `fixtures/garden`; these check that the phone reads and sends what the desktop does.
  */
-class GarthSyncTest {
+class GardenSyncTest {
     private val url = System.getenv("CLOISTER_API_URL")
     private val key = System.getenv("CLOISTER_ANON_KEY")
-    private val dir: File = Files.createTempDirectory("cloister-garth").toFile()
+    private val dir: File = Files.createTempDirectory("cloister-garden").toFile()
 
     private suspend fun account(name: String): Device {
         val mirror = Mirror(File(dir, "$name.json"))
@@ -41,30 +41,30 @@ class GarthSyncTest {
         supabase.postgrest.rpc("command", buildJsonObject { put("cmd", cmd) }).decodeAs<JsonObject>()
 
     @Test
-    fun theGarthAndTheCatAreReadAndNamedFromThePhone() = runBlocking {
+    fun theGardenAndTheCatAreReadAndNamedFromThePhone() = runBlocking {
         assumeTrue("needs a local Supabase", url != null && key != null)
         val ada = account("ada")
         // The Devices & Account page lists this phone among the account's Devices.
         assertEquals("ada", ada.devices().single { it.thisDevice }.name)
-        val fresh = ada.garth()
+        val fresh = ada.garden()
         assertEquals(0, fresh.deepMinutes)
         assertTrue(fresh.pieces.isEmpty())
         assertNull(fresh.cat.name)
 
         assertEquals(CommandOutcome.Accepted, ada.setCatName("  Pumpkin "))
-        assertEquals("Pumpkin", ada.garth().cat.name)
+        assertEquals("Pumpkin", ada.garden().cat.name)
         assertEquals(CommandOutcome.Rejected("invalid_cat_name"), ada.setCatName("x".repeat(41)))
-        assertEquals("a refusal changes nothing", "Pumpkin", ada.garth().cat.name)
+        assertEquals("a refusal changes nothing", "Pumpkin", ada.garden().cat.name)
         assertEquals(CommandOutcome.Accepted, ada.setCatName(null))
-        assertNull(ada.garth().cat.name)
+        assertNull(ada.garden().cat.name)
 
         // A Deep Session running: the Cat's pose is the backend's.
         assertEquals(CommandOutcome.Accepted, ada.send(Command.StartBlock("blk-${UUID.randomUUID()}", 30, intent = "Draft")))
-        assertEquals(CatPose.Deep, ada.garth().cat.pose)
+        assertEquals(CatPose.Deep, ada.garden().cat.pose)
     }
 
     @Test
-    fun aFriendsGarthOpensOnlyWhileTheyShareIt() = runBlocking {
+    fun aFriendsGardenOpensOnlyWhileTheyShareIt() = runBlocking {
         assumeTrue("needs a local Supabase", url != null && key != null)
         val ada = account("ada")
         val ben = account("ben")
@@ -84,18 +84,18 @@ class GarthSyncTest {
         assertEquals("Pumpkin", seen.single { it.displayName == "Ada" }.catName)
         assertNull(seen.single { it.displayName == "Ben" }.catName)
 
-        // Off by default: Ben can't open Ada's Garth.
-        assertEquals(GarthSharing(), ada.garthSharing())
-        assertNull(ben.friendGarth(adaId))
+        // Off by default: Ben can't open Ada's Garden.
+        assertEquals(GardenSharing(), ada.gardenSharing())
+        assertNull(ben.friendGarden(adaId))
 
-        assertEquals(CommandOutcome.Accepted, ada.setGarthSharing(true))
-        assertEquals(GarthSharing(you = true), ada.garthSharing())
-        assertEquals(GarthSharing(friends = listOf(adaId)), ben.garthSharing())
-        assertEquals(0, ben.friendGarth(adaId)?.deepMinutes)
+        assertEquals(CommandOutcome.Accepted, ada.setGardenSharing(true))
+        assertEquals(GardenSharing(you = true), ada.gardenSharing())
+        assertEquals(GardenSharing(friends = listOf(adaId)), ben.gardenSharing())
+        assertEquals(0, ben.friendGarden(adaId)?.deepMinutes)
 
         // Stopping applies at once.
-        assertEquals(CommandOutcome.Accepted, ada.setGarthSharing(false))
-        assertNull(ben.friendGarth(adaId))
-        assertEquals(GarthSharing(), ben.garthSharing())
+        assertEquals(CommandOutcome.Accepted, ada.setGardenSharing(false))
+        assertNull(ben.friendGarden(adaId))
+        assertEquals(GardenSharing(), ben.gardenSharing())
     }
 }

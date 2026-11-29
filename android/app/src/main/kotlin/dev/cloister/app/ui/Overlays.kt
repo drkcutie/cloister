@@ -136,7 +136,7 @@ fun RitualOverlay(lockdown: dev.cloister.core.Lockdown?, nextWorkdayStart: Insta
                     Text("Workday Start ${Copy.clock(nextWorkdayStart)}.", style = Type.detail, color = c.ink2)
                 }
                 // As the workday ends, the Cat curls up for the night.
-                val cat = runCatching { dev.cloister.app.CloisterApp.instance.rewards.garth.value?.cat }.getOrNull() ?: dev.cloister.core.Cat()
+                val cat = runCatching { dev.cloister.app.CloisterApp.instance.rewards.garden.value?.cat }.getOrNull() ?: dev.cloister.core.Cat()
                 CatFigure(dev.cloister.core.CatView.of(dev.cloister.core.CatScene.Ritual, cat), size = 96.dp)
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {

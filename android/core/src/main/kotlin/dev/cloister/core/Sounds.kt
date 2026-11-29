@@ -13,7 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * [id] so the designed set (#25) drops in by the same keys as the placeholders.
  */
 enum class Sound(val id: String) {
-    /** A Deep Session ended: its new piece, a stone settling into the Garth. */
+    /** A Deep Session ended: its new piece, a stone settling into the Garden. */
     StoneSettles("stone_settles"),
     /** "Shutdown complete": a soft bell as the lamps light. */
     ShutdownBell("shutdown_bell"),
@@ -39,7 +39,7 @@ fun interface SoundOutput {
 
 /**
  * Whether Cloister sounds on this Device, and what each celebration plays. On by default, one
- * switch on the Cat & Garth page, kept per Device in a small JSON file. Nothing sounds while a
+ * switch on the Cat & Garden page, kept per Device in a small JSON file. Nothing sounds while a
  * Block is running.
  */
 class Sounds(private val file: File) {
@@ -48,7 +48,7 @@ class Sounds(private val file: File) {
     }.getOrNull() ?: true
         private set
 
-    /** The switch on the Cat & Garth page: applies at once, on this Device only. */
+    /** The switch on the Cat & Garden page: applies at once, on this Device only. */
     fun setOn(on: Boolean) {
         isOn = on
         runCatching {

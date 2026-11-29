@@ -31,7 +31,7 @@ struct Step {
     moment: FixtureMoment,
     // The shared fixtures still spell this step key the old way: Android's
     // CelebrationFixturesTest reads it too, and its switch-over renames both.
-    #[serde(rename = "garth")]
+    #[serde(rename = "garden")]
     garden: Option<Value>,
     owed: Option<Owed>,
     #[serde(default = "yes")]
