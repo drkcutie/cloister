@@ -5,6 +5,7 @@
 //! it shows whatever is running. Everything it shows comes from `cloister-app-model`.
 
 mod cat;
+mod cat_rig;
 mod celebration;
 mod icons;
 mod quick_add;
