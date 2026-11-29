@@ -111,9 +111,7 @@ impl FriendGarth {
             Ok(Some(garth)) => (Some(garth), None),
             Ok(None) => (
                 None,
-                Some(Notice::what_is_so(format!(
-                    "{name} isn't sharing their Garth."
-                ))),
+                Some(Notice::what_is_so(format!("{name}'s Garth is private."))),
             ),
             Err(_) => (
                 None,

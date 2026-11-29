@@ -15,7 +15,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let email = this
         .cloister
         .read(cx)
-        .account()
+        .signed_in_device()
         .and_then(|device| device.email());
     let column = super::settings::page(&p, SettingsSection::DevicesAndAccount).child(
         ui::card(&p, "", "Sign-in").child(

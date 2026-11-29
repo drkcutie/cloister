@@ -276,8 +276,8 @@ impl Cloister {
         self.blocklists.loosening_note()
     }
 
-    /// This Device's account, when signed in.
-    pub fn account(&self) -> Option<&Device> {
+    /// This Device, while it is signed in to an account.
+    pub fn signed_in_device(&self) -> Option<&Device> {
         self.account.as_ref()
     }
 

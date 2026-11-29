@@ -8,8 +8,7 @@
 //! backend decides everything; the view logic is in cloister-app-model.
 
 use cloister_app_model::{
-    BellState, CatRow, CloisterPage, FriendGarth, FriendRow, InviteHold, Notice, ReceiptRow,
-    ReceiptVerdict,
+    BellState, CatRow, CloisterPage, FriendRow, InviteHold, Notice, ReceiptRow, ReceiptVerdict,
 };
 use cloister_sync::Pose;
 use gpui_kit::component::input::Input;
@@ -77,7 +76,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         );
     let notice = this.cloister_screen.notice.clone();
     let column = column.children(notice.map(|n| ui::notice(&p, &n)));
-    if this.cloister.read(cx).account().is_none() {
+    if this.cloister.read(cx).signed_in_device().is_none() {
         return render_signed_out(this, column, &p, cx);
     }
     // Live: take the shared view whenever the app has read a newer one.
@@ -91,105 +90,109 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         this.cloister_screen.set_view(view);
     }
     let zone = this.cloister.read(cx).today().zone();
-    match this.cloister_screen.page(&zone) {
-        CloisterPage::Outside { removed } => column
-            .children(removed.map(|text| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(space::S4)
-                    .child(ui::notice(&p, &Notice::what_is_so(text)))
-                    .child(
-                        button(&p, "dismiss-removal", "Dismiss", false).on_click(cx.listener(
-                            |this, _, _, cx| {
-                                if let Some(device) = this.cloister.read(cx).account().cloned() {
+    match this.cloister_screen.page(&zone, &this.cloister_settings) {
+        CloisterPage::Outside { removed } => {
+            column
+                .children(removed.map(|text| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(space::S4)
+                        .child(ui::notice(&p, &Notice::what_is_so(text)))
+                        .child(button(&p, "dismiss-removal", "Dismiss", false).on_click(
+                            cx.listener(|this, _, _, cx| {
+                                if let Some(device) =
+                                    this.cloister.read(cx).signed_in_device().cloned()
+                                {
                                     this.cloister_screen.dismiss_removal(&device);
                                 }
                                 cx.notify();
-                            },
-                        )),
-                    )
-            }))
-            .child(
-                ui::card(&p, "1", "Start a cloister").child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(space::S3)
-                        .child(label(
-                            &p,
-                            "You become its Host. Choose the name your Friends will see.",
+                            }),
                         ))
-                        .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
-                        .child(
-                            button(&p, "start-cloister", "Start a cloister", true).on_click(
-                                cx.listener(|this, _, _, cx| {
-                                    let name = this.cloister_name.read(cx).value().to_string();
-                                    if let Some(device) = this.cloister.read(cx).account().cloned()
-                                    {
-                                        this.cloister_screen.start(&device, &name);
-                                    }
-                                    cx.notify();
-                                }),
+                }))
+                .child(
+                    ui::card(&p, "1", "Start a cloister").child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(space::S3)
+                            .child(label(
+                                &p,
+                                "You become its Host. Choose the name your Friends will see.",
+                            ))
+                            .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
+                            .child(
+                                button(&p, "start-cloister", "Start a cloister", true).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        let name = this.cloister_name.read(cx).value().to_string();
+                                        if let Some(device) =
+                                            this.cloister.read(cx).signed_in_device().cloned()
+                                        {
+                                            this.cloister_screen.start(&device, &name);
+                                        }
+                                        cx.notify();
+                                    }),
+                                ),
                             ),
-                        ),
-                ),
-            )
-            .child(join_card(this, &p, cx)),
+                    ),
+                )
+                .child(join_card(this, &p, cx))
+        }
         CloisterPage::Preview {
             friends,
             expires,
             friends_see,
             never_shared,
-        } => column.child(
-            ui::card(&p, "", "Join this cloister")
-                .child(ui::eyebrow(&p, "Who's in"))
-                .children(
-                    friends
-                        .into_iter()
-                        .map(|f| Type::Body.apply(div()).child(f)),
-                )
-                .child(label(&p, expires))
-                .child(ui::eyebrow(&p, "Here's exactly what Friends see about you"))
-                .children(
-                    friends_see
-                        .iter()
-                        .map(|line| Type::Body.apply(div()).child(*line)),
-                )
-                .child(
-                    Type::Body
-                        .apply(div())
-                        .text_color(p.ink_2)
-                        .child(never_shared),
-                )
-                .child(label(&p, "Choose the name your Friends will see."))
-                .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
-                .child(
-                    div()
-                        .flex()
-                        .gap(space::S3)
-                        .child(
-                            button(&p, "accept-invite", "Join", true).on_click(cx.listener(
-                                |this, _, _, cx| {
-                                    let name = this.cloister_name.read(cx).value().to_string();
-                                    if let Some(device) = this.cloister.read(cx).account().cloned()
-                                    {
-                                        this.cloister_screen.join(&device, &name);
-                                    }
-                                    cx.notify();
-                                },
-                            )),
-                        )
-                        .child(
-                            button(&p, "cancel-join", "Not now", false).on_click(cx.listener(
-                                |this, _, _, cx| {
+        } => {
+            column.child(
+                ui::card(&p, "", "Join this cloister")
+                    .child(ui::eyebrow(&p, "Who's in"))
+                    .children(
+                        friends
+                            .into_iter()
+                            .map(|f| Type::Body.apply(div()).child(f)),
+                    )
+                    .child(label(&p, expires))
+                    .child(ui::eyebrow(&p, "Here's exactly what Friends see about you"))
+                    .children(
+                        friends_see
+                            .iter()
+                            .map(|line| Type::Body.apply(div()).child(*line)),
+                    )
+                    .child(
+                        Type::Body
+                            .apply(div())
+                            .text_color(p.ink_2)
+                            .child(never_shared),
+                    )
+                    .child(label(&p, "Choose the name your Friends will see."))
+                    .child(div().w(px(320.)).child(Input::new(&this.cloister_name)))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(space::S3)
+                            .child(
+                                button(&p, "accept-invite", "Join", true).on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        let name = this.cloister_name.read(cx).value().to_string();
+                                        if let Some(device) =
+                                            this.cloister.read(cx).signed_in_device().cloned()
+                                        {
+                                            this.cloister_screen.join(&device, &name);
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                            )
+                            .child(button(&p, "cancel-join", "Not now", false).on_click(
+                                cx.listener(|this, _, _, cx| {
                                     this.cloister_screen.cancel_join();
                                     cx.notify();
-                                },
+                                }),
                             )),
-                        ),
-                ),
-        ),
+                    ),
+            )
+        }
         CloisterPage::Inside {
             friends,
             invite,
@@ -227,7 +230,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                                                 .flex()
                                                 .items_center()
                                                 .gap(space::S2)
-                                                .child(friend_name(this, &p, &f, cx))
+                                                .child(friend_name(&p, &f, cx))
                                                 .children(f.tags.iter().map(|t| ui::tag(&p, t))),
                                         )
                                         .child(label(&p, f.streak.clone()))
@@ -239,7 +242,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .children(f.removable.then(|| {
                             button(&p, format!("remove-{account}"), "Remove", false).on_click(
                                 cx.listener(move |this, _, _, cx| {
-                                    if let Some(device) = this.cloister.read(cx).account().cloned()
+                                    if let Some(device) =
+                                        this.cloister.read(cx).signed_in_device().cloned()
                                     {
                                         this.cloister_screen.remove(&device, &account);
                                     }
@@ -308,7 +312,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .child(button(&p, "leave-cloister", "Leave this cloister", false).on_click(
                             cx.listener(|this, _, _, cx| {
                                 let zone = this.cloister.read(cx).today().zone();
-                                if let Some(device) = this.cloister.read(cx).account().cloned() {
+                                if let Some(device) = this.cloister.read(cx).signed_in_device().cloned() {
                                     this.cloister_screen.leave(&device, &zone);
                                 }
                                 cx.notify();
@@ -369,29 +373,27 @@ fn cat_art(p: &Palette, cat: &CatRow) -> Div {
         )
 }
 
-/// A Friend's name. While they share their Garth with you it opens it, alone on the screen
-/// and only to look at (ADR 0006); otherwise it is just their name.
-fn friend_name(
-    this: &MainView,
-    p: &Palette,
-    f: &FriendRow,
-    cx: &mut Context<MainView>,
-) -> Stateful<Div> {
+/// A Friend's name. While it opens their Garth (the model decides: they share it with you)
+/// it opens it, alone on the screen and only to look at (ADR 0006); otherwise it is just
+/// their name.
+fn friend_name(p: &Palette, f: &FriendRow, cx: &mut Context<MainView>) -> Stateful<Div> {
     let name = Type::Body
         .apply(div())
         .id(ElementId::Name(format!("name-{}", f.account).into()))
         .font_weight(FontWeight::SEMIBOLD)
         .child(f.name.clone());
-    if f.tags.contains(&"You") || !this.cloister_settings.can_open(&f.account) {
+    if !f.opens_garth {
         return name;
     }
-    let (account, display) = (f.account.clone(), f.name.clone());
+    let account = f.account.clone();
     name.underline()
         .text_decoration_color(p.brass)
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, _, cx| {
-            if let Some(device) = this.cloister.read(cx).account().cloned() {
-                this.friend_garth = Some(FriendGarth::open(&device, &account, &display));
+            if let Some(device) = this.cloister.read(cx).signed_in_device().cloned() {
+                this.friend_garth =
+                    this.cloister_screen
+                        .open_garth(&device, &this.cloister_settings, &account);
             }
             cx.notify();
         }))
@@ -421,7 +423,7 @@ fn bell(p: &Palette, account: &str, r: &ReceiptRow, cx: &mut Context<MainView>) 
             Some(div().child(
                 button(p, format!("ring-{account}-{day}"), "Ring the Bell", false).on_click(
                     cx.listener(move |this, _, _, cx| {
-                        if let Some(device) = this.cloister.read(cx).account().cloned() {
+                        if let Some(device) = this.cloister.read(cx).signed_in_device().cloned() {
                             this.cloister_screen.ring(&device, &account, day);
                         }
                         cx.notify();
@@ -511,7 +513,7 @@ fn week_card(p: &Palette, friends: &[FriendRow]) -> Div {
 
 fn new_invite_button(p: &Palette, text: &str, cx: &mut Context<MainView>) -> Stateful<Div> {
     button(p, "create-invite", text, false).on_click(cx.listener(|this, _, _, cx| {
-        if let Some(device) = this.cloister.read(cx).account().cloned() {
+        if let Some(device) = this.cloister.read(cx).signed_in_device().cloned() {
             this.cloister_screen.create_invite(&device);
         }
         cx.notify();
@@ -532,7 +534,7 @@ fn join_card(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Di
             .child(button(p, "look-up-invite", "Look it up", true).on_click(cx.listener(
                 |this, _, _, cx| {
                     let code = this.cloister_code.read(cx).value().to_string();
-                    match this.cloister.read(cx).account().cloned() {
+                    match this.cloister.read(cx).signed_in_device().cloned() {
                         Some(device) => this.cloister_screen.look_up(&device, &code),
                         None => {
                             this.cloister_screen.notice = Some(

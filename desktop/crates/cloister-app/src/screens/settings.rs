@@ -19,7 +19,7 @@ const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let column = page(&p, SettingsSection::Workday);
-    let Some(device) = this.cloister.read(cx).account().cloned() else {
+    let Some(device) = this.cloister.read(cx).signed_in_device().cloned() else {
         return column.child(ui::notice(
             &p,
             &Notice::what_is_so(

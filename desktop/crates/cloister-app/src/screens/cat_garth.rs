@@ -17,7 +17,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let night = this.cloister.read(cx).night();
     let column = super::settings::page(&p, SettingsSection::CatAndGarth);
-    if this.cloister.read(cx).account().is_none() {
+    if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(sound_card(this, cx)).child(ui::notice(
             &p,
             &Notice::what_is_so(

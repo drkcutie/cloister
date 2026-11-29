@@ -34,8 +34,8 @@ pub use blocklists::{
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
 pub use cat::{
-    cat, cat_view, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene, CatView,
-    CAT_NAME_MAX,
+    cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
+    CatView, CAT_NAME_MAX,
 };
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{

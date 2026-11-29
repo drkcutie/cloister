@@ -247,7 +247,7 @@ impl MainView {
         if screen == Screen::Settings(SettingsSection::Workday) {
             self.settings = None;
             self.settings_notice = None;
-            if let Some(device) = self.cloister.read(cx).account() {
+            if let Some(device) = self.cloister.read(cx).signed_in_device() {
                 let form = SettingsForm::open(device);
                 let tz = form.time_zone().to_string();
                 self.settings_time_zone
@@ -257,7 +257,7 @@ impl MainView {
         }
         if screen == Screen::Settings(SettingsSection::CatAndGarth) {
             self.cat_notice = None;
-            if let Some(device) = self.cloister.read(cx).account().cloned() {
+            if let Some(device) = self.cloister.read(cx).signed_in_device().cloned() {
                 self.garth_screen.refresh(&device);
                 let form = CatNameForm::open(&self.garth_screen.garth().cat);
                 let name = form.name.clone();
@@ -276,7 +276,7 @@ impl MainView {
             Screen::Cloister | Screen::Settings(SettingsSection::Cloister)
         ) {
             self.cloister_settings.notice = None;
-            if let Some(device) = self.cloister.read(cx).account().cloned() {
+            if let Some(device) = self.cloister.read(cx).signed_in_device().cloned() {
                 self.cloister_settings.refresh(&device);
                 if screen != Screen::Cloister {
                     self.cloister_screen.refresh(&device);
@@ -285,7 +285,7 @@ impl MainView {
         }
         if screen == Screen::Cloister {
             self.cloister_screen.notice = None;
-            if let Some(device) = self.cloister.read(cx).account().cloned() {
+            if let Some(device) = self.cloister.read(cx).signed_in_device().cloned() {
                 self.cloister_screen.refresh(&device);
                 // An invite pasted before signing in, waiting until now.
                 let hold = InviteHold::from_env();
@@ -304,7 +304,7 @@ impl MainView {
     }
 
     fn save_cat_name(&mut self, cx: &mut Context<Self>) {
-        let Some(device) = self.cloister.read(cx).account().cloned() else {
+        let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
         };
         if let Some(form) = self.cat_form.as_mut() {
@@ -332,7 +332,7 @@ impl MainView {
 
     /// Re-read the Garth and play the celebration owed now, if any (the model decides).
     fn check_celebrations(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(device) = self.cloister.read(cx).account().cloned() else {
+        let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
         };
         self.garth_screen.refresh(&device);
@@ -385,7 +385,7 @@ impl MainView {
     }
 
     fn save_settings(&mut self, cx: &mut Context<Self>) {
-        let Some(device) = self.cloister.read(cx).account().cloned() else {
+        let Some(device) = self.cloister.read(cx).signed_in_device().cloned() else {
             return;
         };
         if let Some(form) = self.settings.as_mut() {

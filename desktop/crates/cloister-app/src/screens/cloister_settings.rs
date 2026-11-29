@@ -14,7 +14,7 @@ use crate::ui;
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let column = super::settings::page(&p, SettingsSection::Cloister);
-    if this.cloister.read(cx).account().is_none() {
+    if this.cloister.read(cx).signed_in_device().is_none() {
         return column.child(ui::notice(
             &p,
             &Notice::what_is_so(
@@ -23,7 +23,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         ));
     }
     let zone = this.cloister.read(cx).today().zone();
-    let names: Vec<String> = match this.cloister_screen.page(&zone) {
+    let names: Vec<String> = match this.cloister_screen.page(&zone, &this.cloister_settings) {
         CloisterPage::Inside { friends, .. } => friends
             .into_iter()
             .map(|f| {
@@ -89,7 +89,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                                 .child("Let my Friends open my Garth"),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(device) = this.cloister.read(cx).account().cloned() {
+                            if let Some(device) = this.cloister.read(cx).signed_in_device().cloned()
+                            {
                                 this.cloister_settings.set_sharing(&device, !shares);
                             }
                             cx.notify();

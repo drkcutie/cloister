@@ -38,7 +38,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .child("This week's Deep Hours"),
                 ),
         );
-    match this.cloister.read(cx).account() {
+    match this.cloister.read(cx).signed_in_device() {
         Some(device) => {
             let state = device.state().unwrap_or_default();
             column.child(scoreboard(&p, &board_of(&state, device.server_time(), &zone)))

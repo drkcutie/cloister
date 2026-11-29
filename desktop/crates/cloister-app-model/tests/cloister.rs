@@ -8,8 +8,8 @@ use std::cell::RefCell;
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
     cat, parse_invite, BellLog, BellState, CloisterAccount, CloisterPage, CloisterScreen,
-    FriendRow, InviteHold, NoticeKind, ReceiptVerdict, VerdictLine, Zone, FRIENDS_SEE,
-    NEVER_SHARED,
+    CloisterSettings, FriendRow, InviteHold, NoticeKind, ReceiptVerdict, VerdictLine, Zone,
+    FRIENDS_SEE, NEVER_SHARED,
 };
 use cloister_sync::{
     Bell, CloisterCommand, CloisterInfo, CloisterView, CommandOutcome, Friend, Invite,
@@ -35,6 +35,7 @@ fn friend(account: &str, name: &str, host: bool, you: bool) -> Friend {
         week: None,
         pose: Pose::Idle,
         you_rang: vec![],
+        cat_name: None,
     }
 }
 
@@ -168,7 +169,7 @@ fn outside_a_cloister_you_can_start_one_and_become_host() {
     let mut screen = CloisterScreen::default();
     screen.refresh(&fake);
     assert_eq!(
-        screen.page(&Zone::Utc),
+        screen.page(&Zone::Utc, &CloisterSettings::default()),
         CloisterPage::Outside { removed: None }
     );
     screen.start(&fake, "  Ada ");
@@ -229,7 +230,7 @@ fn inside_you_see_every_friend_and_only_the_host_can_remove() {
         invite,
         you_are_host,
         count,
-    } = screen.page(&Zone::Utc)
+    } = screen.page(&Zone::Utc, &CloisterSettings::default())
     else {
         panic!("inside")
     };
@@ -276,7 +277,7 @@ fn a_friend_who_isnt_host_sees_no_remove() {
         invite,
         you_are_host,
         ..
-    } = screen.page(&Zone::Utc)
+    } = screen.page(&Zone::Utc, &CloisterSettings::default())
     else {
         panic!("inside")
     };
@@ -301,7 +302,7 @@ fn joining_shows_whos_in_and_what_friends_see_before_accepting() {
         expires,
         friends_see,
         never_shared,
-    } = screen.page(&Zone::Utc)
+    } = screen.page(&Zone::Utc, &CloisterSettings::default())
     else {
         panic!("preview")
     };
@@ -337,7 +338,7 @@ fn refusals_read_as_calm_copy() {
     screen.look_up(&fake, "ffffffffffffffffffffffffffffffff");
     assert!(screen.notice.clone().unwrap().text.contains("expired"));
     assert_eq!(
-        screen.page(&Zone::Utc),
+        screen.page(&Zone::Utc, &CloisterSettings::default()),
         CloisterPage::Outside { removed: None }
     );
 
@@ -384,7 +385,9 @@ fn leaving_says_when_it_takes_effect() {
         screen.notice.clone().unwrap().text,
         "You're leaving your cloister. It takes effect at your next Workday Start, Tue 6 Jan at 09:00."
     );
-    let CloisterPage::Inside { friends, .. } = screen.page(&Zone::Utc) else {
+    let CloisterPage::Inside { friends, .. } =
+        screen.page(&Zone::Utc, &CloisterSettings::default())
+    else {
         panic!()
     };
     assert_eq!(
@@ -400,7 +403,7 @@ fn a_removed_friend_is_told() {
     let mut screen = CloisterScreen::default();
     screen.refresh(&fake);
     assert_eq!(
-        screen.page(&Zone::Utc),
+        screen.page(&Zone::Utc, &CloisterSettings::default()),
         CloisterPage::Outside {
             removed: Some("The Host removed you from your cloister on Wed 7 Jan.".into())
         }
@@ -415,7 +418,7 @@ fn a_removed_friend_is_told() {
 fn inside_friends(fake: &Fake) -> Vec<cloister_app_model::FriendRow> {
     let mut screen = CloisterScreen::default();
     screen.refresh(fake);
-    match screen.page(&Zone::Utc) {
+    match screen.page(&Zone::Utc, &CloisterSettings::default()) {
         CloisterPage::Inside { friends, .. } => friends,
         other => panic!("inside, got {other:?}"),
     }
@@ -570,7 +573,7 @@ fn an_invite_pasted_before_sign_in_is_held_until_then() {
 }
 
 fn inside_rows(screen: &CloisterScreen) -> Vec<FriendRow> {
-    match screen.page(&Zone::Utc) {
+    match screen.page(&Zone::Utc, &CloisterSettings::default()) {
         CloisterPage::Inside { friends, .. } => friends,
         other => panic!("inside: {other:?}"),
     }
@@ -591,6 +594,7 @@ fn each_friend_appears_as_their_cat_in_the_backends_pose() {
     assert_eq!(rows[0].cat.caption, "Ada's Cat: in a Deep Session");
     assert_eq!(rows[1].cat.art, "cat-away");
     assert_eq!(rows[1].cat.caption, "Ben's Cat: out of view");
+    assert_eq!(rows[0].cat_name, None);
     // Every pose has its own placeholder art, and none is about failing.
     let poses = [
         Pose::Deep,
@@ -602,6 +606,22 @@ fn each_friend_appears_as_their_cat_in_the_backends_pose() {
     ];
     let arts: std::collections::BTreeSet<_> = poses.iter().map(|&p| cat("Ada", p).art).collect();
     assert_eq!(arts.len(), poses.len());
+}
+
+#[test]
+fn a_friends_cat_shows_by_its_name_once_they_named_it() {
+    let mut ada = friend("a", "Ada", true, false);
+    ada.pose = Pose::Asleep;
+    ada.cat_name = Some("Pumpkin".into());
+    let ben = friend("b", "Ben", false, true);
+    let fake = Fake::inside(vec![ada, ben], vec![]);
+    let mut screen = CloisterScreen::default();
+    screen.refresh(&fake);
+    let rows = inside_rows(&screen);
+    assert_eq!(rows[0].cat_name.as_deref(), Some("Pumpkin"));
+    assert_eq!(rows[0].cat.caption, "Ada's Cat, Pumpkin: asleep");
+    assert_eq!(rows[1].cat_name, None);
+    assert_eq!(rows[1].cat.caption, "Ben's Cat: around");
 }
 
 #[test]

@@ -25,7 +25,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let state = this.cloister.read(cx);
     let zone = state.today().zone();
     let night = state.night();
-    let signed_in = state.account().is_some();
+    let signed_in = state.signed_in_device().is_some();
     let column = div()
         .px(space::S12)
         .py(px(44.))

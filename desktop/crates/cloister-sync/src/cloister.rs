@@ -118,6 +118,9 @@ pub struct Friend {
     /// The dates of their Receipts you rang the Bell on, newest first.
     #[serde(default)]
     pub you_rang: Vec<NaiveDate>,
+    /// Their Cat's name, None until they name it. Only their cloister sees it.
+    #[serde(default)]
+    pub cat_name: Option<String>,
 }
 
 /// One closed day of a Friend, as the cloister sees it (`fixtures/receipts`).
@@ -269,13 +272,14 @@ mod tests {
             "cloister": {"id": "c1", "created_at": "2026-01-05T09:00:00Z", "invites": [],
               "friends": [{"account": "a1", "display_name": "Ada", "host": true, "you": false,
                 "joined_at": "2026-01-05T09:00:00Z", "leaving_at": null,
-                "pose": "belled", "you_rang": ["2026-01-09"]}]},
+                "pose": "belled", "you_rang": ["2026-01-09"], "cat_name": "Pumpkin"}]},
             "bells": [{"by": "Ben", "date": "2026-01-08", "rung_at": "2026-01-09T10:00:00Z"}],
             "removed_at": null
         }))
         .unwrap();
         let ada = &view.cloister.unwrap().friends[0];
         assert_eq!(ada.pose, Pose::Belled);
+        assert_eq!(ada.cat_name.as_deref(), Some("Pumpkin"));
         assert_eq!(ada.you_rang, [NaiveDate::from_ymd_opt(2026, 1, 9).unwrap()]);
         assert_eq!(view.bells[0].by, "Ben");
     }

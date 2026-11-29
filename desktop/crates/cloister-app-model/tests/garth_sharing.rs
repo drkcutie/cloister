@@ -6,10 +6,13 @@ use std::cell::RefCell;
 
 use chrono::{DateTime, Utc};
 use cloister_app_model::{
-    CloisterSettings, FriendGarth, GarthSharingAccount, NoticeKind, SettingsField, SettingsSection,
-    Zone,
+    CloisterPage, CloisterScreen, CloisterSettings, FriendGarth, GarthSharingAccount, NoticeKind,
+    SettingsField, SettingsSection, Zone,
 };
-use cloister_sync::{CommandOutcome, Garth, GarthCommand, GarthPiece, GarthSharing};
+use cloister_sync::{
+    CloisterInfo, CloisterView, CommandOutcome, Friend, Garth, GarthCommand, GarthPiece,
+    GarthSharing, Pose,
+};
 
 fn t(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
@@ -186,6 +189,71 @@ fn a_friends_name_opens_their_garth_only_while_they_share_it() {
     assert!(!page.can_open("ben-id"));
 }
 
+fn member(account: &str, name: &str, you: bool) -> Friend {
+    Friend {
+        account: account.into(),
+        display_name: name.into(),
+        host: false,
+        you,
+        joined_at: t("2026-01-05T09:00:00Z"),
+        leaving_at: None,
+        streak: 0,
+        receipts: vec![],
+        week: None,
+        pose: Pose::Idle,
+        you_rang: vec![],
+        cat_name: None,
+    }
+}
+
+/// The cloister screen with Ana, Ben and you (whose display name is "You", to show the
+/// model goes by who you are, not by a name or a tag).
+fn cloister_of_three() -> CloisterScreen {
+    let mut screen = CloisterScreen::default();
+    screen.set_view(CloisterView {
+        cloister: Some(CloisterInfo {
+            id: "c1".into(),
+            created_at: t("2026-01-05T09:00:00Z"),
+            friends: vec![
+                member("ana-id", "Ana", false),
+                member("ben-id", "Ben", false),
+                member("you-id", "You", true),
+            ],
+            invites: vec![],
+        }),
+        ..CloisterView::default()
+    });
+    screen
+}
+
+#[test]
+fn the_cloister_screen_decides_whose_name_opens_their_garth_and_opens_it() {
+    let account = Fake::new();
+    account.friends_sharing.borrow_mut().push("ana-id".into());
+    // Even if the backend listed your own account, your own name doesn't open a Friend's Garth.
+    account.friends_sharing.borrow_mut().push("you-id".into());
+    let mut sharing = CloisterSettings::default();
+    sharing.refresh(&account);
+    let screen = cloister_of_three();
+    let CloisterPage::Inside { friends, .. } = screen.page(&Zone::Utc, &sharing) else {
+        panic!("inside");
+    };
+    let opens: Vec<_> = friends
+        .iter()
+        .map(|f| (f.name.as_str(), f.opens_garth))
+        .collect();
+    assert_eq!(opens, [("Ana", true), ("Ben", false), ("You", false)]);
+
+    let ana = screen
+        .open_garth(&account, &sharing, "ana-id")
+        .expect("Ana shares");
+    assert_eq!(ana.title(), "Ana's Garth");
+    assert!(ana.page(&Zone::Utc).is_some());
+    assert!(screen.open_garth(&account, &sharing, "ben-id").is_none());
+    assert!(screen.open_garth(&account, &sharing, "you-id").is_none());
+    assert!(screen.open_garth(&account, &sharing, "cy-id").is_none());
+}
+
 #[test]
 fn a_friends_shared_garth_opens_on_its_own_to_look_at() {
     let account = Fake::new();
@@ -211,7 +279,7 @@ fn a_garth_no_longer_shared_shows_nothing_of_it() {
     assert_eq!(friend.page(&Zone::Utc), None);
     assert_eq!(
         friend.notice.clone().unwrap().text,
-        "Ana isn't sharing their Garth."
+        "Ana's Garth is private."
     );
 
     *account.online.borrow_mut() = false;

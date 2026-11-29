@@ -197,6 +197,15 @@ pub fn pose_words(pose: Pose) -> &'static str {
 }
 
 pub fn cat(name: &str, pose: Pose) -> CatRow {
+    named_cat(name, None, pose)
+}
+
+/// `name`'s Cat, called `cat_name` once they named it: "Ada's Cat, Pumpkin: asleep".
+pub fn named_cat(name: &str, cat_name: Option<&str>, pose: Pose) -> CatRow {
+    let whose = match cat_name {
+        Some(cat_name) => format!("{name}'s Cat, {cat_name}"),
+        None => format!("{name}'s Cat"),
+    };
     CatRow {
         pose,
         art: match pose {
@@ -207,6 +216,6 @@ pub fn cat(name: &str, pose: Pose) -> CatRow {
             Pose::Away => "cat-away",
             Pose::Idle => "cat-idle",
         },
-        caption: format!("{name}'s Cat: {}", pose_words(pose)),
+        caption: format!("{whose}: {}", pose_words(pose)),
     }
 }
