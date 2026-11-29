@@ -32,3 +32,5 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 # Windows: the keyboard hook and topmost windows.
 [target.'cfg(windows)'.dependencies]
 cloister-kiosk = { path = "../cloister-kiosk" }
+# The system's "Show animations in Windows" setting (reduce-motion).
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
