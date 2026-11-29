@@ -81,7 +81,11 @@ fn during_a_deep_session_it_stays_asleep_and_reacts_to_nothing() {
         let frame = cat.frame(DEEP, now);
         assert_eq!(frame.art, CatArt::AsleepInCorner, "{event:?}");
         assert_eq!(frame.perked, None);
-        assert_eq!(frame.idle, IdleMotion::BREATHING, "asleep: it only breathes");
+        assert_eq!(
+            frame.idle,
+            IdleMotion::BREATHING,
+            "asleep: it only breathes"
+        );
     }
 }
 
@@ -105,6 +109,18 @@ fn hovering_a_main_button_perks_it_up_toward_the_button_until_the_pointer_leaves
     cat.react(CatEvent::HoverMainButton(Glance::Right), CALM, now);
     let frame = cat.frame(CALM, now);
     assert_eq!(frame.perked, Some(Glance::Right));
+    assert_eq!(
+        frame.perked_since,
+        Some(now),
+        "it eases in from when the pointer arrived"
+    );
+    // Staying over the button doesn't start it again.
+    cat.react(
+        CatEvent::HoverMainButton(Glance::Right),
+        CALM,
+        now + Duration::from_secs(1),
+    );
+    assert_eq!(cat.frame(CALM, now).perked_since, Some(now));
     assert_eq!(frame.art, CatArt::Calm, "it perks up in its own pose");
     cat.react(CatEvent::Idle, CALM, now);
     assert_eq!(cat.frame(CALM, now).perked, None);
@@ -192,7 +208,10 @@ fn under_reduce_motion_it_holds_a_still_pose() {
     cat.react(CatEvent::DeepSessionEnded, CALM, now);
     cat.react(CatEvent::HoverMainButton(Glance::Right), CALM, now);
     let frame = cat.frame(STILL, now);
-    assert_eq!((frame.art, frame.tween, frame.perked), (CatArt::Waking, None, None));
+    assert_eq!(
+        (frame.art, frame.tween, frame.perked),
+        (CatArt::Waking, None, None)
+    );
 }
 
 #[test]
@@ -204,4 +223,15 @@ fn awake_it_breathes_blinks_and_flicks_its_tail_asleep_it_only_breathes() {
         assert_eq!(idle_motion(art, CALM), IdleMotion::BREATHING, "{art:?}");
     }
     assert_eq!(idle_motion(CatArt::Away, CALM), IdleMotion::STILL);
+}
+
+#[test]
+fn a_reacted_cat_is_described_by_the_pose_it_is_in_now() {
+    let cat = cloister_sync::Cat {
+        name: Some("Pumpkin".into()),
+        pose: cloister_sync::Pose::Idle,
+    };
+    let view = cloister_app_model::posed_cat_view(&cat, CatArt::CurledUp);
+    assert_eq!(view.description, "Pumpkin curls up for the night.");
+    assert_eq!(view.art, CatArt::CurledUp);
 }

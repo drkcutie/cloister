@@ -165,8 +165,9 @@ pub struct CatFrame {
     pub art: CatArt,
     /// A reaction gliding into `art`, if one is playing (the app knows how long each takes).
     pub tween: Option<CatTween>,
-    /// Perked up, looking this way.
+    /// Perked up, looking this way, and since when (the app eases it in).
     pub perked: Option<Glance>,
+    pub perked_since: Option<Instant>,
     pub idle: IdleMotion,
 }
 
@@ -178,7 +179,7 @@ pub struct CatCompanion {
     resting: CatArt,
     /// The pose a reaction left it in, and the reaction, since when, and from which pose.
     reacted: Option<(CatArt, CatTween)>,
-    perked: Option<Glance>,
+    perked: Option<(Glance, Instant)>,
     /// Reduce-motion when it last reacted: the change shows without a tween.
     still: bool,
 }
@@ -219,8 +220,10 @@ impl CatCompanion {
             CatReaction::None => false,
             CatReaction::Idle => self.perked.take().is_some(),
             CatReaction::PerkUp(glance) => {
-                let changed = self.perked != Some(glance);
-                self.perked = Some(glance);
+                let changed = self.perked.map(|(g, _)| g) != Some(glance);
+                if changed {
+                    self.perked = Some((glance, now));
+                }
                 changed
             }
             CatReaction::SettleToSleep | CatReaction::WakeAndStretch | CatReaction::CurlUp => {
@@ -269,7 +272,8 @@ impl CatCompanion {
         CatFrame {
             art,
             tween,
-            perked,
+            perked: perked.map(|(g, _)| g),
+            perked_since: perked.map(|(_, at)| at),
             idle: idle_motion(art, moment),
         }
     }

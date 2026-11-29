@@ -93,6 +93,12 @@ pub fn cat_view(scene: CatScene, cat: &Cat) -> CatView {
         (CatScene::Garden, Pose::Away) => CatArt::Away,
         (CatScene::Garden, Pose::Idle) => CatArt::Idle,
     };
+    posed_cat_view(cat, art)
+}
+
+/// The Cat in `art`, whatever the screen: a Cat that reacted ([`crate::CatCompanion`]) is
+/// described by the pose it is in now.
+pub fn posed_cat_view(cat: &Cat, art: CatArt) -> CatView {
     let name = cat.name.clone().unwrap_or_else(|| "Your Cat".to_string());
     let doing = match art {
         CatArt::AsleepInCorner => "is asleep in the corner",

@@ -36,8 +36,8 @@ pub use blocklists::{
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
 pub use cat::{
-    cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
-    CatView, CAT_NAME_MAX,
+    cat, cat_view, named_cat, pose_words, posed_cat_view, CatAccount, CatArt, CatNameForm, CatRow,
+    CatScene, CatView, CAT_NAME_MAX,
 };
 pub use cat_reactions::{
     cat_reaction, idle_motion, CatCompanion, CatEvent, CatFrame, CatMoment, CatReaction, CatTween,
