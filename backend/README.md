@@ -56,11 +56,13 @@ Mailpit at http://127.0.0.1:56424.
   by the clock alone are not signalled, so clients also re-read the view every minute. It is the only cloister table
   in the publication: Realtime doesn't filter DELETE events by row-level security, so a published membership table
   would tell every subscriber who left.
-- `public.garth()` gives the signed-in user's own Garth: its pieces with the time each was earned,
+- `public.garden()` gives the signed-in user's own Garden: its pieces with the time each was earned,
   the Milestones reached and this week's pieces, and their Cat (its name, and its pose from the same
   `cloister.pose` the cloister view uses). It is derived from the account's Deep Sessions and
-  Receipts every time it is read (`cloister.garth`), so it only grows and can't be sent up by a
-  client, and it is only ever the caller's own. The fixture runner checks it against `fixtures/garth`.
+  Receipts every time it is read (`cloister.garden`), so it only grows and can't be sent up by a
+  client, and it is only ever the caller's own. The fixture runner checks it against `fixtures/garden`.
+  A Friend's shared Garden is `public.friend_garden(account)`; `share_garden` / `stop_sharing_garden`
+  switch sharing (`public.garden_shares`).
 
 ## Sign-in setup
 

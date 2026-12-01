@@ -115,7 +115,7 @@ data class Bell(
 
 /**
  * What a Friend's Cat is doing: the one pose the backend works out, the same type as your own
- * Cat's in the Garth (`fixtures/receipts/poses.json`). An unknown pose shows as idle.
+ * Cat's in the Garden (`fixtures/receipts/poses.json`). An unknown pose shows as idle.
  */
 typealias Pose = dev.cloister.core.CatPose
 

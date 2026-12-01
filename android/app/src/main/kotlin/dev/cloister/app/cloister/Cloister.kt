@@ -264,8 +264,8 @@ data class FriendRow(
     val leaving: String?,
     /** The Host may remove this Friend. */
     val removable: Boolean,
-    /** Their name opens their Garth: another Friend who shares it with you. */
-    val opensGarth: Boolean = false,
+    /** Their name opens their Garden: another Friend who shares it with you. */
+    val opensGarden: Boolean = false,
     /** "Streak 3": consecutive Locked In Workdays, theirs alone. */
     val streak: String,
     val latest: ReceiptRow?,
@@ -341,10 +341,10 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
         this.view = view
     }
 
-    /** The account ids whose Garth you can open (`garth_shares`, as row-level security shows it). */
+    /** The account ids whose Garden you can open (`garden_shares`, as row-level security shows it). */
     private var sharing: Set<String> = emptySet()
 
-    /** Take who shares their Garth with you, read elsewhere. */
+    /** Take who shares their Garden with you, read elsewhere. */
     fun setSharing(accounts: Set<String>) {
         sharing = accounts
     }
@@ -378,7 +378,7 @@ class CloisterScreen(private val zone: ZoneId = ZoneId.systemDefault()) {
                             "$who leaving. It takes effect ${at(t, zone)}."
                         },
                         removable = host && !f.you,
-                        opensGarth = !f.you && f.account in sharing,
+                        opensGarden = !f.you && f.account in sharing,
                         streak = "Streak ${f.streak}",
                         latest = f.receipts.firstOrNull()?.let { friendReceipt(f, it) },
                         history = f.receipts.map { friendReceipt(f, it) },

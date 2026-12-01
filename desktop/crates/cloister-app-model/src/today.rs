@@ -1,3 +1,10 @@
+mod page;
+
+pub use page::{
+    AccountStatus, DeepHoursFigure, PlanView, RitualLink, SlotProgress, SlotRow, TodayPage,
+    Warning, WarningKind,
+};
+
 use chrono::{DateTime, Duration, Utc};
 use cloister_core::{Block, Command, Lockdown};
 use cloister_enforcer::ipc::{Request, Response};
@@ -32,6 +39,8 @@ pub struct View {
     pub rating: Option<RatingPrompt>,
     /// Deep Sessions started this ISO week, at full length.
     pub deep_hours_this_week: Duration,
+    /// Deep Sessions started today (local day), at full length.
+    pub deep_hours_today: Duration,
     /// The running Quit-Social Block, if any: when it ends. It runs alongside everything
     /// else, so it is shown as a tag, never as the hero.
     pub quit_social_ends: Option<DateTime<Utc>>,
@@ -174,6 +183,7 @@ impl<E: Enforcer> Today<E> {
             active,
             rating,
             deep_hours_this_week: self.deep_hours_since(self.zone.week_start(now)),
+            deep_hours_today: self.deep_hours_since(self.zone.day_start(now)),
             quit_social_ends: self
                 .blocks
                 .iter()

@@ -5,7 +5,7 @@
 //! rolled back when the [`Accounts`] is dropped, so these tests leave nothing behind.
 //!
 //! Only the public interface is used: `public.command`, `public.cloister_view`,
-//! `public.invite_preview`, `public.garth`, `public.friend_garth`, and plain `select`s that
+//! `public.invite_preview`, `public.garden` and `public.friend_garden`, and plain `select`s that
 //! row-level security filters.
 #![allow(dead_code)]
 
@@ -185,19 +185,19 @@ impl<'a> Accounts<'a> {
             .get(0)
     }
 
-    /// The signed-in account's own Garth (`public.garth`).
-    pub fn garth(&mut self) -> Value {
+    /// The signed-in account's own Garden (`public.garden`).
+    pub fn garden(&mut self) -> Value {
         self.tx
-            .query_one("select public.garth()", &[])
+            .query_one("select public.garden()", &[])
             .unwrap()
             .get(0)
     }
 
-    /// `account`'s Garth as the signed-in account reads it (`public.friend_garth`): None when
+    /// `account`'s Garden as the signed-in account reads it (`public.friend_garden`): None when
     /// hidden.
-    pub fn friend_garth(&mut self, account: &str) -> Option<Value> {
+    pub fn friend_garden(&mut self, account: &str) -> Option<Value> {
         self.tx
-            .query_one("select public.friend_garth($1::text::uuid)", &[&account])
+            .query_one("select public.friend_garden($1::text::uuid)", &[&account])
             .unwrap()
             .get(0)
     }

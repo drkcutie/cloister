@@ -52,7 +52,7 @@ import dev.cloister.app.cloister.ReceiptVerdict
 import dev.cloister.app.cloister.asCloisterAccount
 import dev.cloister.sync.Device
 import dev.cloister.sync.Pose
-import dev.cloister.sync.garthSharing
+import dev.cloister.sync.gardenSharing
 import kotlinx.coroutines.launch
 
 /**
@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
  * invite to share, and leaving. Everything shown is the backend's; nothing is worked out here.
  */
 @Composable
-fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold, openGarth: (FriendRow) -> Unit) {
+fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold, openGarden: (FriendRow) -> Unit) {
     val c = LocalColors.current
     Page {
         Masthead("Cloister")
@@ -70,7 +70,7 @@ fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold, open
             "Up to 8 Friends who see each other's days. Nobody watches without being watched.",
             style = Type.body, color = c.ink2,
         )
-        CloisterBody(device, feed, hold, friendsOnly = false, openGarth = openGarth)
+        CloisterBody(device, feed, hold, friendsOnly = false, openGarden = openGarden)
     }
 }
 
@@ -78,7 +78,7 @@ fun CloisterTabScreen(device: Device, feed: CloisterFeed, hold: InviteHold, open
  * The cloister as the backend has it: starting or joining outside one; inside, its Friends (the
  * Host can remove), the invite and leaving, and unless [friendsOnly] the week and the Receipts with
  * the Bell. Settings' Cloister page shows it with [friendsOnly]. Another Friend who shares their
- * Garth has their name open it through [openGarth] (the model decides: [FriendRow.opensGarth]).
+ * Garden has their name open it through [openGarden] (the model decides: [FriendRow.opensGarden]).
  */
 @Composable
 fun CloisterBody(
@@ -86,7 +86,7 @@ fun CloisterBody(
     feed: CloisterFeed,
     hold: InviteHold,
     friendsOnly: Boolean,
-    openGarth: (FriendRow) -> Unit,
+    openGarden: (FriendRow) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val account = remember(device) { device.asCloisterAccount() }
@@ -122,9 +122,9 @@ fun CloisterBody(
             }
         }
     }
-    // Who shares their Garth with you; offline, no name opens one.
+    // Who shares their Garden with you; offline, no name opens one.
     LaunchedEffect(Unit) {
-        runCatching { device.garthSharing() }.onSuccess {
+        runCatching { device.gardenSharing() }.onSuccess {
             model.setSharing(it.friends.toSet())
             rev++
         }
@@ -143,7 +143,7 @@ fun CloisterBody(
     when (page) {
         is CloisterPage.Outside -> Outside(page, busy, ::act, model, account)
         is CloisterPage.Preview -> Preview(page, busy, ::act, model, account)
-        is CloisterPage.Inside -> Inside(page, busy, ::act, model, account, friendsOnly, openGarth)
+        is CloisterPage.Inside -> Inside(page, busy, ::act, model, account, friendsOnly, openGarden)
     }
 }
 
@@ -238,14 +238,14 @@ private fun Inside(
     model: CloisterScreen,
     account: dev.cloister.app.cloister.CloisterAccount,
     friendsOnly: Boolean,
-    openGarth: (FriendRow) -> Unit,
+    openGarden: (FriendRow) -> Unit,
 ) {
     val c = LocalColors.current
     Section("Friends") {
         Text(page.count, style = Type.label, color = c.ink2)
         Column {
             for (f in page.friends) {
-                FriendLine(f, busy, open = { openGarth(f) }) { act { model.remove(account, f.account) } }
+                FriendLine(f, busy, open = { openGarden(f) }) { act { model.remove(account, f.account) } }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             }
         }
@@ -317,7 +317,7 @@ private fun FriendLine(f: FriendRow, busy: Boolean, open: () -> Unit, remove: ()
                     f.name,
                     style = Type.body.copy(fontWeight = FontWeight.SemiBold),
                     color = c.ink,
-                    modifier = if (f.opensGarth) Modifier.clickable(role = Role.Button, onClickLabel = "Open their Garth", onClick = open) else Modifier,
+                    modifier = if (f.opensGarden) Modifier.clickable(role = Role.Button, onClickLabel = "Open their Garden", onClick = open) else Modifier,
                 )
                 for (t in f.tags) Tag(t)
             }
@@ -328,7 +328,7 @@ private fun FriendLine(f: FriendRow, busy: Boolean, open: () -> Unit, remove: ()
                 r.line?.let { Text(it, style = Type.label, color = c.ink2) }
             }
             f.leaving?.let { Text(it, style = Type.label, color = c.ink) }
-            if (f.opensGarth) TextAction("Open their Garth", onClick = open)
+            if (f.opensGarden) TextAction("Open their Garden", onClick = open)
             if (f.removable) QuietButton("Remove", enabled = !busy, onClick = remove)
         }
     }

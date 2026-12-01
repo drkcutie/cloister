@@ -1,0 +1,19 @@
+Phosphor Icons, vendored for the sidebar (cloister_app_model::Icon).
+
+Source:   Phosphor Icons 2.1.1, npm package @phosphor-icons/core (assets/regular, assets/fill)
+          https://phosphoricons.com  https://github.com/phosphor-icons/core
+Licence:  MIT, Copyright (c) 2023 Phosphor Icons. The full text is LICENSE in this directory.
+Changes:  none; the files are byte-for-byte as published.
+
+Regular is drawn normally, Fill for the selected entry. Every path uses fill="currentColor";
+the app tints them from the palette (GPUI's svg element).
+
+  regular/sun.svg              fill/sun-fill.svg              Today
+  regular/calendar-dots.svg    fill/calendar-dots-fill.svg    Schedule
+  regular/chart-bar.svg        fill/chart-bar-fill.svg        Weekly Review
+  regular/plant.svg            fill/plant-fill.svg            Garden
+  regular/users-three.svg      fill/users-three-fill.svg      Cloister
+  regular/gear-six.svg         fill/gear-six-fill.svg         Settings
+
+To add one: copy both weights from the same release under Phosphor's own file names, list them
+here, and add the Icon variant (see cloister-app-model/src/navigation.rs).

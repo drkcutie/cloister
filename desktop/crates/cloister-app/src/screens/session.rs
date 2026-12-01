@@ -1,7 +1,7 @@
 //! The running Deep Session: the Intent as hero, a fixed-width countdown, when it ends, and
 //! that it can't be cancelled. There is no stop control anywhere.
 
-use cloister_app_model::{cat_view, format, ActiveSession, CatScene, View};
+use cloister_app_model::{format, ActiveSession, SettingsSection, View};
 use gpui_kit::*;
 
 use super::{rating, MainView};
@@ -24,19 +24,14 @@ pub fn render(
         _ => "Distraction List blocked.".to_string(),
     };
     // The Cat, asleep in a corner, breathing slowly. It never reacts during a Deep Session.
-    let cat = cat_view(CatScene::DeepSession, &this.garth_screen.garth().cat);
+    // (Begin settled it; the model keeps it asleep until the session ends.)
+    let cat = this.cat_figure(72., "session", cx);
     div()
         .size_full()
         .relative()
         .flex()
         .flex_col()
-        .child(
-            div()
-                .absolute()
-                .right(px(40.))
-                .bottom(px(32.))
-                .child(crate::cat::figure(&p, &cat, 72., "session")),
-        )
+        .child(div().absolute().right(px(40.)).bottom(px(32.)).child(cat))
         .child(
             div()
                 .flex()
@@ -52,21 +47,15 @@ pub fn render(
                         .items_center()
                         .gap(space::S6)
                         .child(ui::wordmark(&p, 24.))
-                        .child(nav_link(&p, "Day Plan", super::Screen::DayPlan, cx))
-                        .child(nav_link(
-                            &p,
-                            "Blocking",
-                            super::Screen::Settings(cloister_app_model::SettingsSection::Blocking),
-                            cx,
-                        ))
-                        .child(nav_link(
-                            &p,
-                            "Devices & Account",
-                            super::Screen::Settings(
-                                cloister_app_model::SettingsSection::DevicesAndAccount,
-                            ),
-                            cx,
-                        )),
+                        .child(nav_link(&p, "Today's plan", cx, |this, window, cx| {
+                            this.edit_plan(super::day_plan::Day::Today, window, cx)
+                        }))
+                        .child(nav_link(&p, "Blocking", cx, |this, window, cx| {
+                            this.show_tab(SettingsSection::Blocking, window, cx)
+                        }))
+                        .child(nav_link(&p, "Devices & Account", cx, |this, window, cx| {
+                            this.show_tab(SettingsSection::DevicesAndAccount, window, cx)
+                        })),
                 )
                 .child(
                     div()
@@ -186,8 +175,8 @@ pub fn render(
 fn nav_link(
     p: &crate::theme::Palette,
     label: &'static str,
-    screen: super::Screen,
     cx: &mut Context<MainView>,
+    go: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
 ) -> impl IntoElement {
     Type::Body
         .apply(div())
@@ -196,6 +185,6 @@ fn nav_link(
         .text_color(p.ink_2)
         .underline()
         .cursor_pointer()
-        .on_click(cx.listener(move |this, _, window, cx| this.show(screen, window, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| go(this, window, cx)))
         .child(label)
 }

@@ -6,7 +6,7 @@
 //! brass-numbered), with the Shutdown Delay at hand while one is left; the others say where the ritual is. Once a
 //! second it asks cloisterd whether the ritual is still due, and quits when it isn't
 //! (completed here or on another Device, or lapsed at Workday Start). Completing hands the
-//! account's records to cloisterd at once. Then the Garth's lamps light and the Cat curls up
+//! account's records to cloisterd at once. Then the Garden's lamps light and the Cat curls up
 //! ("Shutdown complete", ADR 0006; a Milestone reached today plays first), and the window goes
 //! once that is dismissed, with one click or one key. The Weekly Review step opens with its
 //! look over the week's new pieces.
@@ -17,13 +17,14 @@ use std::time::{Duration, Instant};
 
 use cloister_app_model::format::hours;
 use cloister_app_model::{
-    cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatScene, Celebration,
-    CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend,
-    RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
+    cat_view, posed_cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatArt,
+    CatCompanion, CatEvent, CatMoment, CatScene, Celebration, CelebrationKind, Celebrations,
+    Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend, RitualFlow, RitualStep,
+    SocketEnforcer, Sounds, Zone,
 };
 use cloister_core::RitualScreen;
 use cloister_enforcer::ipc::{Request, Response};
-use cloister_sync::{Device, Garth, SyncHandle, SyncOptions};
+use cloister_sync::{Device, Garden, SyncHandle, SyncOptions};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -51,16 +52,8 @@ pub fn run(cx: &mut App) {
     for display in displays {
         let main = Some(display.id()) == primary || primary.is_none();
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(display.bounds())),
-            titlebar: None,
             focus: main,
-            show: true,
-            kind: WindowKind::PopUp,
-            is_movable: false,
-            is_resizable: false,
-            is_minimizable: false,
-            display_id: Some(display.id()),
-            ..Default::default()
+            ..covering(display.as_ref())
         };
         let opened = gpui_kit::open_window(options, cx, move |window, cx| {
             // Closing (Command-W and the like) is refused while the ritual is due.
@@ -78,6 +71,22 @@ pub fn run(cx: &mut App) {
     cx.activate(true);
     if kiosk.lock {
         report_lock(kiosk::lock());
+    }
+}
+
+/// A window covering all of `display`: its whole bounds, no title bar, fixed in place, above
+/// other windows (a pop-up). The ritual uses it as is; onboarding makes it a normal window.
+pub fn covering(display: &dyn PlatformDisplay) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(display.bounds())),
+        titlebar: None,
+        show: true,
+        kind: WindowKind::PopUp,
+        is_movable: false,
+        is_resizable: false,
+        is_minimizable: false,
+        display_id: Some(display.id()),
+        ..Default::default()
     }
 }
 
@@ -133,15 +142,17 @@ pub struct RitualView {
     hold: Hold,
     hold_focus: FocusHandle,
     started: Instant,
-    /// This Device's celebrations, the one playing, and the Garth (with the Cat) it reads.
+    /// This Device's celebrations, the one playing, and the Garden (with the Cat) it reads.
     celebrations: Celebrations,
     celebrating: Option<Celebration>,
     celebration_focus: FocusHandle,
     /// Whether celebrations sound on this Device.
     sounds: Sounds,
-    garth: Garth,
-    /// The Garth was read from the backend (offline, the Weekly Review shows no growth).
-    garth_read: bool,
+    garden: Garden,
+    /// The Garden was read from the backend (offline, the Weekly Review shows no growth).
+    garden_read: bool,
+    /// The Cat in the celebration: it curls up at "Shutdown complete".
+    cat: CatCompanion,
     /// When the ritual was completed here: the window stays for its celebration.
     completed: Option<Instant>,
     _sync: Option<SyncHandle>,
@@ -210,8 +221,9 @@ impl RitualView {
             celebrating: None,
             celebration_focus: cx.focus_handle(),
             sounds: Sounds::from_env(),
-            garth: Garth::default(),
-            garth_read: false,
+            garden: Garden::default(),
+            garden_read: false,
+            cat: CatCompanion::new(CatArt::Calm),
             completed: None,
             _sync: sync,
             _hold_task: None,
@@ -316,17 +328,17 @@ impl RitualView {
         cx.notify();
     }
 
-    /// Re-read the Garth and play what is owed at `moment`, if anything (the model decides).
+    /// Re-read the Garden and play what is owed at `moment`, if anything (the model decides).
     fn celebrate(&mut self, moment: Moment, window: &mut Window, cx: &mut Cx) {
         let Plans::Device(device) = &self.plans else {
             return;
         };
-        let Ok(garth) = device.garth() else {
-            // Offline: nothing is decided from a Garth that isn't current.
+        let Ok(garden) = device.garden() else {
+            // Offline: nothing is decided from a Garden that isn't current.
             return;
         };
-        self.garth = garth;
-        self.garth_read = true;
+        self.garden = garden;
+        self.garden_read = true;
         // A Block started before Shutdown Time may still run: nothing celebrates or sounds
         // then, nor before its Depth Rating (the main window plays it afterwards).
         let held = self
@@ -340,8 +352,16 @@ impl RitualView {
             reduce_motion: crate::cat::reduce_motion(),
             ..moment
         };
-        self.celebrating = self.celebrations.owed(&moment, &self.garth);
+        self.celebrating = self.celebrations.owed(&moment, &self.garden);
         if let Some(celebration) = &self.celebrating {
+            if celebration.kind == CelebrationKind::ShutdownComplete {
+                let cat_moment = CatMoment {
+                    deep_session: false,
+                    reduce_motion: moment.reduce_motion,
+                };
+                self.cat
+                    .react(CatEvent::ShutdownComplete, cat_moment, Instant::now());
+            }
             self.sounds
                 .play(celebration, &moment, &crate::sound::Speakers);
             self.celebration_focus.focus(window, cx);
@@ -460,8 +480,16 @@ impl RitualView {
         let p = cx.palette();
         let overlay = self.celebrating.clone().map(|c| {
             // At "Shutdown complete" the Cat curls up for the night.
-            let cat = cat_view(CatScene::Kiosk, &self.garth.cat);
-            crate::celebration::layer(&p, true, &c, &cat)
+            self.cat
+                .set_resting(cat_view(CatScene::Kiosk, &self.garden.cat).art);
+            let moment = CatMoment {
+                deep_session: false,
+                reduce_motion: crate::cat::reduce_motion(),
+            };
+            let frame = self.cat.frame(moment, Instant::now());
+            let cat = posed_cat_view(&self.garden.cat, frame.art);
+            let cat = crate::cat::companion(&p, &cat, frame, 96., "celebration");
+            crate::celebration::layer(&p, true, &c, cat)
                 .track_focus(&self.celebration_focus)
                 .on_click(
                     cx.listener(|this, _, window, cx| view(this).dismiss_celebration(window, cx)),
@@ -729,8 +757,12 @@ impl RitualView {
             .flex_col()
             .gap(space::S6)
             .child(crate::screens::weekly_review::scoreboard(p, &board))
-            .children(self.garth_read.then(|| {
-                crate::screens::garth::week_growth(p, true, &week_growth(&self.garth, &Zone::Local))
+            .children(self.garden_read.then(|| {
+                crate::screens::garden::week_growth(
+                    p,
+                    true,
+                    &week_growth(&self.garden, &Zone::Local),
+                )
             }))
             .child(ui::eyebrow(p, "Next week's target"))
             .child(

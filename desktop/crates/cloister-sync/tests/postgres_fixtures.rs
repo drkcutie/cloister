@@ -1,9 +1,9 @@
 //! Seam A against the backend: runs every shared JSON scenario in `fixtures/rules` through the
 //! Postgres rules (the `command` function and the triggers on `blocks`) on a local Supabase, and
 //! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
-//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garth
-//! scenario in `fixtures/garth` through `public.garth()` (a Friend's, through
-//! `public.friend_garth()`).
+//! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garden
+//! scenario in `fixtures/garden` through `public.garden()` (a Friend's, through
+//! `public.friend_garden()`).
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -787,16 +787,16 @@ fn run_receipts(client: &mut Client, path: &Path) -> Result<(), String> {
                 return Err(at(format!("{friend}: pose {}", f["pose"])));
             }
             // There is one pose derivation: where a step pins the viewer's own pose, their own
-            // Cat in public.garth() takes the same one.
+            // Cat in public.garden() takes the same one.
             if f["you"] == true && want.pose.is_some() {
-                let garth = tx
-                    .query_one("select public.garth()", &[])
+                let garden = tx
+                    .query_one("select public.garden()", &[])
                     .map_err(|e| at(db_message(e)))?
                     .get::<_, Value>(0);
-                if garth["cat"]["pose"] != f["pose"] {
+                if garden["cat"]["pose"] != f["pose"] {
                     return Err(at(format!(
-                        "{friend}: the view's pose {} but public.garth()'s Cat is {}",
-                        f["pose"], garth["cat"]["pose"]
+                        "{friend}: the view's pose {} but public.garden()'s Cat is {}",
+                        f["pose"], garden["cat"]["pose"]
                     )));
                 }
             }
@@ -880,29 +880,29 @@ fn every_receipt_scenario_passes_against_postgres() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct GarthScenario {
+struct GardenScenario {
     name: String,
     #[allow(dead_code)]
     description: String,
-    accounts: Vec<GarthAccount>,
-    steps: Vec<GarthStep>,
+    accounts: Vec<GardenAccount>,
+    steps: Vec<GardenStep>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct GarthAccount {
+struct GardenAccount {
     name: String,
     state: Value,
     /// In the scenario's one cloister from then (the first such account is its Host).
     joined_at: Option<String>,
-    /// Shares its Garth with its cloister from the start (by its own `share_garth`).
+    /// Shares its Garden with its cloister from the start (by its own `share_garden`).
     #[serde(default)]
-    shares_garth: bool,
+    shares_garden: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct GarthStep {
+struct GardenStep {
     at: String,
     #[serde(default)]
     records: BTreeMap<String, Value>,
@@ -910,15 +910,15 @@ struct GarthStep {
     #[serde(default)]
     commands: BTreeMap<String, Vec<Value>>,
     #[serde(default)]
-    expect: BTreeMap<String, ExpectGarth>,
-    /// viewer -> account -> that account's Garth as the viewer reads it: null when hidden.
+    expect: BTreeMap<String, ExpectGarden>,
+    /// viewer -> account -> that account's Garden as the viewer reads it: null when hidden.
     #[serde(default)]
-    seen_by: BTreeMap<String, BTreeMap<String, Option<ExpectGarth>>>,
+    seen_by: BTreeMap<String, BTreeMap<String, Option<ExpectGarden>>>,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
-struct ExpectGarth {
+struct ExpectGarden {
     deep_minutes: Option<Value>,
     pieces: Option<Value>,
     milestones: Option<Value>,
@@ -926,8 +926,8 @@ struct ExpectGarth {
     cat: Option<Value>,
 }
 
-fn piece_ids(garth: &Value) -> Vec<String> {
-    garth["pieces"]
+fn piece_ids(garden: &Value) -> Vec<String> {
+    garden["pieces"]
         .as_array()
         .map(|ps| {
             ps.iter()
@@ -937,9 +937,10 @@ fn piece_ids(garth: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
+fn run_garden(client: &mut Client, path: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let scenario: GarthScenario = serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let scenario: GardenScenario =
+        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
     let name = &scenario.name;
     let mut tx = client.transaction().map_err(|e| e.to_string())?;
     let mut ids = BTreeMap::new();
@@ -974,15 +975,15 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
             tx.batch_execute("set local session_replication_role = origin")
                 .unwrap();
         }
-        if account.shares_garth {
+        if account.shares_garden {
             act_as(&mut tx, &id);
             let answer = query_json(
                 &mut tx,
                 "select public.command($1)",
-                &[&json!({"type": "share_garth"})],
+                &[&json!({"type": "share_garden"})],
             );
             if answer["outcome"] != "accepted" {
-                return Err(format!("{name}: {} share_garth: {answer}", account.name));
+                return Err(format!("{name}: {} share_garden: {answer}", account.name));
             }
             tx.batch_execute("reset role").unwrap();
         }
@@ -1023,7 +1024,7 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 }
             }
         }
-        // Every account's own Garth this step, to compare with what Friends are shown.
+        // Every account's own Garden this step, to compare with what Friends are shown.
         let mut own: BTreeMap<String, Value> = BTreeMap::new();
         for (account, id) in &ids {
             act_as(&mut tx, id);
@@ -1032,27 +1033,27 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 &[&step.at],
             )
             .unwrap();
-            let garth = tx
-                .query_one("select public.garth()", &[])
+            let garden = tx
+                .query_one("select public.garden()", &[])
                 .map_err(|e| at(db_message(e)))?
                 .get::<_, Value>(0);
-            let now = piece_ids(&garth);
+            let now = piece_ids(&garden);
             if let Some(lost) = held
                 .get(account)
                 .and_then(|before| before.iter().find(|p| !now.contains(p)))
             {
-                return Err(at(format!("{account} lost the piece {lost}: {garth}")));
+                return Err(at(format!("{account} lost the piece {lost}: {garden}")));
             }
             held.insert(account.clone(), now);
             if let Some(want) = step.expect.get(account) {
-                check_garth(&garth, want).map_err(|e| at(format!("{account} {e}")))?;
+                check_garden(&garden, want).map_err(|e| at(format!("{account} {e}")))?;
             }
-            // A shared Garth is the Garth alone: your Cat comes with public.garth() only.
-            let mut garth = garth;
-            if let Some(g) = garth.as_object_mut() {
+            // A shared Garden is the Garden alone: your Cat comes with public.garden() only.
+            let mut garden = garden;
+            if let Some(g) = garden.as_object_mut() {
                 g.remove("cat");
             }
-            own.insert(account.clone(), garth);
+            own.insert(account.clone(), garden);
         }
         for (viewer, seen) in &step.seen_by {
             act_as(&mut tx, &ids[viewer]);
@@ -1061,33 +1062,33 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
                 &[&step.at],
             )
             .unwrap();
-            // The cloister view never carries a Garth, shared or not: it is opened on its own.
+            // The cloister view never carries a Garden, shared or not: it is opened on its own.
             let view = query_json(&mut tx, "select public.cloister_view()", &[]);
             if view.to_string().contains("\"pieces\"") {
-                return Err(at(format!("a Garth in {viewer}'s cloister view: {view}")));
+                return Err(at(format!("a Garden in {viewer}'s cloister view: {view}")));
             }
             for (account, want) in seen {
                 let got = tx
                     .query_one(
-                        "select public.friend_garth($1::text::uuid)",
+                        "select public.friend_garden($1::text::uuid)",
                         &[&ids[account]],
                     )
                     .map_err(|e| at(db_message(e)))?
                     .get::<_, Option<Value>>(0);
-                let who = format!("{account}'s Garth seen by {viewer}");
+                let who = format!("{account}'s Garden seen by {viewer}");
                 match (want, got) {
                     (None, None) => {}
                     (None, Some(got)) => return Err(at(format!("{who}: want hidden, got {got}"))),
                     (Some(_), None) => return Err(at(format!("{who}: want shown, got hidden"))),
                     (Some(want), Some(got)) => {
-                        // Shared means the very Garth its owner sees, nothing more or less.
+                        // Shared means the very Garden its owner sees, nothing more or less.
                         if got != own[account] {
                             return Err(at(format!(
                                 "{who}:\n {got}\n is not their own\n {}",
                                 own[account]
                             )));
                         }
-                        check_garth(&got, want).map_err(|e| at(format!("{who} {e}")))?;
+                        check_garden(&got, want).map_err(|e| at(format!("{who} {e}")))?;
                     }
                 }
             }
@@ -1097,7 +1098,7 @@ fn run_garth(client: &mut Client, path: &Path) -> Result<(), String> {
 }
 
 /// The keys `want` holds, compared exactly.
-fn check_garth(garth: &Value, want: &ExpectGarth) -> Result<(), String> {
+fn check_garden(garden: &Value, want: &ExpectGarden) -> Result<(), String> {
     for (key, want) in [
         ("deep_minutes", &want.deep_minutes),
         ("pieces", &want.pieces),
@@ -1106,8 +1107,8 @@ fn check_garth(garth: &Value, want: &ExpectGarth) -> Result<(), String> {
         ("cat", &want.cat),
     ] {
         if let Some(want) = want {
-            if &garth[key] != want {
-                return Err(format!("{key}:\n want {want}\n  got {}", garth[key]));
+            if &garden[key] != want {
+                return Err(format!("{key}:\n want {want}\n  got {}", garden[key]));
             }
         }
     }
@@ -1116,22 +1117,22 @@ fn check_garth(garth: &Value, want: &ExpectGarth) -> Result<(), String> {
 
 #[test]
 #[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
-fn every_garth_scenario_passes_against_postgres() {
-    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/garth"))
-        .expect("fixtures/garth exists")
+fn every_garden_scenario_passes_against_postgres() {
+    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/garden"))
+        .expect("fixtures/garden exists")
         .map(|e| e.unwrap().path())
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .collect();
     paths.sort();
-    assert!(!paths.is_empty(), "no Garth fixtures found");
+    assert!(!paths.is_empty(), "no Garden fixtures found");
     let mut client = connect();
     let failures: Vec<String> = paths
         .iter()
-        .filter_map(|p| run_garth(&mut client, p).err())
+        .filter_map(|p| run_garden(&mut client, p).err())
         .collect();
     assert!(
         failures.is_empty(),
-        "{} Garth scenario(s) failed against Postgres:\n{}",
+        "{} Garden scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );

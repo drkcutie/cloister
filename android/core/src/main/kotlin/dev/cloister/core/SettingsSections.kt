@@ -9,7 +9,7 @@ import java.util.Locale
 enum class SettingsField {
     Workdays, WorkdayStart, ShutdownTime, TimeZone, DeepHoursTarget,
     Blocklists, QuitSocialBlock,
-    Friends, GarthSharing,
+    Friends, GardenSharing,
     CatName, Sound,
     Devices, SignIn,
 }
@@ -31,11 +31,11 @@ enum class SettingsSection(val title: String, val line: String, val fields: List
     ),
     Cloister(
         "Cloister",
-        "Your Friends, and whether they can open your Garth.",
-        listOf(SettingsField.Friends, SettingsField.GarthSharing),
+        "Your Friends, and whether they can open your Garden.",
+        listOf(SettingsField.Friends, SettingsField.GardenSharing),
     ),
-    CatAndGarth(
-        "Cat & Garth",
+    CatAndGarden(
+        "Cat & Garden",
         "Your Cat's name, kept on every Device, and whether Cloister sounds on this one.",
         listOf(SettingsField.CatName, SettingsField.Sound),
     ),

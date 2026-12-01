@@ -1,0 +1,80 @@
+{
+  "name": "seen-by-the-cloister-only-when-shared",
+  "description": "A Friend's Garden is hidden from the rest of the cloister until that Friend shares it, is the same Garden they see themselves once shared, is never shown to anyone outside the cloister even when shared, and is hidden again the moment they stop sharing.",
+  "accounts": [
+    {
+      "name": "ana",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "shares_garden": true,
+      "state": {
+        "blocks": [
+          { "id": "a1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T11:00:00Z", "blocklists": ["social"], "deep": true,
+            "intent": "Draft chapter 3", "depth_rating": 4 }
+        ]
+      }
+    },
+    {
+      "name": "ben",
+      "joined_at": "2026-01-05T00:00:00Z",
+      "state": {
+        "blocks": [
+          { "id": "b1", "starts_at": "2026-01-05T13:00:00Z", "ends_at": "2026-01-05T14:00:00Z", "blocklists": ["social"], "deep": true }
+        ]
+      }
+    },
+    {
+      "name": "cy",
+      "shares_garden": true,
+      "state": {
+        "blocks": [
+          { "id": "c1", "starts_at": "2026-01-05T15:00:00Z", "ends_at": "2026-01-05T16:00:00Z", "blocklists": ["social"], "deep": true }
+        ]
+      }
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-01-05T18:00:00Z",
+      "seen_by": {
+        "ben": {
+          "ana": { "deep_minutes": 120,
+            "pieces": [
+              { "id": "flagstone_1", "earned_at": "2026-01-05T10:00:00Z" },
+              { "id": "herb_bed_1", "earned_at": "2026-01-05T11:00:00Z" }
+            ],
+            "milestones": [],
+            "this_week": ["flagstone_1", "herb_bed_1"] },
+          "cy": null
+        },
+        "ana": { "ben": null, "cy": null },
+        "cy": { "ana": null, "ben": null }
+      }
+    },
+    {
+      "at": "2026-01-06T09:00:00Z",
+      "commands": {
+        "ana": [{ "type": "stop_sharing_garden" }],
+        "ben": [{ "type": "share_garden" }]
+      },
+      "seen_by": {
+        "ben": { "ana": null },
+        "ana": {
+          "ben": { "deep_minutes": 60,
+            "pieces": [{ "id": "flagstone_1", "earned_at": "2026-01-05T14:00:00Z" }] }
+        },
+        "cy": { "ana": null, "ben": null }
+      }
+    },
+    {
+      "at": "2026-01-06T09:05:00Z",
+      "commands": {
+        "ana": [{ "type": "share_garden" }, { "type": "share_garden" }],
+        "ben": [{ "type": "stop_sharing_garden" }, { "type": "stop_sharing_garden" }]
+      },
+      "seen_by": {
+        "ben": { "ana": { "deep_minutes": 120 } },
+        "ana": { "ben": null }
+      }
+    }
+  ]
+}

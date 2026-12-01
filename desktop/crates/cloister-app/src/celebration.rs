@@ -1,4 +1,4 @@
-//! The celebration layer (ADR 0006): over the ended, Garth and Weekly Review screens and the
+//! The celebration layer (ADR 0006): over the ended, Garden and Weekly Review screens and the
 //! ritual kiosk, it plays the one celebration the model says is owed ([`Celebrations`]) with
 //! warm words, and announces itself to screen readers. One click or one key dismisses it.
 //! Under reduce-motion every celebration is a simple fade.
@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use cloister_app_model::{CatView, Celebration, CelebrationKind, Motion};
+use cloister_app_model::{Celebration, CelebrationKind, Motion};
 use gpui_kit::*;
 
 use crate::theme::{depth, motion, radius, space, Palette, Type};
@@ -71,7 +71,7 @@ fn arrive(
         .into_any_element()
 }
 
-/// A lamp of the Garth, lit (or not yet).
+/// A lamp of the Garden, lit (or not yet).
 fn lamp(p: &Palette, lit: f32) -> Div {
     let stone = p.art.lamp_post;
     div()
@@ -134,7 +134,13 @@ fn lamps(p: &Palette, motion: Motion) -> AnyElement {
 
 /// The layer for `celebration`, with the Cat as the screen has it. The caller makes it
 /// dismissable (a click, a key) and gives it focus so screen readers announce it.
-pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView) -> Stateful<Div> {
+/// `cat` is the Cat as the screen draws it (`cat::companion`, so it can wake or curl up).
+pub fn layer(
+    p: &Palette,
+    night: bool,
+    celebration: &Celebration,
+    cat: AnyElement,
+) -> Stateful<Div> {
     let kind = celebration.kind;
     let m = celebration.motion;
     let n = celebration.pieces.len();
@@ -163,7 +169,7 @@ pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView)
                     .border_color(p.brass)
                     .rounded(radius::CONTROL)
                     .children(
-                        crate::screens::garth::piece_art(p, night, &piece.kind)
+                        crate::screens::garden::piece_art(p, night, &piece.kind)
                             .into_iter()
                             .map(|part| part.ml(px((size - 96.) / 2.)).mt(px((size - 96.) / 2.))),
                     ),
@@ -183,7 +189,7 @@ pub fn layer(p: &Palette, night: bool, celebration: &Celebration, cat: &CatView)
         .gap(space::S6)
         .children(pieces)
         .children((kind == CelebrationKind::ShutdownComplete).then(|| lamps(p, m)))
-        .child(crate::cat::figure(p, cat, 96., "celebration"));
+        .child(cat);
     let panel = div()
         .flex()
         .flex_col()

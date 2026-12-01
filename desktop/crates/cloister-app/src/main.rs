@@ -5,7 +5,9 @@
 //! it shows whatever is running. Everything it shows comes from `cloister-app-model`.
 
 mod cat;
+mod cat_rig;
 mod celebration;
+mod icons;
 mod quick_add;
 mod ritual;
 mod screens;
@@ -23,6 +25,13 @@ fn main() {
     // `--ritual`: the Shutdown Ritual window, started by the ritual launch agent while
     // cloisterd says the ritual is due. No tray, no main window.
     if std::env::args().any(|a| a == "--ritual") {
+        // One kiosk at a time: a second launch (the launch agent again, another click on
+        // "Begin the Shutdown Ritual") leaves the one already up alone. Held until exit.
+        let path = cloister_app_model::SingleInstance::ritual_path();
+        let Some(_one) = cloister_app_model::SingleInstance::acquire(&path) else {
+            eprintln!("cloister-app: the Shutdown Ritual is already open");
+            return;
+        };
         gpui_kit::application().run(|cx| {
             gpui_kit::init(cx);
             theme::load_fonts(cx);
@@ -31,7 +40,8 @@ fn main() {
         });
         return;
     }
-    let app = gpui_kit::application();
+    // The sidebar's Phosphor icons.
+    let app = gpui_kit::application().with_assets(icons::Assets);
     // Clicking the Dock icon with no window open brings the main window back.
     app.on_reopen(screens::open_main_window);
     app.run(|cx| {

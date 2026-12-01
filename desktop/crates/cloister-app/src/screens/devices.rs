@@ -2,7 +2,7 @@
 //! enforcing (a word beside a square), this Device's own state ("Offline, still enforcing"
 //! when it can't reach the backend), and who this Device is signed in as.
 
-use cloister_app_model::{Notice, SettingsSection};
+use cloister_app_model::Notice;
 use gpui_kit::*;
 
 use super::MainView;
@@ -17,7 +17,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         .read(cx)
         .signed_in_device()
         .and_then(|device| device.email());
-    let column = super::settings::page(&p, SettingsSection::DevicesAndAccount).child(
+    let column = super::settings::page().child(
         ui::card(&p, "", "Sign-in").child(
             Type::Body
                 .apply(div())

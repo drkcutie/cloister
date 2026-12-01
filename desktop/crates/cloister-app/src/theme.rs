@@ -1,7 +1,7 @@
 //! Design tokens, defined once. Every colour, size, radius and duration on screen comes from
 //! here (spec #1, "UI and design system"). Corners are cut, not round; enclosure is drawn with
 //! tone and a 1px line: no shadows, blur or gradients, and no red anywhere. Tonal gradients
-//! and grain are allowed only on illustrated surfaces (the Garth, the Cat, the celebration
+//! and grain are allowed only on illustrated surfaces (the Garden, the Cat, the celebration
 //! layer; ADR 0006), never on controls.
 
 use std::borrow::Cow;
@@ -35,7 +35,7 @@ pub struct Palette {
     pub art: Art,
 }
 
-/// The colours of the illustrated surfaces only (the Cat, the Garth's pieces and sky, the
+/// The colours of the illustrated surfaces only (the Cat, the Garden's pieces and sky, the
 /// celebration layer; ADR 0006), by Day and Night. Never on controls.
 #[derive(Clone, Copy)]
 pub struct Art {
@@ -44,7 +44,7 @@ pub struct Art {
     pub fur_shade: Hsla,
     /// What the Cat sleeps on.
     pub cushion: Hsla,
-    /// The band of sky over the courtyard.
+    /// The band of sky over the Garden.
     pub sky: Hsla,
     pub stone: Hsla,
     pub wood: Hsla,
@@ -220,9 +220,9 @@ pub mod radius {
 /// reduce-motion setting each becomes a plain [`FADE`].
 pub mod motion {
     use super::Duration;
-    /// A new piece settling into the Garth (a Deep Session ended), ease-out.
+    /// A new piece settling into the Garden (a Deep Session ended), ease-out.
     pub const PIECE_SETTLES: Duration = Duration::from_millis(1400);
-    /// The Garth's lamps lighting one after another at "Shutdown complete", each.
+    /// The Garden's lamps lighting one after another at "Shutdown complete", each.
     pub const LAMP_LIGHTS: Duration = Duration::from_millis(700);
     /// The gap between one lamp and the next.
     pub const LAMP_STAGGER: Duration = Duration::from_millis(350);
@@ -232,6 +232,16 @@ pub mod motion {
     pub const MILESTONE: Duration = Duration::from_millis(2400);
     /// The Cat's slow breathing loop while it sleeps (one breath).
     pub const BREATH: Duration = Duration::from_millis(4200);
+    /// The Cat's idle loop: three breaths, two blinks and a tail flick (#51).
+    pub const CAT_IDLE: Duration = Duration::from_millis(12_600);
+    /// The Cat perking up toward a hovered main button, ease-out.
+    pub const CAT_PERK: Duration = Duration::from_millis(180);
+    /// The Cat settling down to sleep (and back to its resting pose), ease-in-out.
+    pub const CAT_SETTLE: Duration = Duration::from_millis(900);
+    /// The Cat waking and stretching, through a long stretch onto its feet.
+    pub const CAT_WAKE: Duration = Duration::from_millis(1400);
+    /// The Cat curling up for the night, ease-out.
+    pub const CAT_CURL: Duration = Duration::from_millis(1100);
     /// State and screen changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
     /// Hold to commit, linear. Mirrors `cloister_app_model::Hold::DURATION`, which drives it.
@@ -310,24 +320,50 @@ pub fn install(cx: &mut App) {
 }
 
 /// Make `palette` the one every screen draws with, and redraw.
+///
+/// gpui-kit's theme is edited through `Theme::update`, which keeps its colours and its
+/// component tokens (what a sidebar, a tab or a primary button actually paints with) in step.
 pub fn use_palette(cx: &mut App, palette: Palette) {
     cx.set_global(palette);
-    let kit = KitTheme::global_mut(cx);
-    kit.font_family = SANS.into();
-    kit.font_size = px(16.);
-    kit.mono_font_family = MONO.into();
-    kit.radius = radius::CONTROL;
-    kit.radius_lg = radius::CARD;
-    kit.shadow = false;
-    kit.background = palette.ground;
-    kit.foreground = palette.ink;
-    kit.muted_foreground = palette.ink_3;
-    kit.border = palette.line;
-    kit.input = palette.ink;
-    kit.ring = depth(3);
-    kit.caret = palette.ink;
-    kit.selection = depth(1);
-    cx.refresh_windows();
+    KitTheme::update(cx, |kit| {
+        kit.font_family = SANS.into();
+        kit.font_size = px(16.);
+        kit.mono_font_family = MONO.into();
+        kit.radius = radius::CONTROL;
+        kit.radius_lg = radius::CARD;
+        kit.shadow = false;
+        kit.background = palette.ground;
+        kit.foreground = palette.ink;
+        kit.muted_foreground = palette.ink_3;
+        kit.border = palette.line;
+        kit.input = palette.ink;
+        kit.ring = depth(3);
+        kit.caret = palette.ink;
+        kit.selection = depth(1);
+        // gpui-kit's components: primary is the commit colour, links are plain ink, underlined.
+        kit.primary = depth(4);
+        kit.primary_hover = depth(5);
+        kit.primary_active = depth(5);
+        kit.primary_foreground = palette.on_deep;
+        kit.link = palette.ink;
+        kit.link_hover = palette.ink_2;
+        kit.link_active = palette.ink_2;
+        // The sidebar (#47): sunk, with no line of its own; the selected screen sits on the
+        // surface tone in ink, the others are ink_2.
+        kit.sidebar = palette.sunk;
+        kit.sidebar_foreground = palette.ink_2;
+        kit.sidebar_border = palette.sunk;
+        kit.sidebar_accent = palette.surface;
+        kit.sidebar_accent_foreground = palette.ink;
+        kit.sidebar_primary = palette.accent;
+        kit.sidebar_primary_foreground = palette.on_deep;
+        // Tabs (Settings): ink_2, the selected and a hovered one ink. The underline under the
+        // selected tab is the theme's primary.
+        kit.tab_foreground = palette.ink_2;
+        kit.tab_active_foreground = palette.ink;
+        kit.tab_bar = palette.ground;
+        kit.tab_active = palette.ground;
+    });
 }
 
 /// Settle from the palette now showing into Day or Night over [`motion::SETTLE`], ease-out.

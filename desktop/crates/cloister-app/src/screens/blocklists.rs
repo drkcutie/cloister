@@ -4,7 +4,7 @@
 //! or tap a suggestion; an entry can be moved later. Additions apply now; removals, moves off
 //! a list and switching a category off take effect tomorrow, and say exactly when.
 
-use cloister_app_model::{format, AppChoice, ListView, SettingsSection, Suggestion};
+use cloister_app_model::{format, AppChoice, ListView, Suggestion};
 use cloister_core::{default_blocklist, EntryKind};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -33,7 +33,7 @@ pub fn render(this: &mut MainView, _window: &mut Window, cx: &mut Context<MainVi
         Vec::new()
     };
 
-    let mut column = super::settings::page(&p, SettingsSection::Blocking)
+    let mut column = super::settings::page()
         .child(Type::Body.apply(div()).text_color(p.ink_2).child(format!(
             "Additions apply now. {}",
             loosening.unwrap_or_else(|| "Removals take effect tomorrow.".into())

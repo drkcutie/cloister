@@ -1,14 +1,31 @@
 //! The sidebar beside every screen except the running Deep Session: the wordmark, the
-//! screens, the Settings pages (each with one line saying what it controls), this week's
-//! Deep Hours and, when signed in, whether this Device is online.
+//! screens (from the model's `Navigation::sidebar`, each with its Phosphor icon, filled when
+//! selected; Settings is one of them), this week's Deep Hours and, when signed in, whether
+//! this Device is online, then your Cat in its spot at the bottom (#51).
+//!
+//! Built on gpui-kit's `Sidebar`: the wordmark is its header, the screens a `SidebarMenu`,
+//! this week's record a [`Record`] (our own `SidebarItem`, so it scrolls with the screens),
+//! and the sync status and the Cat its footer. Colours come from the theme (`theme.rs`).
 
-use cloister_app_model::{format, SettingsSection, View};
-use gpui_kit::prelude::FluentBuilder as _;
+use cloister_app_model::{format, View};
+use gpui_kit::component::sidebar::{
+    Sidebar, SidebarCollapsible, SidebarItem, SidebarMenu, SidebarMenuItem,
+};
+use gpui_kit::component::{Collapsible, Icon, Sizable as _};
 use gpui_kit::*;
 
-use super::{MainView, Screen};
-use crate::theme::{radius, space, PaletteExt, Type};
+use super::MainView;
+use crate::icons::Phosphor;
+use crate::theme::{space, PaletteExt, Type};
 use crate::ui;
+
+/// The sidebar's width.
+const WIDTH: Pixels = px(240.);
+/// What the sidebar's own 12 px inset leaves to reach the design's 20 px edge, so every row's
+/// content lines up 32 px in (20 + the row's `S3`).
+const INSET: Pixels = px(8.);
+/// Between the wordmark, the screens and the record.
+const GAP: Pixels = px(28.);
 
 /// `content` with the sidebar on its left; the content scrolls.
 pub fn with_sidebar(
@@ -32,145 +49,50 @@ pub fn with_sidebar(
         )
 }
 
-pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> Div {
+pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> AnyElement {
     let p = cx.palette();
     let sync = this.cloister.read(cx).sync_status();
-    let item = |screen: Screen, label: &'static str, cx: &mut Context<MainView>| {
-        let selected = this.screen == screen;
-        Type::Body
-            .apply(div())
-            .id(label)
-            .h(px(44.))
+    let entries = this.nav.sidebar().into_iter().map(|entry| {
+        let screen = entry.screen;
+        let icon_color = if entry.selected { p.accent } else { p.ink_3 };
+        let mut label = StyleRefinement::default();
+        if entry.selected {
+            label = label.font_weight(FontWeight::SEMIBOLD);
+        }
+        SidebarMenuItem::new(entry.label)
+            .icon(
+                Icon::new(Phosphor(entry.icon, entry.weight()))
+                    .with_size(px(20.))
+                    .text_color(icon_color),
+            )
+            .active(entry.selected)
+            .label_style(label)
+            // 40 px rows (the component's own are 28): `min_h` holds over its fixed height.
+            .min_h(px(40.))
             .px(space::S3)
-            .flex()
-            .items_center()
-            .rounded(radius::CONTROL)
+            .gap_x(space::S3)
             .text_size(px(15.))
-            .cursor_pointer()
-            .map(|d| {
-                if selected {
-                    d.bg(p.surface).font_weight(FontWeight::SEMIBOLD)
-                } else {
-                    d.text_color(p.ink_2).hover(|s| s.bg(p.surface))
-                }
-            })
             .on_click(cx.listener(move |this, _, window, cx| this.show(screen, window, cx)))
-            .child(label)
+    });
+    let screens = SidebarMenu::new()
+        .children(entries)
+        .px(INSET)
+        .pt(GAP - px(12.))
+        .gap(px(2.));
+    let record = Record {
+        deep_hours: format::hours(view.deep_hours_this_week).into(),
+        quit_social_ends: view.quit_social_ends.map(|ends| {
+            let zone = this.cloister.read(cx).today().zone();
+            format!("Ends {}.", format::day(ends, &zone)).into()
+        }),
     };
-    div()
-        .w(px(240.))
-        .flex_none()
-        .h_full()
-        .bg(p.sunk)
-        .px(px(20.))
-        .py(px(28.))
+    let footer = div()
+        .w_full()
+        .px(INSET)
+        .pb(px(16.))
         .flex()
         .flex_col()
-        .gap(px(28.))
-        .child(div().px(space::S3).child(ui::wordmark(&p, 26.)))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(item(Screen::Today, "Today", cx))
-                .child(item(Screen::DayPlan, "Day Plan", cx))
-                .child(item(Screen::WeeklyReview, "Weekly Review", cx))
-                .child(item(Screen::Garth, "Garth", cx))
-                .child(item(Screen::Cloister, "Cloister", cx)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(
-                    div()
-                        .px(space::S3)
-                        .pb(space::S1)
-                        .child(ui::eyebrow(&p, "Settings")),
-                )
-                .children(SettingsSection::ALL.map(|section| {
-                    let screen = Screen::Settings(section);
-                    let selected = this.screen == screen;
-                    div()
-                        .id(section.title())
-                        .px(space::S3)
-                        .py(space::S2)
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.))
-                        .rounded(radius::CONTROL)
-                        .cursor_pointer()
-                        .map(|d| {
-                            if selected {
-                                d.bg(p.surface)
-                            } else {
-                                d.hover(|s| s.bg(p.surface))
-                            }
-                        })
-                        .on_click(
-                            cx.listener(move |this, _, window, cx| this.show(screen, window, cx)),
-                        )
-                        .child(
-                            Type::Body
-                                .apply(div())
-                                .text_size(px(15.))
-                                .map(|d| {
-                                    if selected {
-                                        d.font_weight(FontWeight::SEMIBOLD)
-                                    } else {
-                                        d.text_color(p.ink_2)
-                                    }
-                                })
-                                .child(section.title()),
-                        )
-                        .child(
-                            Type::Label
-                                .apply(div())
-                                .font_weight(FontWeight::NORMAL)
-                                .text_color(p.ink_3)
-                                .child(section.line()),
-                        )
-                })),
-        )
-        .child(
-            div()
-                .px(space::S3)
-                .flex()
-                .flex_col()
-                .gap(space::S2)
-                .child(ui::eyebrow(&p, "Deep Hours"))
-                .child(
-                    Type::Figure(20.)
-                        .apply(div())
-                        .child(format::hours(view.deep_hours_this_week)),
-                )
-                .child(
-                    Type::Label
-                        .apply(div())
-                        .font_weight(FontWeight::NORMAL)
-                        .text_color(p.ink_2)
-                        .child("this week"),
-                ),
-        )
-        .children(view.quit_social_ends.map(|ends| {
-            let zone = this.cloister.read(cx).today().zone();
-            div()
-                .px(space::S3)
-                .flex()
-                .flex_col()
-                .gap(space::S2)
-                .child(ui::tag(&p, "Quit-Social Block"))
-                .child(
-                    Type::Label
-                        .apply(div())
-                        .font_weight(FontWeight::NORMAL)
-                        .text_color(p.ink_2)
-                        .child(format!("Ends {}.", format::day(ends, &zone))),
-                )
-        }))
-        .child(div().flex_1())
+        .gap(GAP)
         .children(sync.map(|s| {
             div().px(space::S3).child(ui::status(
                 &p,
@@ -178,4 +100,109 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> D
                 s == cloister_sync::SyncStatus::Online,
             ))
         }))
+        // The Cat's spot: always the very bottom, left-aligned with the entries.
+        .child(
+            div()
+                .px(space::S3)
+                .child(this.cat_figure(56., "sidebar", cx)),
+        );
+    Sidebar::<Block>::new("sidebar")
+        .collapsible(SidebarCollapsible::None)
+        .w(WIDTH)
+        .header(
+            div()
+                .pt(px(16.))
+                .px(INSET + space::S3)
+                .child(ui::wordmark(&p, 26.)),
+        )
+        .child(Block::Screens(Box::new(screens)))
+        .child(Block::Record(record))
+        .footer(footer)
+        .into_any_element()
+}
+
+/// What the sidebar's scrolling part holds: the screens, then this week's record.
+#[derive(Clone)]
+enum Block {
+    Screens(Box<SidebarMenu>),
+    Record(Record),
+}
+
+impl Collapsible for Block {
+    fn collapsed(self, collapsed: bool) -> Self {
+        match self {
+            Block::Screens(menu) => Block::Screens(Box::new(menu.collapsed(collapsed))),
+            record => record,
+        }
+    }
+
+    fn is_collapsed(&self) -> bool {
+        match self {
+            Block::Screens(menu) => menu.is_collapsed(),
+            Block::Record(_) => false,
+        }
+    }
+}
+
+impl SidebarItem for Block {
+    fn render(
+        self,
+        id: impl Into<ElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        match self {
+            Block::Screens(menu) => menu.render(id, window, cx).into_any_element(),
+            Block::Record(record) => record.render(cx).into_any_element(),
+        }
+    }
+}
+
+/// This week's Deep Hours and, while one runs, when the Quit-Social Block ends. Not a menu:
+/// nothing here is clicked, so it is drawn as type, not as a gpui-kit row.
+#[derive(Clone)]
+struct Record {
+    deep_hours: SharedString,
+    quit_social_ends: Option<SharedString>,
+}
+
+impl Record {
+    fn render(self, cx: &App) -> Div {
+        let p = cx.palette();
+        div()
+            .pt(GAP)
+            .px(INSET + space::S3)
+            .flex()
+            .flex_col()
+            .gap(GAP)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S2)
+                    .child(ui::eyebrow(&p, "Deep Hours"))
+                    .child(Type::Figure(20.).apply(div()).child(self.deep_hours))
+                    .child(
+                        Type::Label
+                            .apply(div())
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(p.ink_2)
+                            .child("this week"),
+                    ),
+            )
+            .children(self.quit_social_ends.map(|ends| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(space::S2)
+                    .child(ui::tag(&p, "Quit-Social Block"))
+                    .child(
+                        Type::Label
+                            .apply(div())
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(p.ink_2)
+                            .child(ends),
+                    )
+            }))
+    }
 }

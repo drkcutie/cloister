@@ -1,12 +1,13 @@
-//! The Workday settings page: Workdays, Workday Start, Shutdown Time, the time zone (chosen
-//! once, with the first settings) and the weekly Deep Hours target. Stricter changes apply
-//! now; looser ones wait. Next to each field it says exactly when a looser value would take
-//! effect, and waiting changes are listed with when.
+//! The Settings screen's frame ([`tabbed`]: the heading and the tabs) and its Workday tab:
+//! Workdays, Workday Start, Shutdown Time, the time zone (chosen once, with the first
+//! settings) and the weekly Deep Hours target. Stricter changes apply now; looser ones wait.
+//! Next to each field it says exactly when a looser value would take effect, and waiting
+//! changes are listed with when.
 
-use cloister_app_model::{
-    loosening_note, pending_changes, Notice, SettingsField, SettingsForm, SettingsSection,
-};
+use cloister_app_model::{loosening_note, pending_changes, Notice, SettingsField, SettingsForm};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::Sizable as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -18,7 +19,7 @@ const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
-    let column = page(&p, SettingsSection::Workday);
+    let column = page();
     let Some(device) = this.cloister.read(cx).signed_in_device().cloned() else {
         return column.child(ui::notice(
             &p,
@@ -142,6 +143,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .bg(depth(4))
                 .text_color(p.on_deep)
                 .cursor_pointer()
+                .on_hover(MainView::cat_watches(cx))
                 .on_click(cx.listener(|this, _, _, cx| this.save_settings(cx)))
                 .child("Save"),
         )
@@ -169,8 +171,39 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         )
 }
 
-/// A Settings page: its heading and the one line saying what it controls.
-pub(super) fn page(p: &Palette, section: SettingsSection) -> Div {
+/// A Settings tab's content column; [`tabbed`] puts the heading and the tabs above it.
+pub(super) fn page() -> Div {
+    div().flex().flex_col().gap(px(28.))
+}
+
+/// The Settings screen: one heading, the tabs (from the model's [`Navigation::tabs`]), the
+/// selected tab's one line saying what it controls, then `content`.
+///
+/// [`Navigation::tabs`]: cloister_app_model::Navigation::tabs
+pub(super) fn tabbed(this: &mut MainView, content: Div, cx: &mut Context<MainView>) -> Div {
+    let p = cx.palette();
+    let tabs = this.nav.tabs();
+    let line = tabs.iter().find(|t| t.selected).map_or("", |t| t.line);
+    let sections: Vec<_> = tabs.iter().map(|t| t.section).collect();
+    // gpui-kit's underline TabBar: ink_2 tabs on the theme's 1 px line, the selected one in ink
+    // with the primary rule under it (theme.rs). Large is its 16 px, 44 px tall size.
+    let row = TabBar::new("settings-tabs")
+        .underline()
+        .large()
+        .w_full()
+        .when_some(tabs.iter().position(|t| t.selected), |bar, ix| {
+            bar.selected_index(ix)
+        })
+        .children(tabs.iter().map(|tab| {
+            Tab::new()
+                .label(tab.title)
+                .when(tab.selected, |t| t.font_weight(FontWeight::SEMIBOLD))
+        }))
+        .on_click(cx.listener(move |this, ix: &usize, window, cx| {
+            if let Some(&section) = sections.get(*ix) {
+                this.show_tab(section, window, cx);
+            }
+        }));
     div()
         .px(space::S12)
         .py(px(44.))
@@ -182,22 +215,18 @@ pub(super) fn page(p: &Palette, section: SettingsSection) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(space::S2)
-                .child(ui::eyebrow(p, "Settings"))
+                .gap(space::S4)
                 .child(
                     Type::Display
                         .apply(div())
                         .text_size(px(48.))
                         .line_height(px(52.))
-                        .child(section.title()),
+                        .child("Settings"),
                 )
-                .child(
-                    Type::Body
-                        .apply(div())
-                        .text_color(p.ink_2)
-                        .child(section.line()),
-                ),
+                .child(row)
+                .child(Type::Body.apply(div()).text_color(p.ink_2).child(line)),
         )
+        .child(content)
 }
 
 /// A labelled field, with when a looser value takes effect beside it.

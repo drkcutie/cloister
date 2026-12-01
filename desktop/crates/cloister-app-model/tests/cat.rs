@@ -27,7 +27,7 @@ fn the_cat_sleeps_through_a_deep_session_wakes_at_its_end_and_curls_up_at_shutdo
 }
 
 #[test]
-fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
+fn in_the_garden_the_cat_takes_the_pose_the_backend_worked_out() {
     let cases = [
         (Pose::Deep, CatArt::AsleepInCorner),
         (Pose::Asleep, CatArt::Asleep),
@@ -37,7 +37,7 @@ fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
     ];
     for (pose, art) in cases {
         assert_eq!(
-            cat_view(CatScene::Garth, &cat(None, pose)).art,
+            cat_view(CatScene::Garden, &cat(None, pose)).art,
             art,
             "{pose:?}"
         );
@@ -46,13 +46,13 @@ fn in_the_garth_the_cat_takes_the_pose_the_backend_worked_out() {
 
 #[test]
 fn after_a_fell_off_day_the_cat_is_simply_away_with_nothing_negative_said() {
-    let away = cat_view(CatScene::Garth, &cat(Some("Pumpkin"), Pose::Away));
+    let away = cat_view(CatScene::Garden, &cat(Some("Pumpkin"), Pose::Away));
     assert_eq!(away.art.key(), "away");
     assert_eq!(away.description, "Pumpkin is out exploring.");
     for scene in [
         CatScene::DeepSession,
         CatScene::Ended,
-        CatScene::Garth,
+        CatScene::Garden,
         CatScene::Kiosk,
     ] {
         for pose in [Pose::Deep, Pose::Asleep, Pose::Calm, Pose::Away, Pose::Idle] {

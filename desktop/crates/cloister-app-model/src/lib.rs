@@ -8,25 +8,30 @@
 mod begin;
 mod blocklists;
 mod cat;
+mod cat_reactions;
 mod celebrations;
 mod cloister;
 mod day_plan;
 mod devices;
 mod enforcer;
 pub mod format;
-mod garth;
-mod garth_sharing;
+mod garden;
+mod garden_sharing;
 mod hold;
 mod installed_apps;
+mod navigation;
 mod notice;
 pub use cloister_enforcer::notify;
 mod onboarding;
 mod receipts;
 mod ritual;
+mod schedule;
 mod scoreboard;
 mod settings;
+mod single_instance;
 mod sound;
 mod today;
+mod try_it;
 
 pub use begin::{BeginForm, Length, Missing};
 pub use blocklists::{
@@ -34,8 +39,12 @@ pub use blocklists::{
     PendingChange, Rules, ServiceRules, Suggestion, SUGGESTIONS,
 };
 pub use cat::{
-    cat, cat_view, named_cat, pose_words, CatAccount, CatArt, CatNameForm, CatRow, CatScene,
-    CatView, CAT_NAME_MAX,
+    cat, cat_view, named_cat, pose_words, posed_cat_view, CatAccount, CatArt, CatNameForm, CatRow,
+    CatScene, CatView, CAT_NAME_MAX,
+};
+pub use cat_reactions::{
+    cat_reaction, idle_motion, CatCompanion, CatEvent, CatFrame, CatMoment, CatReaction, CatTween,
+    Glance, IdleMotion, CAT_REACTION_HOLD,
 };
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
 pub use cloister::{
@@ -46,16 +55,18 @@ pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
 pub use enforcer::{Enforcer, SocketEnforcer};
 pub use format::Zone;
-pub use garth::{
-    piece_kind, week_growth, GarthAccount, GarthPage, GarthScreen, PieceTile, WeekGrowth,
+pub use garden::{
+    piece_kind, week_growth, GardenAccount, GardenPage, GardenScreen, PieceTile, WeekGrowth,
 };
-pub use garth_sharing::{CloisterSettings, FriendGarth, GarthSharingAccount};
+pub use garden_sharing::{CloisterSettings, FriendGarden, GardenSharingAccount};
 pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
+pub use navigation::{Icon, IconWeight, Navigation, Screen, SettingsTab, SidebarEntry};
 pub use notice::{Notice, NoticeKind};
 pub use onboarding::{
-    day_name, distraction_list, install_service_command, Category, Onboarding, OnboardingMarker,
-    OnboardingStep, Page, Progress, SignInForm, WorkdaysForm, PHILOSOPHY,
+    day_name, distraction_list, install_service_command, Category, LearnStep, Onboarding,
+    OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm, Progress, Scene,
+    ServiceStatus, ServiceWatch, SignInForm, Stage, StageState, WorkdaysForm, LEARN,
 };
 pub use receipts::{
     receipt_row, week_row, BellState, ReceiptRow, ReceiptVerdict, VerdictLine, WeekRow,
@@ -65,9 +76,15 @@ pub use ritual::{
     DelayView, Review, ReviewSession, RitualFlow, RitualStep, ShutdownWarning,
     DEFAULT_WEEKLY_TARGET,
 };
+pub use schedule::{ScheduleChange, ScheduleDay, ScheduleForm, WeekSlot, SCHEDULE_IDS};
 pub use scoreboard::{deep_hours_figure, scoreboard, DayBar, Record, RecordKind, Scoreboard};
 pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
 };
+pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
-pub use today::{ActiveSession, RatingPrompt, Summary, Today, View, WorkdayEnded};
+pub use today::{
+    AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,
+    SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
+};
+pub use try_it::{TryIt, TryItPhase, TryItWords};

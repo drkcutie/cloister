@@ -1,7 +1,7 @@
-//! Your Cat (GLOSSARY "Reward", ADR 0006): the companion who lives in your Garth. It responds
+//! Your Cat (GLOSSARY "Reward", ADR 0006): the companion who lives in your Garden. It responds
 //! to what you did and never to what you didn't: no pose is negative, and after a Fell Off day
 //! or a Breach it is simply asleep or away. The backend works out its pose in one derivation
-//! (`public.garth` for yours, the cloister view for each Friend's, `fixtures/receipts/poses.json`);
+//! (`public.garden` for yours, the cloister view for each Friend's, `fixtures/receipts/poses.json`);
 //! some screens have a pose of their own. The skin draws placeholder art from [`CatArt::key`],
 //! so the commissioned art can drop in by the same keys.
 //!
@@ -23,8 +23,8 @@ pub enum CatScene {
     DeepSession,
     /// A Block has just ended.
     Ended,
-    /// The Garth screen.
-    Garth,
+    /// The Garden screen.
+    Garden,
     /// The ritual kiosk at "Shutdown complete".
     Kiosk,
 }
@@ -86,13 +86,19 @@ pub fn cat_view(scene: CatScene, cat: &Cat) -> CatView {
         (CatScene::DeepSession, _) => CatArt::AsleepInCorner,
         (CatScene::Ended, _) => CatArt::Waking,
         (CatScene::Kiosk, _) => CatArt::CurledUp,
-        (CatScene::Garth, Pose::Deep) => CatArt::AsleepInCorner,
-        (CatScene::Garth, Pose::Belled) => CatArt::Belled,
-        (CatScene::Garth, Pose::Asleep) => CatArt::Asleep,
-        (CatScene::Garth, Pose::Calm) => CatArt::Calm,
-        (CatScene::Garth, Pose::Away) => CatArt::Away,
-        (CatScene::Garth, Pose::Idle) => CatArt::Idle,
+        (CatScene::Garden, Pose::Deep) => CatArt::AsleepInCorner,
+        (CatScene::Garden, Pose::Belled) => CatArt::Belled,
+        (CatScene::Garden, Pose::Asleep) => CatArt::Asleep,
+        (CatScene::Garden, Pose::Calm) => CatArt::Calm,
+        (CatScene::Garden, Pose::Away) => CatArt::Away,
+        (CatScene::Garden, Pose::Idle) => CatArt::Idle,
     };
+    posed_cat_view(cat, art)
+}
+
+/// The Cat in `art`, whatever the screen: a Cat that reacted ([`crate::CatCompanion`]) is
+/// described by the pose it is in now.
+pub fn posed_cat_view(cat: &Cat, art: CatArt) -> CatView {
     let name = cat.name.clone().unwrap_or_else(|| "Your Cat".to_string());
     let doing = match art {
         CatArt::AsleepInCorner => "is asleep in the corner",
@@ -102,7 +108,7 @@ pub fn cat_view(scene: CatScene, cat: &Cat) -> CatView {
         CatArt::Asleep => "is asleep",
         CatArt::Calm => "is settled and calm",
         CatArt::Away => "is out exploring",
-        CatArt::Idle => "is wandering the Garth",
+        CatArt::Idle => "is wandering the Garden",
     };
     CatView {
         description: format!("{name} {doing}."),
@@ -127,7 +133,7 @@ impl CatAccount for Device {
     }
 }
 
-/// Naming the Cat, in onboarding (a step you can skip) and on the Cat & Garth page.
+/// Naming the Cat, in onboarding (a step you can skip) and on the Cat & Garden page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatNameForm {
     /// What is typed.
