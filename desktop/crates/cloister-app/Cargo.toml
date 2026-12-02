@@ -34,3 +34,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 cloister-kiosk = { path = "../cloister-kiosk" }
 # The system's "Show animations in Windows" setting (reduce-motion).
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+# Linux: tray-icon's menu is GTK, so the app initialises GTK and pumps its events itself
+# (GPUI runs its own event loop). Same version tray-icon already uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"

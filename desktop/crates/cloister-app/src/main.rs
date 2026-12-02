@@ -34,6 +34,7 @@ fn main() {
         };
         gpui_kit::application().run(|cx| {
             gpui_kit::init(cx);
+            cat::apply_reduce_motion_override(cx);
             theme::load_fonts(cx);
             theme::install(cx);
             ritual::run(cx);
@@ -46,6 +47,7 @@ fn main() {
     app.on_reopen(screens::open_main_window);
     app.run(|cx| {
         gpui_kit::init(cx);
+        cat::apply_reduce_motion_override(cx);
         theme::load_fonts(cx);
         theme::install(cx);
         let cloister = cx.new(Cloister::new);

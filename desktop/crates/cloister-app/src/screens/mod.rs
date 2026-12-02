@@ -51,6 +51,7 @@ use crate::state::{Cloister, CloisterHandle};
 use crate::theme::{space, PaletteExt, SANS};
 use crate::ui;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use sidebar::Align;
 
 pub struct MainView {
     cloister: Entity<Cloister>,
@@ -704,25 +705,29 @@ impl Render for MainView {
                     .get_or_insert_with(|| cx.new(|cx| day_plan::DayPlanView::new(window, cx)))
                     .clone();
                 let side = sidebar::render(self, &view, cx);
-                let back = div().px(space::S12).pt(space::S6).flex().child(
+                // The editor is worked in like the Schedule: centred across, from the top,
+                // with "Back to Today" on its column's edge (#55).
+                let back = div().px(space::S12).pt(space::S6).flex().child(ui::press(
                     Button::new("back-to-today")
                         .link()
                         .label("Back to Today")
                         .on_click(cx.listener(|this, _, _, cx| this.back_to_today(cx))),
-                );
-                root.child(ui::fade_in(
-                    "day-plan",
+                ));
+                root.child(
                     div().size_full().flex().child(side).child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .flex()
-                            .flex_col()
-                            .child(back)
-                            .child(div().flex_1().min_h_0().child(plan)),
+                        div().flex_1().min_w_0().h_full().child(ui::fade_in(
+                            "day-plan",
+                            div()
+                                .size_full()
+                                .max_w(px(1120.))
+                                .mx_auto()
+                                .flex()
+                                .flex_col()
+                                .child(back)
+                                .child(div().flex_1().min_h_0().child(plan)),
+                        )),
                     ),
-                ))
+                )
             }
             // A Block running (a plain one, or a Deep Session that began before Shutdown Time)
             // is the hero until it ends.
@@ -737,7 +742,7 @@ impl Render for MainView {
                 } else {
                     "today"
                 };
-                root.child(ui::fade_in(key, today::render(self, &view, &page, cx)))
+                root.child(today::render(self, &view, &page, key, cx))
             }
             (Screen::Settings, _) => {
                 let tab = self.nav.tab();
@@ -749,9 +754,13 @@ impl Render for MainView {
                     SettingsSection::DevicesAndAccount => devices::render(self, cx),
                 };
                 let page = settings::tabbed(self, content, cx);
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     SharedString::from(format!("settings-{}", tab.title())),
-                    sidebar::with_sidebar(self, &view, page, cx),
+                    Align::Top,
+                    page,
+                    cx,
                 ))
             }
             (Screen::Schedule, _) => {
@@ -759,38 +768,58 @@ impl Render for MainView {
                     Some((view, _)) => view.clone(),
                     None => self.open_schedule(window, cx),
                 };
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     "schedule",
-                    sidebar::with_sidebar(self, &view, div().child(schedule), cx),
+                    Align::Top,
+                    div().w_full().child(schedule),
+                    cx,
                 ))
             }
             (Screen::WeeklyReview, _) => {
                 let content = weekly_review::render(self, cx);
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     "weekly-review",
-                    sidebar::with_sidebar(self, &view, content, cx),
+                    Align::Centre,
+                    content,
+                    cx,
                 ))
             }
             (Screen::Garden, _) => {
                 let content = garden::render(self, cx);
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     "garden",
-                    sidebar::with_sidebar(self, &view, content, cx),
+                    Align::Centre,
+                    content,
+                    cx,
                 ))
             }
             (Screen::Cloister, _) if self.friend_garden.is_some() => {
                 let friend = self.friend_garden.clone().expect("checked");
                 let content = friend_garden::render(self, &friend, cx);
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     "friend-garden",
-                    sidebar::with_sidebar(self, &view, content, cx),
+                    Align::Centre,
+                    content,
+                    cx,
                 ))
             }
             (Screen::Cloister, _) => {
                 let content = cloister::render(self, cx);
-                root.child(ui::fade_in(
+                root.child(sidebar::with_sidebar(
+                    self,
+                    &view,
                     "cloister",
-                    sidebar::with_sidebar(self, &view, content, cx),
+                    Align::Centre,
+                    content,
+                    cx,
                 ))
             }
         };

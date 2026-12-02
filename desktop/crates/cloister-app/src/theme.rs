@@ -16,7 +16,7 @@ use gpui_kit::*;
 pub struct Palette {
     pub ground: Hsla,
     pub surface: Hsla,
-    /// Sunk and raised areas (sidebar, "what is so" notices).
+    /// Sunk and raised areas ("what is so" notices). The sidebar has its own, [`Side`].
     pub sunk: Hsla,
     pub line: Hsla,
     pub ink: Hsla,
@@ -33,6 +33,22 @@ pub struct Palette {
     pub on_deep: Hsla,
     /// The illustrated surfaces' colours.
     pub art: Art,
+    /// The sidebar's own colours: a deep teal panel beside every screen.
+    pub side: Side,
+}
+
+/// The sidebar panel's colours. Its warm figures (Deep Hours, the selected screen's icon) take
+/// the dachshund's coat, so the brand colour lives beside every screen.
+#[derive(Clone, Copy)]
+pub struct Side {
+    pub ground: Hsla,
+    /// The selected screen's row.
+    pub selected: Hsla,
+    pub ink: Hsla,
+    pub ink_2: Hsla,
+    /// The dog's gold: Deep Hours, labels, the selected screen's icon.
+    pub gold: Hsla,
+    pub line: Hsla,
 }
 
 /// The colours of the illustrated surfaces only (the Cat, the Garden's pieces and sky, the
@@ -65,22 +81,23 @@ fn hex(c: u32) -> Hsla {
 impl Palette {
     pub fn day() -> Self {
         Palette {
-            ground: hex(0xEEF0EE),
-            surface: hex(0xF7F8F6),
-            sunk: hex(0xE3E6E3),
-            line: hex(0xCDD2CE),
-            ink: hex(0x17211F),
-            ink_2: hex(0x47534F),
-            ink_3: hex(0x56625E),
+            // Warm paper: cream pages, caramel-tinted lines (the dachshund's coat, ADR 0007).
+            ground: hex(0xF4EEE4),
+            surface: hex(0xFCF9F4),
+            sunk: hex(0xEADFCF),
+            line: hex(0xDCCFBD),
+            ink: hex(0x2A211B),
+            ink_2: hex(0x5E5146),
+            ink_3: hex(0x6B5D50),
             accent: depth(4),
-            brass: hex(0x7A5A1E),
-            brass_tint: hex(0xEFE7D3),
-            brass_on_deep: hex(0xC9A968),
-            on_deep: hex(0xF7F8F6),
+            brass: hex(0x8C5222),
+            brass_tint: hex(0xF1E2CC),
+            brass_on_deep: hex(0xE9B872),
+            on_deep: hex(0xFCF9F4),
             art: Art {
                 fur: hex(0xB4824E),
                 fur_shade: hex(0x6E4A2A),
-                cushion: hex(0xE3E6E3),
+                cushion: hex(0xEADFCF),
                 sky: depth(1),
                 stone: hex(0xB9B3A6),
                 wood: hex(0x8A6A44),
@@ -88,6 +105,14 @@ impl Palette {
                 water: depth(1),
                 flame: hex(0xEFE7D3),
                 lamp_post: hex(0x5E6B68),
+            },
+            side: Side {
+                ground: depth(5),
+                selected: hex(0x24504D),
+                ink: hex(0xF4EEE4),
+                ink_2: hex(0xC3D2CE),
+                gold: hex(0xE9B872),
+                line: hex(0x2C5552),
             },
         }
     }
@@ -119,6 +144,33 @@ impl Palette {
                 flame: hex(0xC9A968),
                 lamp_post: hex(0x5E6B68),
             },
+            side: Side {
+                ground: hex(0x132B29),
+                selected: hex(0x1E3B38),
+                ink: hex(0xE4EAE7),
+                ink_2: hex(0xA9B7B3),
+                gold: hex(0xC9A968),
+                line: hex(0x24403D),
+            },
+        }
+    }
+
+    /// This palette as the sidebar's content sees it: its ink, labels and accent remapped onto
+    /// the teal panel, so the shared pieces (wordmark, eyebrow, status, tag) read on it.
+    pub fn on_side(&self) -> Palette {
+        let s = self.side;
+        Palette {
+            ground: s.ground,
+            surface: s.selected,
+            sunk: s.selected,
+            line: s.line,
+            ink: s.ink,
+            ink_2: s.ink_2,
+            ink_3: s.ink_2,
+            accent: s.gold,
+            brass: s.gold,
+            brass_tint: s.selected,
+            ..*self
         }
     }
 }
@@ -161,6 +213,14 @@ impl Palette {
                 water: lerp(from.art.water, to.art.water),
                 flame: lerp(from.art.flame, to.art.flame),
                 lamp_post: lerp(from.art.lamp_post, to.art.lamp_post),
+            },
+            side: Side {
+                ground: lerp(from.side.ground, to.side.ground),
+                selected: lerp(from.side.selected, to.side.selected),
+                ink: lerp(from.side.ink, to.side.ink),
+                ink_2: lerp(from.side.ink_2, to.side.ink_2),
+                gold: lerp(from.side.gold, to.side.gold),
+                line: lerp(from.side.line, to.side.line),
             },
         }
     }
@@ -215,7 +275,8 @@ pub mod radius {
     pub const CARD: Pixels = px(4.);
 }
 
-/// Motion. Timers tick with no animation, and controls never move for show. The four
+/// Motion. Timers tick with no animation. Controls move only to answer the pointer (a press
+/// sinks, #55), and an arriving screen rises a few px. The four
 /// celebrations (ADR 0006) are the exception, on illustrated surfaces only; under the system's
 /// reduce-motion setting each becomes a plain [`FADE`].
 pub mod motion {
@@ -242,8 +303,20 @@ pub mod motion {
     pub const CAT_WAKE: Duration = Duration::from_millis(1400);
     /// The Cat curling up for the night, ease-out.
     pub const CAT_CURL: Duration = Duration::from_millis(1100);
-    /// State and screen changes, ease-out.
+    /// State changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
+    /// A screen, tab or step arriving: it fades in as it rises [`RISE`] px (#55), ease-out.
+    pub const ARRIVE: Duration = Duration::from_millis(220);
+    /// How far an arriving screen rises, in px.
+    pub const RISE: f32 = 6.;
+    /// How far a pressed button sinks, in px: a key going down, not a scale (#55).
+    pub const PRESS_DEPTH: f32 = 1.5;
+    /// The press going down: a stiff spring with no overshoot, about 70 ms.
+    pub const PRESS_DOWN: Duration = Duration::from_millis(90);
+    /// The release springing back, passing its rest a hair before it settles.
+    pub const PRESS_UP: Duration = Duration::from_millis(220);
+    /// The release spring's damping ratio (below 1 overshoots).
+    pub const PRESS_UP_DAMPING: f32 = 0.45;
     /// Hold to commit, linear. Mirrors `cloister_app_model::Hold::DURATION`, which drives it.
     #[allow(dead_code)]
     pub const SINK: Duration = Duration::from_millis(2000);
@@ -350,13 +423,13 @@ pub fn use_palette(cx: &mut App, palette: Palette) {
         kit.link_active = palette.ink_2;
         // The sidebar (#47): sunk, with no line of its own; the selected screen sits on the
         // surface tone in ink, the others are ink_2.
-        kit.sidebar = palette.sunk;
-        kit.sidebar_foreground = palette.ink_2;
-        kit.sidebar_border = palette.sunk;
-        kit.sidebar_accent = palette.surface;
-        kit.sidebar_accent_foreground = palette.ink;
-        kit.sidebar_primary = palette.accent;
-        kit.sidebar_primary_foreground = palette.on_deep;
+        kit.sidebar = palette.side.ground;
+        kit.sidebar_foreground = palette.side.ink_2;
+        kit.sidebar_border = palette.side.ground;
+        kit.sidebar_accent = palette.side.selected;
+        kit.sidebar_accent_foreground = palette.side.ink;
+        kit.sidebar_primary = palette.side.gold;
+        kit.sidebar_primary_foreground = palette.side.ground;
         // Tabs (Settings): ink_2, the selected and a hovered one ink. The underline under the
         // selected tab is the theme's primary.
         kit.tab_foreground = palette.ink_2;

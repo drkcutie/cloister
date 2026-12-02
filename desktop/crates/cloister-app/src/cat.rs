@@ -27,6 +27,17 @@ pub fn reduce_motion() -> bool {
     last.get(std::time::Instant::now(), system_reduce_motion)
 }
 
+/// gpui-kit reads the system's setting for its own motion (the press, tab rules, springs);
+/// make `CLOISTER_REDUCE_MOTION` override it there too, so one switch holds everywhere (#55).
+pub fn apply_reduce_motion_override(cx: &mut App) {
+    use gpui_kit::base::{set_reduce_motion_preference, ReduceMotionPreference};
+    match std::env::var("CLOISTER_REDUCE_MOTION").as_deref() {
+        Ok("on") => set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx),
+        Ok("off") => set_reduce_motion_preference(ReduceMotionPreference::Allow, cx),
+        _ => {}
+    }
+}
+
 /// The last reading of a setting, and when it was taken.
 struct Reading {
     at: Option<std::time::Instant>,

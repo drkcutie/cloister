@@ -8,7 +8,7 @@ use crate::{Error, Result};
 
 const PATH: &str = "/auth/callback";
 const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Cloister</title>\
-<body style=\"font-family:sans-serif;background:#EEF0EE;color:#17211F;padding:48px\">\
+<body style=\"font-family:sans-serif;background:#F4EEE4;color:#2A211B;padding:48px\">\
 <p>Signed in to Cloister. You can close this tab.</p>";
 
 pub struct LoopbackRedirect {

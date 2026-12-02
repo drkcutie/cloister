@@ -79,10 +79,11 @@ fill is the single bold thing; the rest stays disciplined.
 
 ## Motion
 
-- Changing screen or tab fades the content in (the existing 240 ms `motion::FADE`, ease-out),
-  keyed by the tab so a tab change is visible. The selected tab's rule glides to the new tab
-  (gpui-kit's own indicator, a 280 ms spring; it jumps under the system's reduce-motion).
-  Nothing else moves; the sidebar never animates.
+Revised by [55](55-desktop-layout-and-motion-interview.md).
+
+- Changing screen or tab brings the content in: it fades in as it rises 6 px (`ui::fade_in`, `motion::ARRIVE` 220 ms, ease-out), keyed by the tab so a tab change is visible. Only the content area moves; the sidebar stays still. The selected tab's rule glides to the new tab (gpui-kit's own indicator, a 280 ms spring).
+- A pressed button sinks 1.5 px and springs back on release (`ui::press`) on top of its press colour. See 55.
+- Under the system's reduce-motion setting all of this is instant.
 
 ## States
 

@@ -11,6 +11,14 @@ use tray_icon::{TrayIcon, TrayIconBuilder};
 use crate::screens::open_main_window;
 use crate::state::CloisterHandle;
 
+/// How often the tray reads the app's state and handles menu clicks.
+const TICK: Duration = Duration::from_millis(200);
+/// How often GTK's events are pumped on Linux (elsewhere, the same as TICK).
+#[cfg(target_os = "linux")]
+const PUMP: Duration = Duration::from_millis(16);
+#[cfg(not(target_os = "linux"))]
+const PUMP: Duration = TICK;
+
 struct Tray {
     icon: TrayIcon,
     status: MenuItem,
@@ -24,6 +32,13 @@ struct Tray {
 
 /// Create the menu-bar item. Must run on the main thread inside `Application::run`.
 pub fn install(cx: &mut App) {
+    // On Linux the tray menu is GTK, which GPUI doesn't start: initialise it here and pump its
+    // events from the tick below. Without a display GTK can use, run without the item.
+    #[cfg(target_os = "linux")]
+    if let Err(e) = gtk::init() {
+        eprintln!("cloister-app: menu-bar item unavailable: GTK: {e}");
+        return;
+    }
     let status = MenuItem::new("No Block in force", false, None);
     let delay_left = MenuItem::new("Shutdown Delay", false, None);
     // One 30-minute Shutdown Delay a week, from any Device. Always logged.
@@ -75,11 +90,22 @@ pub fn install(cx: &mut App) {
         quit_id: quit.id().clone(),
         last_title: None,
     };
-    cx.spawn(async move |cx| loop {
-        cx.background_executor()
-            .timer(Duration::from_millis(200))
-            .await;
-        cx.update(|cx| tray.tick(cx));
+    cx.spawn(async move |cx| {
+        let mut since_tick = Duration::ZERO;
+        loop {
+            cx.background_executor().timer(PUMP).await;
+            // GTK draws and opens the tray menu only while its events are pumped, so pump
+            // often; the tray's own state still updates every TICK.
+            #[cfg(target_os = "linux")]
+            while gtk::events_pending() {
+                gtk::main_iteration_do(false);
+            }
+            since_tick += PUMP;
+            if since_tick >= TICK {
+                since_tick = Duration::ZERO;
+                cx.update(|cx| tray.tick(cx));
+            }
+        }
     })
     .detach();
 }

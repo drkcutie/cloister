@@ -223,6 +223,8 @@ impl Render for ScheduleView {
             .px(space::S12)
             .py(px(44.))
             .max_w(px(1120.))
+            .w_full()
+            .mx_auto()
             .flex()
             .flex_col()
             .gap(px(28.))
@@ -436,11 +438,13 @@ fn grid(
             div().relative().h(height).children(lines).children(slots)
         };
         let add = (!day.rest_day && this.device.is_some()).then(|| {
-            Button::new(SharedString::from(format!("add-{d}")))
-                .ghost()
-                .small()
-                .label("Add a Slot")
-                .on_click(cx.listener(move |this, _, window, cx| this.add(d, window, cx)))
+            ui::press(
+                Button::new(SharedString::from(format!("add-{d}")))
+                    .ghost()
+                    .small()
+                    .label("Add a Slot")
+                    .on_click(cx.listener(move |this, _, window, cx| this.add(d, window, cx))),
+            )
         });
         div()
             .flex_1()
@@ -479,12 +483,14 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
     let entity = cx.entity();
     let step = |id: &'static str, text: &'static str, resize: bool, minutes: i64| {
         let entity = entity.clone();
-        Button::new(id)
-            .outline()
-            .label(text)
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |this, cx| this.nudge(resize, minutes, cx));
-            })
+        ui::press(
+            Button::new(id)
+                .outline()
+                .label(text)
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |this, cx| this.nudge(resize, minutes, cx));
+                }),
+        )
     };
     let deep_toggle = div()
         .h(space::TARGET)
@@ -598,12 +604,13 @@ fn applies(
         .children(this.notice.clone().map(|n| ui::notice(p, &n)))
         .child(
             div().flex().child(
-                Button::new("save-schedule")
+                ui::press(Button::new("save-schedule")
                     .primary()
                     .large()
                     .label("Save Schedule")
                     .disabled(!enabled)
-                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
+                    .enabled(enabled),
             ),
         )
 }

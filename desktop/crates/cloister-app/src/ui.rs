@@ -147,11 +147,102 @@ pub fn check_square(p: &Palette, checked: bool) -> Div {
         })
 }
 
-/// Fade a screen in when it changes (240 ms, ease-out).
-pub fn fade_in(id: impl Into<ElementId>, el: Div) -> impl IntoElement {
-    el.with_animation(
-        id,
-        Animation::new(motion::FADE).with_easing(ease_out_quint()),
-        |el, t| el.opacity(t),
-    )
+/// A screen, tab or step arriving whenever `id` changes: it fades in as it rises
+/// [`motion::RISE`] px ([`motion::ARRIVE`], ease-out). Under the system's reduce-motion
+/// setting it is simply there.
+pub fn fade_in(id: impl Into<ElementId>, el: Div) -> AnyElement {
+    if crate::cat::reduce_motion() {
+        return el.into_any_element();
+    }
+    el.relative()
+        .with_animation(
+            id,
+            Animation::new(motion::ARRIVE).with_easing(ease_out_quint()),
+            |el, t| el.opacity(t).top(px(motion::RISE * (1. - t))),
+        )
+        .into_any_element()
+}
+
+/// A gpui-kit [`Button`](gpui_kit::component::button::Button) that sinks [`motion::PRESS_DEPTH`] px
+/// under the pointer and springs back when let go, on top of the variant's own press
+/// colour (#55). GPUI can't scale a box, so the press is a key going down. Under the
+/// system's reduce-motion setting only the colour changes.
+pub fn press(button: gpui_kit::component::button::Button) -> Press {
+    Press {
+        button,
+        enabled: true,
+    }
+}
+
+#[derive(IntoElement)]
+pub struct Press {
+    button: gpui_kit::component::button::Button,
+    enabled: bool,
+}
+
+impl Press {
+    /// Anything more on the button itself (a hover listener, say).
+    pub fn button(
+        mut self,
+        f: impl FnOnce(gpui_kit::component::button::Button) -> gpui_kit::component::button::Button,
+    ) -> Self {
+        self.button = f(self.button);
+        self
+    }
+
+    /// A disabled button doesn't press.
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+}
+
+impl RenderOnce for Press {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui_kit::base::motion::{spring, Spring};
+        let Press {
+            mut button,
+            enabled,
+        } = self;
+        let Some(id) = button.interactivity().element_id.clone() else {
+            return button;
+        };
+        if !enabled {
+            return button;
+        }
+        let key = ElementId::NamedChild(Arc::new(id.clone()), "press".into());
+        let pressed = window.use_keyed_state(key, cx, |_, _| false);
+        let down = *pressed.read(cx);
+        let policy = if down {
+            Spring::new(motion::PRESS_DOWN)
+        } else {
+            Spring::new(motion::PRESS_UP).with_damping(motion::PRESS_UP_DAMPING)
+        };
+        let depth = if down { motion::PRESS_DEPTH } else { 0. };
+        let offset: f32 = spring((id, "press-offset"), depth, policy, window, cx);
+        let set = |state: Entity<bool>, value: bool| {
+            move |_: &MouseUpEvent, _: &mut Window, cx: &mut App| {
+                state.update(cx, |down, cx| {
+                    if *down != value {
+                        *down = value;
+                        cx.notify();
+                    }
+                })
+            }
+        };
+        let press = pressed.clone();
+        button
+            .relative()
+            .top(px(offset))
+            .capture_any_mouse_down(move |e, _, cx| {
+                if e.button == MouseButton::Left {
+                    press.update(cx, |down, cx| {
+                        *down = true;
+                        cx.notify();
+                    })
+                }
+            })
+            .capture_any_mouse_up(set(pressed.clone(), false))
+            .on_mouse_up_out(MouseButton::Left, set(pressed, false))
+    }
 }

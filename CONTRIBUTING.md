@@ -32,7 +32,7 @@ You only need the parts you're working on.
 
 ### Developing safely
 
-**`just dev` and `just service` run in dry-run mode.** The DNS filter listens on `127.0.0.1:5353` and nothing on your system changes. A Block started there still can't be cancelled (that is the point), but `just reset` forgets the dry-run state.
+**`just dev` and `just service` run in dry-run mode.** The DNS filter listens on `127.0.0.1:15353` (not 5353, which mDNS holds; set `CLOISTER_DEV_DNS` to change it) and nothing on your system changes. A Block started there still can't be cancelled (that is the point), but `just reset` forgets the dry-run state.
 
 The scripts under `scripts/*/smoke-test.*` and `cloisterd install` **really block your machine** and need root. Don't run them on a computer you need for the next few minutes. On Linux, `scripts/linux/docker-smoke-test.sh` runs everything in a container instead.
 

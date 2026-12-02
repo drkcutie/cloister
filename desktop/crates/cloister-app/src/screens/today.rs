@@ -22,6 +22,7 @@ pub fn render(
     this: &mut MainView,
     view: &View,
     page: &TodayPage,
+    key: &'static str,
     cx: &mut Context<MainView>,
 ) -> Div {
     let p = cx.palette();
@@ -30,6 +31,7 @@ pub fn render(
     let column = div()
         .w_full()
         .max_w(px(760.))
+        .mx_auto()
         .px(space::S12)
         .py(px(44.))
         .flex()
@@ -79,7 +81,7 @@ pub fn render(
         .children(ritual(page.ritual, &p, cx))
         .when(ended.is_none() && view.active.is_none(), |d| {
             d.child(
-                div().flex().child(
+                div().flex().child(ui::press(
                     Button::new("begin")
                         .primary()
                         .on_hover(MainView::cat_watches(cx))
@@ -87,11 +89,11 @@ pub fn render(
                         .px(space::S6)
                         .label("Begin a Deep Session")
                         .on_click(cx.listener(|this, _, window, cx| this.begin(window, cx))),
-                ),
+                )),
             )
         });
     let content = div().w_full().flex().child(column);
-    super::sidebar::with_sidebar(this, view, content, cx)
+    super::sidebar::with_sidebar(this, view, key, super::sidebar::Align::Centre, content, cx)
 }
 
 /// The date, the time until Shutdown Time and the Streak.
@@ -257,7 +259,7 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 .gap(space::S4)
                 .child(Type::Body.apply(div()).text_color(p.ink_2).child(line))
                 .when(editable, |d| {
-                    d.child(
+                    d.child(ui::press(
                         Button::new("plan-today")
                             .outline()
                             .h(space::TARGET)
@@ -266,7 +268,7 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.edit_plan(Day::Today, window, cx)
                             })),
-                    )
+                    ))
                 })
         }))
 }

@@ -22,6 +22,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         .px(space::S12)
         .py(px(44.))
         .max_w(px(960.))
+        .w_full()
+        .mx_auto()
         .flex()
         .flex_col()
         .gap(px(28.))

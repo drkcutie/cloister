@@ -280,15 +280,12 @@ fn extras(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 .border_color(p.line)
                 .rounded(radius::CONTROL)
                 .child(Type::Body.apply(div()).text_size(px(15.)).child(shown))
-                .child(
-                    Button::new(id)
-                        .ghost()
-                        .label("Remove")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.form.remove_extra(kind, &entry);
-                            cx.notify();
-                        })),
-                )
+                .child(ui::press(Button::new(id).ghost().label("Remove").on_click(
+                    cx.listener(move |this, _, _, cx| {
+                        this.form.remove_extra(kind, &entry);
+                        cx.notify();
+                    }),
+                )))
         })
         .collect::<Vec<_>>();
     div()
@@ -319,22 +316,22 @@ fn extras(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                                 .px_0(),
                         ),
                 )
-                .child(
+                .child(ui::press(
                     Button::new("add-extra-site")
                         .outline()
                         .label("Add site")
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.add_extra(EntryKind::Domain, window, cx)
                         })),
-                )
-                .child(
+                ))
+                .child(ui::press(
                     Button::new("add-extra-app")
                         .outline()
                         .label("Add app")
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.add_extra(EntryKind::App, window, cx)
                         })),
-                ),
+                )),
         )
         .when(!extras.is_empty(), |d| {
             d.child(div().flex().flex_wrap().gap(space::S2).children(extras))
@@ -377,7 +374,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
     }
     if !this.confirm_quit_social {
         return section.child(
-            div().flex().child(
+            div().flex().child(ui::press(
                 Button::new("quit-social")
                     .outline()
                     .label("Start a Quit-Social Block")
@@ -385,7 +382,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
                         this.confirm_quit_social = true;
                         cx.notify();
                     })),
-            ),
+            )),
         );
     }
     section
@@ -397,7 +394,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
             div()
                 .flex()
                 .gap(space::S2)
-                .child(
+                .child(ui::press(
                     Button::new("quit-social-commit")
                         .primary()
                         .label("Begin the Quit-Social Block")
@@ -405,8 +402,8 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
                             this.confirm_quit_social = false;
                             this.cloister.update(cx, |c, cx| c.start_quit_social(cx));
                         })),
-                )
-                .child(
+                ))
+                .child(ui::press(
                     Button::new("quit-social-not-now")
                         .outline()
                         .label("Not now")
@@ -414,7 +411,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
                             this.confirm_quit_social = false;
                             cx.notify();
                         })),
-                ),
+                )),
         )
 }
 

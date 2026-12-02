@@ -922,16 +922,18 @@ impl OnboardingView {
                         cx.listener(|this, _, window, cx| this.next(window, cx)),
                     )
                     // The Cat is in the right pane: it looks left, toward Continue (#51).
-                    .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                        let event = if *hovered {
-                            CatEvent::HoverMainButton(Glance::Left)
-                        } else {
-                            CatEvent::Idle
-                        };
-                        if this.companion.react(event, cat_moment(), Instant::now()) {
-                            cx.notify();
-                        }
-                    })),
+                    .button(|b| {
+                        b.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                            let event = if *hovered {
+                                CatEvent::HoverMainButton(Glance::Left)
+                            } else {
+                                CatEvent::Idle
+                            };
+                            if this.companion.react(event, cat_moment(), Instant::now()) {
+                                cx.notify();
+                            }
+                        }))
+                    }),
                 )
             })
     }

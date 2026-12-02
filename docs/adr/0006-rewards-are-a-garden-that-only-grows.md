@@ -1,5 +1,7 @@
 # Rewards are a Garden that only grows
 
+> Partly superseded by [ADR 0007](0007-the-dachshund-misses-you.md): the companion is now a dachshund whose length is the reward, and it may miss you. Nothing earned is ever taken away.
+
 Spec #1 said nothing in Cloister bounces or celebrates. We are reversing that, because the app felt cheap and stagnant and left the moments after a commitment with no payoff. Cloister now rewards you, but only in one shape: your **Garden**, a garden that grows from your **Deep Hours** and is home to your **Cat**.
 
 - **Growth comes from Deep Hours alone**, never from the **Depth Rating**. If the Depth Rating earned rewards, people would rate generously and the **Weekly Review** would stop being honest.

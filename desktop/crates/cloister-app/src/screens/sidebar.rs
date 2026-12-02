@@ -12,6 +12,7 @@ use gpui_kit::component::sidebar::{
     Sidebar, SidebarCollapsible, SidebarItem, SidebarMenu, SidebarMenuItem,
 };
 use gpui_kit::component::{Collapsible, Icon, Sizable as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::MainView;
@@ -27,10 +28,24 @@ const INSET: Pixels = px(8.);
 /// Between the wordmark, the screens and the record.
 const GAP: Pixels = px(28.);
 
-/// `content` with the sidebar on its left; the content scrolls.
+/// Where a screen's column sits in the space beside the sidebar (#55). It is always centred
+/// across; a page that is taller than the window starts at the top and scrolls.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    /// Centred top to bottom while it fits.
+    Centre,
+    /// From the top: screens whose height changes under the pointer (Settings' tabs) or
+    /// that are worked in like a sheet (the Schedule).
+    Top,
+}
+
+/// `content` with the sidebar on its left; the content scrolls. When `key` changes the
+/// content arrives ([`ui::fade_in`]); the sidebar stays still.
 pub fn with_sidebar(
     this: &mut MainView,
     view: &View,
+    key: impl Into<ElementId>,
+    align: Align,
     content: Div,
     cx: &mut Context<MainView>,
 ) -> Div {
@@ -45,12 +60,21 @@ pub fn with_sidebar(
                 .min_w_0()
                 .h_full()
                 .overflow_y_scroll()
-                .child(content),
+                .child(
+                    div()
+                        .w_full()
+                        .min_h(relative(1.))
+                        .flex()
+                        .flex_col()
+                        .when(align == Align::Centre, |d| d.justify_center())
+                        .child(ui::fade_in(key, content)),
+                ),
         )
 }
 
 pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> AnyElement {
-    let p = cx.palette();
+    // The teal panel's own colours (`theme::Side`).
+    let p = cx.palette().on_side();
     let sync = this.cloister.read(cx).sync_status();
     let entries = this.nav.sidebar().into_iter().map(|entry| {
         let screen = entry.screen;
@@ -168,7 +192,7 @@ struct Record {
 
 impl Record {
     fn render(self, cx: &App) -> Div {
-        let p = cx.palette();
+        let p = cx.palette().on_side();
         div()
             .pt(GAP)
             .px(INSET + space::S3)
@@ -181,7 +205,12 @@ impl Record {
                     .flex_col()
                     .gap(space::S2)
                     .child(ui::eyebrow(&p, "Deep Hours"))
-                    .child(Type::Figure(20.).apply(div()).child(self.deep_hours))
+                    .child(
+                        Type::Figure(20.)
+                            .apply(div())
+                            .text_color(p.accent)
+                            .child(self.deep_hours),
+                    )
                     .child(
                         Type::Label
                             .apply(div())

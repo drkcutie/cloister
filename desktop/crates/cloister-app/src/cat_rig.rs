@@ -1,13 +1,16 @@
-//! The Cat's layered parts and how they move (#51, `docs/design/51-cat-motion-and-reactions.md`).
+//! The companion's layered parts and how they move (#51, `docs/design/51-cat-motion-and-reactions.md`).
+//! The companion is now a dachshund; the model still calls it the Cat until the rename.
 //!
-//! Every pose is the same [`Rig`]: a cushion, a tail, a body, two legs, a head, two ears and two
-//! eyes, each a box in a 96 by 96 square. A reaction glides each part from one pose's box to the
-//! next ([`tweened`]); the idle loops (breath, blink, tail flick) nudge the boxes
-//! ([`alive`]). The commissioned art (#25) replaces how a part is drawn ([`draw`]), not the
-//! boxes, so the motion stays. The app model decides which pose, reaction and loops play
+//! Every pose is the same [`Rig`]: a bed, a tail, back legs, front legs, a body, a head, an ear
+//! and an eye, each a box in a 96 by 96 square, the dog in profile facing right. A reaction
+//! glides each part from one pose's box to the next ([`tweened`]); the idle loops (breath,
+//! blink, tail wag) nudge the boxes ([`alive`]). Each part is an SVG in
+//! `assets/dachshund/<day|night>/`, stretched to its box ([`draw`]): replacing a file changes
+//! the art, not the motion. The app model decides which pose, reaction and loops play
 //! (`cloister_app_model::CatCompanion`); this only draws them.
 
 use std::f32::consts::PI;
+use std::sync::{Arc, LazyLock};
 use std::time::Instant;
 
 use cloister_app_model::{CatArt, CatFrame, CatReaction, Glance};
@@ -63,89 +66,117 @@ impl Part {
     }
 }
 
-/// A pose: every part, back to front.
+/// A pose: every part, back to front. The dachshund is in profile, facing right.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Rig {
     cushion: Part,
     tail: Part,
+    back_legs: Part,
+    front_legs: Part,
+    front_paws: Part,
     body: Part,
-    legs: [Part; 2],
     head: Part,
-    ears: [Part; 2],
-    eyes: [Part; 2],
+    ear: Part,
+    eye: Part,
 }
 
 impl Rig {
     fn lerp(self, to: Rig, t: f32) -> Rig {
-        let pair = |a: [Part; 2], b: [Part; 2]| [a[0].lerp(b[0], t), a[1].lerp(b[1], t)];
         Rig {
             cushion: self.cushion.lerp(to.cushion, t),
             tail: self.tail.lerp(to.tail, t),
+            back_legs: self.back_legs.lerp(to.back_legs, t),
+            front_legs: self.front_legs.lerp(to.front_legs, t),
+            front_paws: self.front_paws.lerp(to.front_paws, t),
             body: self.body.lerp(to.body, t),
-            legs: pair(self.legs, to.legs),
             head: self.head.lerp(to.head, t),
-            ears: pair(self.ears, to.ears),
-            eyes: pair(self.eyes, to.eyes),
+            ear: self.ear.lerp(to.ear, t),
+            eye: self.eye.lerp(to.eye, t),
         }
+    }
+
+    #[cfg(test)]
+    fn parts(&self) -> [Part; 9] {
+        [
+            self.cushion,
+            self.tail,
+            self.back_legs,
+            self.front_legs,
+            self.front_paws,
+            self.body,
+            self.head,
+            self.ear,
+            self.eye,
+        ]
     }
 }
 
-/// Low and round, head tucked, eyes shut, tail around: asleep.
+/// Lying long on its bed, chin on its front paws, eye shut, tail along the edge: asleep.
 const ASLEEP: Rig = Rig {
-    cushion: at(10., 70., 76., 14.),
-    tail: at(14., 66., 48., 6.),
-    body: at(18., 50., 60., 26.),
-    legs: [hidden(24., 66., 6., 8.), hidden(62., 66., 6., 8.)],
-    head: at(56., 44., 26., 22.),
-    ears: [at(60., 38., 10., 10.), at(72., 38., 10., 10.)],
-    eyes: [at(62., 54., 6., 2.), at(72., 54., 6., 2.)],
+    cushion: at(6., 70., 84., 18.),
+    tail: at(4., 64., 16., 6.),
+    back_legs: hidden(18., 66., 16., 8.),
+    front_legs: hidden(58., 64., 16., 10.),
+    front_paws: at(64., 68., 22., 6.),
+    body: at(14., 54., 60., 20.),
+    head: at(56., 50., 30., 24.),
+    ear: at(60., 54., 12., 18.),
+    eye: at(72., 60., 5., 1.4),
 };
 
-/// Tighter, tail wrapped over its paws, head down: curled up for the night.
+/// Shorter and rounder, head tucked low, tail wrapped along its side: curled up for the night.
 const CURLED: Rig = Rig {
-    cushion: at(10., 70., 76., 14.),
-    tail: at(20., 64., 52., 8.),
-    body: at(22., 50., 56., 26.),
-    legs: [hidden(28., 66., 6., 8.), hidden(60., 66., 6., 8.)],
-    head: at(52., 48., 26., 22.),
-    ears: [at(56., 42., 10., 10.), at(68., 42., 10., 10.)],
-    eyes: [at(58., 58., 6., 2.), at(68., 58., 6., 2.)],
+    cushion: at(6., 70., 84., 18.),
+    tail: at(16., 68., 46., 6.),
+    back_legs: hidden(22., 64., 16., 8.),
+    front_legs: hidden(52., 62., 16., 10.),
+    front_paws: hidden(56., 68., 18., 5.),
+    body: at(20., 50., 50., 21.),
+    head: at(50., 52., 28., 22.),
+    ear: at(54., 56., 11., 16.),
+    eye: at(64., 61., 5., 1.4),
 };
 
-/// Up on its feet, coming over, eyes open.
+/// Up on its short legs, head high, tail up: awake and pleased to see you.
 const WAKING: Rig = Rig {
-    cushion: hidden(10., 70., 76., 14.),
-    tail: at(10., 40., 6., 22.),
-    body: at(20., 48., 52., 24.),
-    legs: [at(24., 70., 6., 14.), at(62., 70., 6., 14.)],
-    head: at(56., 26., 28., 26.),
-    ears: [at(58., 20., 10., 10.), at(74., 20., 10., 10.)],
-    eyes: [at(63., 36., 4., 4.), at(74., 36., 4., 4.)],
+    cushion: hidden(6., 70., 84., 18.),
+    tail: at(10., 35., 16., 12.),
+    back_legs: at(20., 60., 16., 16.),
+    front_legs: at(56., 60., 16., 16.),
+    front_paws: hidden(58., 70., 18., 6.),
+    body: at(16., 44., 60., 22.),
+    head: at(60., 19., 32., 28.),
+    ear: at(64., 23., 12., 18.),
+    eye: at(76., 28., 4., 4.),
 };
 
-/// Long and low, front paws out: halfway through a stretch.
+/// A play bow: back end up, front paws stretched far out, head low: halfway through a stretch.
 const STRETCH: Rig = Rig {
     cushion: Part {
         alpha: 0.5,
-        ..at(10., 70., 76., 14.)
+        ..at(6., 70., 84., 18.)
     },
-    tail: at(2., 44., 6., 20.),
-    body: at(8., 56., 72., 18.),
-    legs: [at(12., 70., 6., 12.), at(72., 72., 10., 8.)],
-    head: at(66., 50., 24., 20.),
-    ears: [at(68., 44., 10., 10.), at(80., 44., 10., 10.)],
-    eyes: [at(72., 58., 5., 2.), at(82., 58., 5., 2.)],
+    tail: at(8., 35., 16., 14.),
+    back_legs: at(16., 56., 16., 20.),
+    front_legs: hidden(60., 62., 16., 12.),
+    front_paws: at(64., 68., 26., 7.),
+    body: at(10., 46., 70., 18.),
+    head: at(62., 48., 30., 24.),
+    ear: at(66., 52., 12., 17.),
+    eye: at(77., 55., 4., 3.),
 };
 
-/// Sitting, tail curled at its feet.
-const SITTING: Rig = Rig {
-    cushion: hidden(10., 70., 76., 14.),
-    tail: at(20., 78., 40., 6.),
-    body: at(30., 40., 36., 44.),
-    legs: [hidden(34., 76., 6., 8.), hidden(56., 76., 6., 8.)],
-    head: at(32., 18., 32., 28.),
-    ears: [at(34., 12., 10., 10.), at(52., 12., 10., 10.)],
-    eyes: [at(40., 28., 4., 4.), at(52., 28., 4., 4.)],
+/// Standing, looking out: the long low dog at rest.
+const STANDING: Rig = Rig {
+    cushion: hidden(6., 70., 84., 18.),
+    tail: at(10., 40., 16., 8.),
+    back_legs: at(20., 60., 16., 16.),
+    front_legs: at(56., 60., 16., 16.),
+    front_paws: hidden(58., 70., 18., 6.),
+    body: at(16., 44., 60., 22.),
+    head: at(58., 22., 32., 28.),
+    ear: at(62., 26., 12., 20.),
+    eye: at(74., 31., 4., 4.),
 };
 
 fn rig(art: CatArt) -> Rig {
@@ -153,29 +184,32 @@ fn rig(art: CatArt) -> Rig {
         CatArt::AsleepInCorner | CatArt::Asleep => ASLEEP,
         CatArt::CurledUp => CURLED,
         CatArt::Waking => WAKING,
-        CatArt::Idle => SITTING,
-        // Eyes half shut: settled.
+        CatArt::Idle => STANDING,
+        // Eye half shut: settled.
         CatArt::Calm => Rig {
-            eyes: [at(40., 29., 4., 2.), at(52., 29., 4., 2.)],
-            ..SITTING
+            eye: at(74., 32.5, 4., 2.),
+            ..STANDING
         },
-        // Ears raised high, eyes wide: a Friend rang the Bell.
+        // Ear lifted, eye wide, tail up: a Friend rang the Bell.
         CatArt::Belled => Rig {
-            ears: [at(34., 4., 10., 16.), at(52., 4., 10., 16.)],
-            eyes: [at(40., 28., 5., 5.), at(52., 28., 5., 5.)],
-            ..SITTING
+            tail: at(10., 35., 16., 12.),
+            ear: at(64., 18., 12., 14.),
+            eye: at(73.5, 30.5, 5., 5.),
+            ..STANDING
         },
-        // Out of view: only its cushion (and paw marks, drawn with it).
+        // Out of view: only its bed (and paw prints, drawn with it).
         CatArt::Away => {
             let gone = |p: Part| Part { alpha: 0., ..p };
             Rig {
-                cushion: at(10., 70., 76., 14.),
-                tail: gone(SITTING.tail),
-                body: gone(SITTING.body),
-                legs: SITTING.legs,
-                head: gone(SITTING.head),
-                ears: SITTING.ears.map(gone),
-                eyes: SITTING.eyes.map(gone),
+                cushion: at(6., 70., 84., 18.),
+                tail: gone(STANDING.tail),
+                back_legs: gone(STANDING.back_legs),
+                front_legs: gone(STANDING.front_legs),
+                front_paws: STANDING.front_paws,
+                body: gone(STANDING.body),
+                head: gone(STANDING.head),
+                ear: gone(STANDING.ear),
+                eye: gone(STANDING.eye),
             }
         }
     }
@@ -224,28 +258,25 @@ fn tweened(frame: &CatFrame, now: Instant) -> (Rig, bool) {
     (rig, true)
 }
 
-/// Perked up `k` of the way (0 to 1), looking `glance`'s way.
+/// Perked up `k` of the way (0 to 1), looking `glance`'s way: head lifts, the floppy ear
+/// lifts and shortens, the eye looks over.
 fn perked(mut r: Rig, glance: Glance, k: f32) -> Rig {
     let look = match glance {
-        Glance::Left => -2.,
-        Glance::Right => 2.,
+        Glance::Left => -1.5,
+        Glance::Right => 1.5,
     } * k;
     r.head = r.head.up(3. * k);
-    r.head.x += look / 2.;
-    for ear in &mut r.ears {
-        *ear = ear.up(7. * k);
-        ear.h += 4. * k;
-        ear.x += look / 2.;
-    }
-    for eye in &mut r.eyes {
-        *eye = eye.up(3. * k + 0.5 * k);
-        eye.h += k;
-        eye.x += look;
-    }
+    r.head.x += look / 3.;
+    r.ear = r.ear.up(5. * k);
+    r.ear.h -= 2. * k;
+    r.eye = r.eye.up(3.5 * k);
+    r.eye.h += 0.5 * k;
+    r.eye.x += look;
     r
 }
 
-/// The idle loops at `phase` seconds into [`motion::CAT_IDLE`].
+/// The idle loops at `phase` seconds into [`motion::CAT_IDLE`]: breathing, a blink, and a
+/// quick tail wag where the Cat had its tail flick.
 fn alive(mut r: Rig, frame: &CatFrame, phase: f32) -> Rig {
     let idle = frame.idle;
     if idle.breathe {
@@ -253,8 +284,8 @@ fn alive(mut r: Rig, frame: &CatFrame, phase: f32) -> Rig {
         r.body.y -= 1.5 * b;
         r.body.h += 1.5 * b;
         r.head = r.head.up(0.75 * b);
-        r.ears = r.ears.map(|e| e.up(0.75 * b));
-        r.eyes = r.eyes.map(|e| e.up(0.75 * b));
+        r.ear = r.ear.up(0.75 * b);
+        r.eye = r.eye.up(0.75 * b);
     }
     // Twice a loop, never close together: a double blink reads as nervous.
     if idle.blink
@@ -262,47 +293,132 @@ fn alive(mut r: Rig, frame: &CatFrame, phase: f32) -> Rig {
             .iter()
             .any(|&at| (at..at + 0.16).contains(&phase))
     {
-        r.eyes = r.eyes.map(|e| Part {
+        let e = r.eye;
+        r.eye = Part {
             y: e.y + (e.h - 1.) / 2.,
             h: e.h.min(1.),
             ..e
-        });
+        };
     }
+    // Three quick wags, easing in and out.
     if idle.flick_tail && (6.4..7.0).contains(&phase) {
-        let s = (PI * (phase - 6.4) / 0.6).sin();
-        r.tail = r.tail.up(6. * s);
+        let t = (phase - 6.4) / 0.6;
+        let s = (PI * t).sin() * (3. * 2. * PI * t).sin();
+        r.tail = r.tail.up(4. * s);
+        r.tail.x -= s.abs();
     }
     r
 }
 
-/// The rig drawn at `size` px square.
+/// One set of part images: Day's or Night's.
+struct Art {
+    cushion: Arc<Image>,
+    paw: Arc<Image>,
+    tail: Arc<Image>,
+    back_legs: Arc<Image>,
+    front_legs: Arc<Image>,
+    front_paws: Arc<Image>,
+    body: Arc<Image>,
+    head: Arc<Image>,
+    ear: Arc<Image>,
+    eye: Arc<Image>,
+}
+
+/// The parts in `assets/dachshund/<day|night>/`, compiled in. Replace a file (same name, any
+/// size; it is stretched to its part's box) and rebuild to change the art. See
+/// `assets/dachshund/README.md`.
+macro_rules! art {
+    ($mode:literal) => {{
+        fn part(bytes: &'static [u8]) -> Arc<Image> {
+            Arc::new(Image::from_bytes(ImageFormat::Svg, bytes.to_vec()))
+        }
+        Art {
+            cushion: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/cushion.svg"
+            ))),
+            paw: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/paw.svg"
+            ))),
+            tail: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/tail.svg"
+            ))),
+            back_legs: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/back_legs.svg"
+            ))),
+            front_legs: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/front_legs.svg"
+            ))),
+            front_paws: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/front_paws.svg"
+            ))),
+            body: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/body.svg"
+            ))),
+            head: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/head.svg"
+            ))),
+            ear: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/ear.svg"
+            ))),
+            eye: part(include_bytes!(concat!(
+                "../assets/dachshund/",
+                $mode,
+                "/eye.svg"
+            ))),
+        }
+    }};
+}
+
+static DAY: LazyLock<Art> = LazyLock::new(|| art!("day"));
+static NIGHT: LazyLock<Art> = LazyLock::new(|| art!("night"));
+
+/// The rig drawn at `size` px square, with Night's art once the palette is past halfway dark.
 fn draw(p: &Palette, art: CatArt, r: &Rig, size: f32) -> Div {
     let s = size / 96.;
-    let fur = p.art.fur;
-    let shade = p.art.fur_shade;
-    let cushion = p.art.cushion;
-    let eye = p.ink;
-    let part = |part: Part, color: Hsla| {
-        div()
+    let set: &Art = if p.ground.l < 0.5 { &NIGHT } else { &DAY };
+    let part = |part: Part, image: &Arc<Image>| {
+        img(image.clone())
             .absolute()
             .left(px(part.x * s))
             .top(px(part.y * s))
             .w(px(part.w * s))
             .h(px(part.h * s))
-            .bg(color.opacity(part.alpha))
+            .object_fit(ObjectFit::Fill)
+            .opacity(part.alpha)
+            .into_any_element()
     };
-    let mut layers = vec![part(r.cushion, cushion).rounded_full()];
+    let mut layers = vec![part(r.cushion, &set.cushion)];
     if art == CatArt::Away {
-        // A few paw marks leading off.
-        layers.push(part(at(70., 56., 5., 5.), cushion).rounded_full());
-        layers.push(part(at(80., 48., 5., 5.), cushion).rounded_full());
+        // A few paw prints leading off.
+        layers.push(part(at(70., 58., 6., 6.), &set.paw));
+        layers.push(part(at(82., 48., 6., 6.), &set.paw));
     }
-    layers.push(part(r.tail, shade).rounded_full());
-    layers.extend(r.legs.map(|l| part(l, fur)));
-    layers.push(part(r.body, fur).rounded_full());
-    layers.push(part(r.head, fur).rounded_full());
-    layers.extend(r.ears.map(|e| part(e, fur)));
-    layers.extend(r.eyes.map(|e| part(e, eye)));
+    layers.push(part(r.tail, &set.tail));
+    layers.push(part(r.back_legs, &set.back_legs));
+    layers.push(part(r.front_legs, &set.front_legs));
+    layers.push(part(r.front_paws, &set.front_paws));
+    layers.push(part(r.body, &set.body));
+    layers.push(part(r.head, &set.head));
+    layers.push(part(r.ear, &set.ear));
+    layers.push(part(r.eye, &set.eye));
     div().relative().size(px(size)).children(layers)
 }
 
@@ -365,12 +481,7 @@ mod tests {
             CatArt::Away,
         ] {
             let r = rig(art);
-            let parts = [r.cushion, r.tail, r.body, r.head]
-                .into_iter()
-                .chain(r.legs)
-                .chain(r.ears)
-                .chain(r.eyes);
-            for part in parts {
+            for part in r.parts() {
                 assert!(
                     part.x >= 0.
                         && part.y >= 0.

@@ -20,7 +20,7 @@ cargo clippy --all-targets
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # Metal shader compiler (full Xcode)
 cargo run -p cloister-enforcer --bin cloisterd -- run --dry-run \
-  --dns 127.0.0.1:5353 --socket /tmp/cloister.sock --state /tmp/cloister-state.json &
+  --dns 127.0.0.1:15353 --socket /tmp/cloister.sock --state /tmp/cloister-state.json &
 CLOISTER_SOCKET=/tmp/cloister.sock cargo run -p cloister-app
 ```
 
@@ -71,9 +71,9 @@ VPNs and proxies are not blocked. Firefox's DoH is switched off via its canary d
 
 ```sh
 cargo run -p cloister-enforcer --bin cloisterd -- run --dry-run \
-  --dns 127.0.0.1:5353 --socket /tmp/cloister.sock --state /tmp/cloister-state.json
+  --dns 127.0.0.1:15353 --socket /tmp/cloister.sock --state /tmp/cloister-state.json
 CLOISTER_SOCKET=/tmp/cloister.sock cargo run -p cloister-cli -- block start --minutes 5
-dig @127.0.0.1 -p 5353 m.youtube.com    # NXDOMAIN
+dig @127.0.0.1 -p 15353 m.youtube.com    # NXDOMAIN
 ```
 
 ### Install and the root smoke test (Seam B)

@@ -1,5 +1,8 @@
 # Cloister developer shortcuts. Run `just` to list them.
 
+# Machine-local overrides live in .env (gitignored); see .env.example.
+set dotenv-load
+
 # Toolchains: your own JAVA_HOME / DEVELOPER_DIR / ANDROID_HOME win; otherwise the usual install places,
 # otherwise left empty (Gradle then uses `java` from PATH).
 export JAVA_HOME := env_var_or_default('JAVA_HOME', `[ -d /opt/homebrew/opt/openjdk@17 ] && echo /opt/homebrew/opt/openjdk@17 || true`)
@@ -9,9 +12,11 @@ export DEVELOPER_DIR := env_var_or_default('DEVELOPER_DIR', if os() == "macos" {
 export PATH := env_var('HOME') + "/.cargo/bin:" + (if JAVA_HOME != "" { JAVA_HOME + "/bin:" } else { "" }) + env_var('PATH')
 export CARGO_TARGET_DIR := env_var_or_default('CARGO_TARGET_DIR', env_var('HOME') + "/.cache/cloister-target")
 
-socket := "/tmp/cloister.sock"
-state := "/tmp/cloister-state.json"
-dns := "127.0.0.1:5353"
+socket := env_var_or_default("CLOISTER_DEV_SOCKET", "/tmp/cloister.sock")
+state := env_var_or_default("CLOISTER_DEV_STATE", "/tmp/cloister-state.json")
+# 5353 is mDNS (avahi/systemd-resolved hold it on most Linux desktops), so the dry-run filter uses 15353.
+# Override with CLOISTER_DEV_DNS=127.0.0.1:<port> if that is taken too.
+dns := env_var_or_default("CLOISTER_DEV_DNS", "127.0.0.1:15353")
 
 # List the shortcuts
 default:
@@ -21,12 +26,15 @@ default:
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    cargo build -q -p cloister-enforcer --bin cloisterd -p cloister-app
+    # Build both before starting anything (the first app build compiles GPUI and takes a few minutes).
+    # Two builds: `--bin cloisterd` would otherwise also filter out the app's binary.
+    cargo build -p cloister-enforcer --bin cloisterd
+    cargo build -p cloister-app
     "$CARGO_TARGET_DIR/debug/cloisterd" run --dry-run --dns {{dns}} --socket {{socket}} --state {{state}} &
     service=$!
     trap 'kill $service 2>/dev/null || true' EXIT
     sleep 1
-    CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=off cargo run -q -p cloister-app
+    CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=off "$CARGO_TARGET_DIR/debug/cloister-app"
 
 # Run only the enforcement service, in dry run (safe: never touches DNS, pf or hosts)
 service:
@@ -50,7 +58,7 @@ status:
 
 # Check that a domain is blocked by the dry-run DNS filter
 dig domain="m.youtube.com":
-    dig @127.0.0.1 -p 5353 {{domain}} +short
+    dig @{{replace_regex(dns, ":[0-9]+$", "")}} -p {{replace_regex(dns, "^.*:", "")}} {{domain}} +short
 
 # Forget the dry-run state (ends dry-run Blocks; never affects a real install)
 reset:
