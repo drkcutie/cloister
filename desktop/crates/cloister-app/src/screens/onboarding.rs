@@ -987,12 +987,9 @@ impl OnboardingView {
                 .checked(on)
                 .accessibility_label(category.title.clone())
                 .min_h(px(64.))
-                .px(space::S3)
+                .px(space::S4)
                 .items_center()
                 .gap(space::S4)
-                .rounded(radius::CONTROL)
-                .border_b_1()
-                .border_color(p.line)
                 .cursor_pointer()
                 .when(on, |d| d.bg(depth(1)))
                 .on_click(cx.listener(move |this, checked: &bool, _, cx| {
@@ -1030,7 +1027,11 @@ impl OnboardingView {
                                  blocked in every Deep Session.",
                     )),
             )
-            .child(div().flex().flex_col().children(rows))
+            .child(
+                ui::grouped_list(p, rows)
+                    .rounded(radius::CARD)
+                    .bg(p.surface),
+            )
             .children(
                 self.opener
                     .switched_off_note()

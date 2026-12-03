@@ -662,7 +662,7 @@ fn deep_tag(p: &Palette) -> Div {
         .apply(div())
         .px(space::S2)
         .py(px(2.))
-        .rounded(radius::CONTROL)
+        .rounded(radius::SMALL)
         .bg(depth(4))
         .text_color(ink_on_depth(4, p))
         .text_size(px(12.))

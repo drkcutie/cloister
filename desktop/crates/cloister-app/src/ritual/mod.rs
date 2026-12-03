@@ -635,14 +635,8 @@ impl RitualView {
     fn loose_ends(&mut self, p: &Palette, cx: &mut Cx) -> Div {
         let items = self.flow.loose_ends(&self.plans).into_iter().map(|l| {
             let id = l.id.clone();
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(space::S4)
+            ui::list_row()
                 .py(space::S2)
-                .border_b_1()
-                .border_color(p.line)
                 .child(Type::Body.apply(div()).child(l.text))
                 .child(
                     Type::Label
@@ -682,20 +676,22 @@ impl RitualView {
                     ))),
             )
             .child(ui::eyebrow(p, "Loose Ends"))
-            .children(items)
+            .child(
+                ui::grouped_list(p, items)
+                    .rounded(radius::CARD)
+                    .bg(p.surface),
+            )
     }
 
     fn review(&self, p: &Palette) -> Div {
         let review = self.flow.review(&self.plans);
         let rows =
             review.sessions.iter().map(|s| {
-                div()
-                    .flex()
+                ui::list_row()
+                    .justify_start()
                     .items_baseline()
                     .gap(space::S6)
                     .py(space::S2)
-                    .border_b_1()
-                    .border_color(p.line)
                     .child(
                         Type::Figure(14.)
                             .apply(div())
@@ -724,7 +720,13 @@ impl RitualView {
                         .child("No Deep Session today."),
                 )
             })
-            .children(rows)
+            .when(!review.sessions.is_empty(), |d| {
+                d.child(
+                    ui::grouped_list(p, rows)
+                        .rounded(radius::CARD)
+                        .bg(p.surface),
+                )
+            })
             .child(ui::eyebrow(p, "Deep Hours this week"))
             .child(
                 Type::Figure(40.)
@@ -801,13 +803,11 @@ impl RitualView {
         };
         let zone = Zone::Local;
         let rows = plan.slots.iter().map(|s| {
-            div()
-                .flex()
+            ui::list_row()
+                .justify_start()
                 .items_baseline()
                 .gap(space::S6)
                 .py(space::S2)
-                .border_b_1()
-                .border_color(p.line)
                 .child(
                     Type::Figure(14.)
                         .apply(div())
@@ -830,7 +830,13 @@ impl RitualView {
                 p,
                 &format!("{}, from its Schedule", plan.date.format("%A %-d %B")),
             ))
-            .children(rows)
+            .when(!plan.slots.is_empty(), |d| {
+                d.child(
+                    ui::grouped_list(p, rows)
+                        .rounded(radius::CARD)
+                        .bg(p.surface),
+                )
+            })
     }
 
     fn commit_step(&mut self, p: &Palette, cx: &mut Cx) -> Div {

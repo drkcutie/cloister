@@ -30,8 +30,10 @@ quitting it changes nothing, and reopening it shows the running Deep Session. GP
 in through `gpui-kit` (pinned exactly; bump deliberately). `cargo test -p cloister-app-model`
 covers the app's behaviour without compiling GPUI.
 
-Assets in `crates/cloister-app/assets`: the logo and app icon exported from the design canvas
-(`logo/*.svg`, plus a 512px PNG of the icon), and the bundled OFL fonts with their licences
+Assets in `crates/cloister-app/assets`: the logo, the dachshund in its teal cloak
+(`logo/logo-dachshund-1024.png`, with 512px and 128px copies as the app icon;
+`logo/logo-dachshund-transparent-1024.png` is the dog alone, the master for the mark and the
+animation art), and the bundled OFL fonts with their licences
 (`fonts/`: EB Garamond from octaviopardo/EBGaramond12, Source Sans 3 and Source Code Pro from
 adobe-fonts, static instances).
 

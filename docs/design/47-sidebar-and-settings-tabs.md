@@ -70,7 +70,7 @@ fill is the single bold thing; the rest stays disciplined.
 - Tab: Source Sans 3 at 16 px (gpui-kit's Large tab), 20 px apart, 44 px tall. Unselected
   `ink_2`, hover `ink`. Selected: `ink`, semibold, and a 2 px rule under the label in the
   theme's primary (Depth 4, the same as `accent` by day), sitting on the row's 1 px `line`.
-  Square, no pills, no fills.
+  An underline: no pills, no fills (ADR 0009).
 - The tab row's order and titles come from `SettingsSection::ALL` (via `Navigation::tabs`).
 - Leaving Settings and coming back reopens the tab you were on (for the window's life).
 - Links elsewhere (the running Deep Session's "Blocking" and "Devices & Account") open

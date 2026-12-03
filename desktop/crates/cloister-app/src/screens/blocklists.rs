@@ -63,15 +63,8 @@ pub fn render(this: &mut MainView, _window: &mut Window, cx: &mut Context<MainVi
 
     if !view.pending.is_empty() {
         let rows = view.pending.iter().map(|change| {
-            div()
-                .min_h(px(44.))
-                .flex()
+            ui::list_row()
                 .flex_wrap()
-                .justify_between()
-                .items_center()
-                .gap(space::S4)
-                .border_b_1()
-                .border_color(p.line)
                 .child(Type::Body.apply(div()).child(change.what.clone()))
                 .child(
                     Type::Label
@@ -80,9 +73,8 @@ pub fn render(this: &mut MainView, _window: &mut Window, cx: &mut Context<MainVi
                         .child(change.when.clone()),
                 )
         });
-        column = column.child(
-            ui::card(&p, "", "Pending changes").child(div().flex().flex_col().children(rows)),
-        );
+        column =
+            column.child(ui::card(&p, "", "Pending changes").child(ui::grouped_list(&p, rows)));
     }
 
     let lists: Vec<(String, String)> = view
@@ -175,15 +167,8 @@ fn add_card(
         .take(APPS_SHOWN)
         .map(|app| {
             let choice = app.clone();
-            let row = div()
+            let row = ui::list_row()
                 .id(SharedString::from(format!("app-{}-{}", app.name, app.id)))
-                .min_h(px(40.))
-                .flex()
-                .justify_between()
-                .items_center()
-                .gap(space::S4)
-                .border_b_1()
-                .border_color(p.line)
                 .child(
                     Type::Body
                         .apply(div())
@@ -223,7 +208,7 @@ fn add_card(
                         .px_0(),
                 ),
             )
-            .child(div().flex().flex_col().children(rows))
+            .when(!rows.is_empty(), |d| d.child(ui::grouped_list(p, rows)))
             .when(apps.is_empty(), |d| {
                 d.child(
                     Type::Body
@@ -306,14 +291,7 @@ fn list_card(
         |kind: EntryKind, entry: &cloister_app_model::EntryView, cx: &mut Context<MainView>| {
             let (list_id, value) = (list.id.clone(), entry.entry.clone());
             let pending = entry.badge.is_some();
-            div()
-                .min_h(px(40.))
-                .flex()
-                .justify_between()
-                .items_center()
-                .gap(space::S4)
-                .border_b_1()
-                .border_color(p.line)
+            ui::list_row()
                 .child(
                     div()
                         .flex()
@@ -413,6 +391,7 @@ fn list_card(
             .collect();
         Some(
             div()
+                .px(space::S4)
                 .py(space::S2)
                 .flex()
                 .flex_wrap()
@@ -485,11 +464,11 @@ fn list_card(
         .child(header)
         .when(!domains.is_empty(), |d| {
             d.child(ui::eyebrow(p, "Sites"))
-                .child(div().flex().flex_col().children(domains))
+                .child(ui::grouped_list(p, domains))
         })
         .when(!apps.is_empty(), |d| {
             d.child(ui::eyebrow(p, "Apps"))
-                .child(div().flex().flex_col().children(apps))
+                .child(ui::grouped_list(p, apps))
         })
 }
 
@@ -504,8 +483,7 @@ fn quit_social_card(
         .flex()
         .flex_col()
         .gap(space::S3)
-        .px(space::S6)
-        .py(px(22.))
+        .p(space::S6)
         .bg(p.surface)
         .border_1()
         .border_color(p.line)

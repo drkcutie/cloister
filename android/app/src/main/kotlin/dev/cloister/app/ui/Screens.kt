@@ -295,28 +295,26 @@ fun DayPlanScreen(plan: DayPlan?, saved: Boolean, now: Instant, tomorrow: Boolea
             Text("Planned Deep Minutes", style = Type.label, color = c.ink2, modifier = Modifier.padding(bottom = 4.dp))
         }
         if (plan.slots.isEmpty()) Notice("No Slots on this Day Plan.")
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (slot in plan.slots) {
-                val current = !now.isBefore(slot.startsAt) && now.isBefore(slot.endsAt)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(if (slot.deep) Depth.d1 else c.surface)
-                        .padding(horizontal = 12.dp, vertical = 12.dp)
-                        .semantics(mergeDescendants = true) {},
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(Modifier.width(64.dp)) {
-                        Text(Copy.clock(slot.startsAt), style = Type.figure, color = if (slot.deep) Depth.d5 else c.ink)
-                        Text(Copy.clock(slot.endsAt), style = Type.figure, color = if (slot.deep) Depth.d4 else c.ink2)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(slot.label, style = Type.body, color = if (slot.deep) Depth.d5 else c.ink)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (slot.deep) Tag("Deep", Depth.d4, androidx.compose.ui.graphics.Color.White)
-                            if (current) Status("Now", on = true)
-                            slot.depthRating?.let { Text("Depth $it", style = Type.label, color = Depth.d5) }
-                        }
+        if (plan.slots.isNotEmpty()) GroupedList(plan.slots) { slot ->
+            val current = !now.isBefore(slot.startsAt) && now.isBefore(slot.endsAt)
+            Row(
+                Modifier.fillMaxWidth()
+                    .background(if (slot.deep) Depth.d1 else c.surface)
+                    .padding(ListRowPadding)
+                    .semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(Modifier.width(64.dp)) {
+                    Text(Copy.clock(slot.startsAt), style = Type.figure, color = if (slot.deep) Depth.d5 else c.ink)
+                    Text(Copy.clock(slot.endsAt), style = Type.figure, color = if (slot.deep) Depth.d4 else c.ink2)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(slot.label, style = Type.body, color = if (slot.deep) Depth.d5 else c.ink)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (slot.deep) Tag("Deep", Depth.d4, c.onDeep)
+                        if (current) Status("Now", on = true)
+                        slot.depthRating?.let { Text("Depth $it", style = Type.label, color = Depth.d5) }
                     }
                 }
             }

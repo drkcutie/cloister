@@ -124,6 +124,11 @@ fun placeSausage(track: Float, progress: Float, clock: Float, remaining: Float, 
     val dog = min + p * (track - min).coerceAtLeast(0f)
     val rearX = dog - dp(l.REAR_W)
     val bodyX = dp(l.BODY_X)
+    val bodyW = rearX + dp(l.REAR_JOIN) - bodyX
+    // The rendered step whose body is the length needed, so it's barely stretched: the slither
+    // keeps its spacing and the still ends line up under the head and rear on any track.
+    val perStep = (l.BODY_W_LAST - l.BODY_W_FIRST) / (l.STEPS - 1)
+    val step = ((bodyW * l.SCALE - l.BODY_W_FIRST) / perStep).roundToInt().coerceIn(0, l.STEPS - 1)
     val frame = if (still) 0 else (clock.coerceAtLeast(0f) * l.FPS).toInt()
     val settling = l.SETTLE_FRAMES / l.FPS
     val settle = if (!still && remaining < settling) {
@@ -133,14 +138,14 @@ fun placeSausage(track: Float, progress: Float, clock: Float, remaining: Float, 
         null
     }
     return SausagePlacement(
-        step = (p * (l.STEPS - 1)).roundToInt(),
+        step = step,
         sway = frame % l.SWAY_FRAMES,
         wag = frame % l.WAG_FRAMES,
         settle = settle,
         headX = 0f,
         headW = dp(l.HEAD_W),
         bodyX = bodyX,
-        bodyW = rearX + dp(l.REAR_JOIN) - bodyX,
+        bodyW = bodyW,
         rearX = rearX,
         rearW = dp(l.REAR_W),
     )

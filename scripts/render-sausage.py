@@ -267,6 +267,10 @@ def band_tube(coll, name, path, radius, turn=lambda u: 0.0, cap_start=False, cap
     while s < total - cap1:
         ss.append(s)
         s += step
+    # A ring a sliver from the last one leaves faces too thin to face any way, and the
+    # outline shows through them as a speck.
+    if ss and total - cap1 - ss[-1] < step / 2:
+        ss.pop()
     ss.append(total - cap1)
     if cap1:
         ss += [total - cap1 + cap1 * math.sin(k / 12 * math.pi / 2) for k in range(1, 13)]
@@ -331,11 +335,15 @@ def build_body(coll, length_px, phase, amp=1.0):
     scales them (0 is flat and still)."""
     rear_left = HEAD_JOIN + length_px - REAR_JOIN
 
+    def fade(d):
+        e = min(max(d / WAVE_RAMP, 0.0), 1.0)
+        return e * e * (3 - 2 * e)
+
     def env(x):
         # Still under the head and rear layers, so they cover a body that matches them; the
-        # waves fade in between.
-        e = min(max(min(x - HEAD_W, rear_left - x) / WAVE_RAMP, 0.0), 1.0)
-        return amp * e * e * (3 - 2 * e)
+        # waves fade in between. The two fades multiply (not min), so a short body has no crease
+        # in the middle for the outline to poke through.
+        return amp * fade(x - HEAD_W) * fade(rear_left - x)
 
     def cape(x):
         return math.sin(2 * math.pi * (x / CAPE_WAVE - 2 * phase))
@@ -533,6 +541,7 @@ def render_all():
         rear_w = camera_for(REAR_X, REAR_X + REAR_W)
         render(os.path.join(out, f"tail/wag-{f + 1:02}.png"))
     # Body: every progress step, every sway frame.
+    body_w = []
     for s in range(STEPS):
         p = s / (STEPS - 1)
         length = body_length(p)
@@ -540,10 +549,11 @@ def render_all():
             body = fresh("body")
             build_body(body, length, phase_at(f))
             show_only(body)
-            camera_for(HEAD_JOIN, HEAD_JOIN + length)
+            w = camera_for(HEAD_JOIN, HEAD_JOIN + length)
             render(os.path.join(out, f"body/step-{s:02}/sway-{f + 1:02}.png"))
+        body_w.append(w)
     render_settle()
-    write_layout(head_w, rear_w)
+    write_layout(head_w, rear_w, body_w[0], body_w[-1])
     bpy.ops.wm.save_as_mainfile(filepath=BLEND)
 
 
@@ -566,7 +576,7 @@ def px2(ref_px):
     return round(ref_px / PX_PER_PT * SCALE)
 
 
-def write_layout(head_w, rear_w):
+def write_layout(head_w, rear_w, body_first, body_last):
     rel = "../assets/dachshund/frames/sausage"
 
     def png(path):
@@ -598,6 +608,9 @@ def write_layout(head_w, rear_w):
         f"pub const REAR_JOIN: f32 = {px2(REAR_JOIN)}.0;",
         "/// The dog's length at 0%.",
         f"pub const MIN_DOG: f32 = {px2(MIN_DOG)}.0;",
+        "/// The body's width at the first and last step; the steps between grow evenly.",
+        f"pub const BODY_W_FIRST: f32 = {body_first}.0;",
+        f"pub const BODY_W_LAST: f32 = {body_last}.0;",
         "",
         f"pub static HEAD: &[u8] = {png('head.png')};",
         "pub static WAG: [&[u8]; WAG_FRAMES] = [" + ", ".join(png(f"tail/wag-{f + 1:02}.png") for f in range(WAG_FRAMES)) + "];",
@@ -632,6 +645,8 @@ def write_layout(head_w, rear_w):
         f"    const val REAR_W = {rear_w}f",
         f"    const val REAR_JOIN = {px2(REAR_JOIN)}f",
         f"    const val MIN_DOG = {px2(MIN_DOG)}f",
+        f"    const val BODY_W_FIRST = {body_first}f",
+        f"    const val BODY_W_LAST = {body_last}f",
         "}",
         "",
     ]
@@ -651,6 +666,8 @@ def layout_from_disk():
     write_layout(
         width("head.png"),
         width("tail/wag-01.png"),
+        width("body/step-00/sway-01.png"),
+        width(f"body/step-{STEPS - 1:02}/sway-01.png"),
     )
 
 

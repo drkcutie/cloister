@@ -6,7 +6,7 @@ use cloister_app_model::Notice;
 use gpui_kit::*;
 
 use super::MainView;
-use crate::theme::{space, PaletteExt, Type};
+use crate::theme::{PaletteExt, Type};
 use crate::ui;
 
 pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
@@ -36,15 +36,9 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
         ));
     };
     let rows = view.rows.iter().map(|row| {
-        div()
+        ui::list_row()
             .min_h(px(56.))
-            .flex()
             .flex_wrap()
-            .justify_between()
-            .items_center()
-            .gap(space::S4)
-            .border_b_1()
-            .border_color(p.line)
             .child(
                 div()
                     .flex()
@@ -70,13 +64,13 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             .child(ui::status(&p, row.status, row.enforcing))
     });
     column.child(ui::status(&p, view.sync, view.online)).child(
-        ui::card(&p, "", "Your Devices").child(div().flex().flex_col().children(rows).children(
-            view.rows.is_empty().then(|| {
-                Type::Body
-                    .apply(div())
-                    .text_color(p.ink_2)
-                    .child("The list arrives once this Device reaches the backend.")
-            }),
-        )),
+        ui::card(&p, "", "Your Devices").child(if view.rows.is_empty() {
+            Type::Body
+                .apply(div())
+                .text_color(p.ink_2)
+                .child("The list arrives once this Device reaches the backend.")
+        } else {
+            ui::grouped_list(&p, rows)
+        }),
     )
 }

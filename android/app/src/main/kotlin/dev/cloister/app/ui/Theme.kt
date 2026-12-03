@@ -34,6 +34,8 @@ data class CloisterColors(
     val accent: Color,
     val brass: Color,
     val brassTint: Color,
+    /** Text on Depth 3 to 5. */
+    val onDeep: Color,
     val night: Boolean,
     /** The Cat's and the Garden's illustration colours. */
     val art: ArtColors,
@@ -68,37 +70,48 @@ data class ArtColors(
     val glow: Color?,
 )
 
-/** One hue, five depths; also the Depth Rating scale. No red anywhere. */
+/**
+ * One hue, five depths; also the Depth Rating scale. No red anywhere. Built on the brand's three
+ * colours: seagrass `#5AAA95` (2), teal `#087F8C` (3) and dark teal `#095256` (4).
+ */
 object Depth {
-    val d1 = Color(0xFFC9D9D6)
-    val d2 = Color(0xFF94B3AF)
-    val d3 = Color(0xFF4A7A76)
-    val d4 = Color(0xFF2F5F5E)
-    val d5 = Color(0xFF123837)
+    val d1 = Color(0xFFCFE6E0)
+    val d2 = Color(0xFF5AAA95)
+    val d3 = Color(0xFF087F8C)
+    val d4 = Color(0xFF095256)
+    val d5 = Color(0xFF063B3E)
     val all = listOf(d1, d2, d3, d4, d5)
+
+    /** Text on Depth 1 and 2: the logo's navy-teal ink (5.7:1 on seagrass, where d5 falls short). */
+    val inkOnShallow = Color(0xFF022634)
+
+    /** Text on a depth swatch: navy ink on 1 and 2, [CloisterColors.onDeep] on 3 to 5. */
+    fun inkOn(level: Int, c: CloisterColors): Color = if (level <= 2) inkOnShallow else c.onDeep
 }
 
+// Warm paper and the logo's navy-teal ink by Day; a teal-tinted dark by Night. Mirrors the
+// desktop's `Palette::day` and `Palette::night` (desktop/crates/cloister-app/src/theme.rs).
 val Day = CloisterColors(
-    ground = Color(0xFFEEF0EE), surface = Color(0xFFF7F8F6), sunk = Color(0xFFE3E6E3), line = Color(0xFFCDD2CE),
-    ink = Color(0xFF17211F), ink2 = Color(0xFF47534F), ink3 = Color(0xFF56625E), accent = Depth.d4,
-    brass = Color(0xFF7A5A1E), brassTint = Color(0xFFEFE7D3), night = false,
+    ground = Color(0xFFF4EEE4), surface = Color(0xFFFCF9F4), sunk = Color(0xFFEADFCF), line = Color(0xFFDCCFBD),
+    ink = Color(0xFF022634), ink2 = Color(0xFF3B5961), ink3 = Color(0xFF4A646B), accent = Depth.d4,
+    brass = Color(0xFF8C5222), brassTint = Color(0xFFF1E2CC), onDeep = Color(0xFFFCF9F4), night = false,
     art = ArtColors(
-        fur = Color(0xFFB4824E), furDark = Color(0xFF6E4A2A), cushion = Color(0xFFE3E6E3), eye = Color(0xFF17211F),
+        fur = Color(0xFFEFA966), furDark = Color(0xFFB9773F), cushion = Color(0xFFEADFCF), eye = Color(0xFF022634),
         stone = Color(0xFFB9B3A6), wood = Color(0xFF8A6A44), leaf = Depth.d2, water = Depth.d1,
-        flame = Color(0xFFEFE7D3), gold = Color(0xFF7A5A1E), goldTint = Color(0xFFEFE7D3), mark = Color(0xFF56625E),
+        flame = Color(0xFFEFE7D3), gold = Color(0xFF8C5222), goldTint = Color(0xFFF1E2CC), mark = Color(0xFF4A646B),
         glow = null,
     ),
 )
 
 val Night = CloisterColors(
-    ground = Color(0xFF0E1716), surface = Color(0xFF15201F), sunk = Color(0xFF1C2A29), line = Color(0xFF2B3B39),
-    ink = Color(0xFFE4EAE7), ink2 = Color(0xFFA9B7B3), ink3 = Color(0xFFA9B7B3), accent = Color(0xFF8FB8B2),
-    brass = Color(0xFFC9A968), brassTint = Color(0xFF2B2A1F), night = true,
+    ground = Color(0xFF071A1B), surface = Color(0xFF0C2426), sunk = Color(0xFF113032), line = Color(0xFF1C4346),
+    ink = Color(0xFFE4EFEC), ink2 = Color(0xFFA7C2BC), ink3 = Color(0xFFA7C2BC), accent = Depth.d2,
+    brass = Color(0xFFE8C66A), brassTint = Color(0xFF1C4346), onDeep = Color(0xFFFCF9F4), night = true,
     art = ArtColors(
-        fur = Color(0xFFC7A27A), furDark = Color(0xFF7A5A3C), cushion = Color(0xFF2C3C3A), eye = Color(0xFFE4EAE7),
+        fur = Color(0xFFD99A5E), furDark = Color(0xFF9A6436), cushion = Color(0xFF16393B), eye = Color(0xFFE4EFEC),
         stone = Color(0xFF5E6B68), wood = Color(0xFF5A4630), leaf = Depth.d3, water = Depth.d4,
-        flame = Color(0xFFC9A968), gold = Color(0xFFC9A968), goldTint = Color(0xFF2B2A1F), mark = Color(0xFFA9B7B3),
-        glow = Color(0xFFC9A968),
+        flame = Color(0xFFE8C66A), gold = Color(0xFFE8C66A), goldTint = Color(0xFF1C4346), mark = Color(0xFFA7C2BC),
+        glow = Color(0xFFE8C66A),
     ),
 )
 
@@ -137,7 +150,7 @@ private fun scheme(c: CloisterColors): ColorScheme {
     val base = if (c.night) darkColorScheme() else lightColorScheme()
     return base.copy(
         primary = if (c.night) c.accent else Depth.d4,
-        onPrimary = if (c.night) c.ground else c.surface,
+        onPrimary = if (c.night) c.ground else c.onDeep,
         primaryContainer = Depth.d1,
         onPrimaryContainer = Depth.d5,
         secondary = c.brass,
@@ -145,6 +158,7 @@ private fun scheme(c: CloisterColors): ColorScheme {
         secondaryContainer = c.brassTint,
         onSecondaryContainer = c.ink,
         tertiary = Depth.d3,
+        onTertiary = c.onDeep,
         background = c.ground,
         onBackground = c.ink,
         surface = c.surface,
@@ -165,12 +179,29 @@ private fun scheme(c: CloisterColors): ColorScheme {
     )
 }
 
+/**
+ * Corner radii: soft containers, no pills or circles (ADR 0009), the same as the desktop's.
+ * Something nested inside a card takes the next radius down.
+ */
+object Radius {
+    /** Check boxes, tags and other small square controls, so they stay squares. */
+    val small = 4.dp
+    /** Buttons, fields, notices, and anything nested inside a card. */
+    val control = 8.dp
+    /** Cards, panels and list containers. */
+    val card = 16.dp
+}
+
+val SmallShape = RoundedCornerShape(Radius.small)
+val ControlShape = RoundedCornerShape(Radius.control)
+val CardShape = RoundedCornerShape(Radius.card)
+
 private val shapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(2.dp),
-    medium = RoundedCornerShape(4.dp),
-    large = RoundedCornerShape(4.dp),
-    extraLarge = RoundedCornerShape(4.dp),
+    extraSmall = SmallShape,
+    small = ControlShape,
+    medium = CardShape,
+    large = CardShape,
+    extraLarge = CardShape,
 )
 
 @Composable

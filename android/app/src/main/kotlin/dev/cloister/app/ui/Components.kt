@@ -14,6 +14,8 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -47,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import dev.cloister.app.R
 import kotlinx.coroutines.launch
 
-private val Cut = RoundedCornerShape(2.dp)
 
 /** Logo and an eyebrow in brass capitals (the only capitals). */
 @Composable
@@ -72,13 +72,13 @@ fun CommitButton(text: String, modifier: Modifier = Modifier, enabled: Boolean =
         modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(Cut)
+            .clip(ControlShape)
             .background(if (enabled) Depth.d4 else c.sunk)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.detail.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = if (enabled) Color.White else c.ink3)
+        Text(text, style = Type.detail.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = if (enabled) c.onDeep else c.ink3)
     }
 }
 
@@ -89,8 +89,8 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = 
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .clip(Cut)
-            .border(BorderStroke(1.dp, if (enabled) c.ink else c.line), Cut)
+            .clip(ControlShape)
+            .border(BorderStroke(1.dp, if (enabled) c.ink else c.line), ControlShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -125,7 +125,7 @@ fun HoldToCommit(text: String, modifier: Modifier = Modifier, enabled: Boolean =
         modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clip(Cut)
+            .clip(ControlShape)
             .background(if (enabled) Depth.d4 else c.sunk)
             .semantics {
                 role = Role.Button
@@ -153,7 +153,7 @@ fun HoldToCommit(text: String, modifier: Modifier = Modifier, enabled: Boolean =
         Text(
             text,
             style = Type.detail.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-            color = if (enabled) Color.White else c.ink3,
+            color = if (enabled) c.onDeep else c.ink3,
             modifier = Modifier.align(Alignment.Center),
         )
     }
@@ -198,14 +198,14 @@ fun LineField(value: String, onValueChange: (String) -> Unit, label: String, sty
     }
 }
 
-/** A tag: cut corners, never a pill. */
+/** A tag: small soft corners, never a pill. */
 @Composable
 fun Tag(text: String, background: Color = Depth.d1, color: Color = Depth.d5) {
     Text(
         text,
         style = Type.label,
         color = color,
-        modifier = Modifier.clip(Cut).background(background).padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = Modifier.clip(SmallShape).background(background).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
 
@@ -219,7 +219,7 @@ fun Notice(text: String, recorded: Boolean = false, modifier: Modifier = Modifie
         color = c.ink,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+            .clip(ControlShape)
             .background(if (recorded) c.brassTint else c.sunk)
             .padding(12.dp),
     )
@@ -263,7 +263,7 @@ fun DepthRatingSquares(selected: Int?, onSelect: (Int) -> Unit) {
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$n", style = Type.figure, color = if (n >= 3) Color.White else Depth.d5)
+                Text("$n", style = Type.figure, color = Depth.inkOn(n, c))
             }
         }
     }
@@ -276,9 +276,9 @@ fun Choice(text: String, chosen: Boolean, modifier: Modifier = Modifier, onClick
     Box(
         modifier
             .heightIn(min = 48.dp)
-            .clip(Cut)
+            .clip(ControlShape)
             .background(if (chosen) Depth.d1 else Color.Transparent)
-            .border(1.dp, if (chosen) Depth.d3 else c.line, Cut)
+            .border(1.dp, if (chosen) Depth.d3 else c.line, ControlShape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { stateDescription = if (chosen) "Selected" else "Not selected" }
             .padding(horizontal = 14.dp),
@@ -301,11 +301,53 @@ fun SquareCheck(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            Modifier.size(22.dp).clip(Cut).border(1.dp, c.ink2, Cut).background(if (checked) Depth.d4 else Color.Transparent),
+            Modifier.size(22.dp).clip(SmallShape).border(1.dp, c.ink2, SmallShape).background(if (checked) Depth.d4 else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) Box(Modifier.size(8.dp).background(Color.White))
+            if (checked) Box(Modifier.size(8.dp).background(c.onDeep))
         }
         Text(label, style = Type.body, color = c.ink)
+    }
+}
+
+/** A card: surface tone, a 1 dp line, soft corners, its content inset. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val c = LocalColors.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(c.surface)
+            .border(1.dp, c.line, CardShape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** The inset of a [GroupedList] row: 16 dp across, 12 dp down. */
+val ListRowPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+
+/**
+ * A grouped list: one rounded container with a hairline between rows. Each row pads itself
+ * with [ListRowPadding], so a row that tints itself tints edge to edge. On the page it is a
+ * surface-toned card; [nested] inside a [Panel] it takes the inner radius and no tone.
+ */
+@Composable
+fun <T> GroupedList(items: List<T>, modifier: Modifier = Modifier, nested: Boolean = false, row: @Composable (T) -> Unit) {
+    val c = LocalColors.current
+    val shape = if (nested) ControlShape else CardShape
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (nested) Color.Transparent else c.surface)
+            .border(1.dp, c.line, shape),
+    ) {
+        items.forEachIndexed { i, item ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            row(item)
+        }
     }
 }

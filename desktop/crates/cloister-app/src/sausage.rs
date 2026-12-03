@@ -198,7 +198,8 @@ impl Span {
 /// Which frames to draw, and where.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Placement {
-    /// The progress step whose body to draw, 0 to `STEPS - 1`.
+    /// The rendered step whose body to draw (the one nearest the length needed), 0 to
+    /// `STEPS - 1`.
     pub step: usize,
     /// The body's slither frame, 0 to `SWAY_FRAMES - 1`.
     pub sway: usize,
@@ -248,7 +249,12 @@ pub fn place(
         x: body_x,
         w: rear.x + pt(layout::REAR_JOIN) - body_x,
     };
-    let step = (progress * (layout::STEPS - 1) as f32).round() as usize;
+    // The rendered step whose body is the length needed, so it's barely stretched: the slither
+    // keeps its spacing and the still ends line up under the head and rear on any track.
+    let per_step = (layout::BODY_W_LAST - layout::BODY_W_FIRST) / (layout::STEPS - 1) as f32;
+    let step = ((body.w * layout::SCALE - layout::BODY_W_FIRST) / per_step)
+        .round()
+        .clamp(0., (layout::STEPS - 1) as f32) as usize;
     let frame = if reduce_motion {
         0
     } else {
@@ -290,10 +296,17 @@ mod tests {
     }
 
     #[test]
-    fn the_body_shown_is_the_nearest_of_the_fifty_rendered_steps() {
-        assert_eq!(at(600., 0.).step, 0);
-        assert_eq!(at(600., 0.51).step, 25);
-        assert_eq!(at(600., 1.).step, 49);
+    fn on_the_track_it_was_rendered_for_the_body_follows_progress_through_fifty_steps() {
+        assert_eq!(at(880., 0.).step, 0);
+        assert_eq!(at(880., 0.51).step, 25);
+        assert_eq!(at(880., 1.).step, 49);
+    }
+
+    #[test]
+    fn on_a_narrower_track_the_body_is_the_rendered_step_of_the_length_it_needs() {
+        // At 100% of a 400 pt track the body is 332 pt (664 px): step 18 is 658 px wide, so the
+        // slither keeps its spacing instead of being squeezed into step 49 (1625 px).
+        assert_eq!(at(400., 1.).step, 18);
     }
 
     #[test]
@@ -320,9 +333,9 @@ mod tests {
 
     #[test]
     fn under_reduce_motion_nothing_moves_but_the_body_still_grows() {
-        let p = place(600., 1., 0.37, 0.2, true);
+        let p = place(880., 1., 0.37, 0.2, true);
         assert_eq!((p.sway, p.wag, p.settle), (0, 0, None));
         assert_eq!(p.step, 49);
-        assert_eq!(p.rear.right(), 600.);
+        assert_eq!(p.rear.right(), 880.);
     }
 }

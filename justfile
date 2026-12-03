@@ -24,11 +24,11 @@ default:
 
 # Run the service for real (as root: Blocks really block) and the app. Quitting the app stops the service and restores DNS, pf and /etc/hosts.
 dev:
-    scripts/dev-live.sh
+    CLOISTER_DEV_SOCKET={{socket}} scripts/dev-live.sh
 
 # Put this Mac's DNS, pf and /etc/hosts back after `just dev` (if its terminal was killed)
 dev-undo:
-    scripts/dev-undo.sh
+    CLOISTER_DEV_SOCKET={{socket}} scripts/dev-undo.sh
 
 # Run the service in dry run (blocks nothing, no root) and the app together
 dev-dry:

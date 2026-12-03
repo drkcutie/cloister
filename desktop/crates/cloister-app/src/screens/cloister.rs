@@ -207,15 +207,9 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .into_iter()
                 .map(|f| {
                     let account = f.account.clone();
-                    div()
+                    ui::list_row()
                         .min_h(px(56.))
                         .py(space::S2)
-                        .flex()
-                        .justify_between()
-                        .items_center()
-                        .gap(space::S4)
-                        .border_b_1()
-                        .border_color(p.line)
                         .child(
                             div()
                                 .flex()
@@ -296,7 +290,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .child(
                     ui::card(&p, "", "Friends")
                         .child(label(&p, count))
-                        .child(div().flex().flex_col().children(rows)),
+                        .child(ui::grouped_list(&p, rows)),
                 )
                 .child(week_card)
                 .child(history_card)
@@ -485,32 +479,32 @@ fn receipts_card(p: &Palette, friends: &[FriendRow], cx: &mut Context<MainView>)
 
 /// Each Friend's week, in the cloister's order: counts only, no ranking.
 fn week_card(p: &Palette, friends: &[FriendRow]) -> Div {
-    ui::card(p, "", "This week").child(div().flex().flex_col().children(friends.iter().map(|f| {
-        div()
-            .py(space::S2)
-            .flex()
-            .gap(space::S4)
-            .border_b_1()
-            .border_color(p.line)
-            .child(
-                div().w(px(140.)).flex_none().child(
-                    Type::Body
-                        .apply(div())
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(f.name.clone()),
-                ),
-            )
-            .children(f.week.as_ref().map(|w| {
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(space::S4)
-                    .child(Type::Body.apply(div()).child(w.locked_in.clone()))
-                    .child(label(p, w.missed_rituals.clone()))
-                    .child(label(p, w.shutdown_delays.clone()))
-                    .child(label(p, w.breaches.clone()))
-            }))
-    })))
+    ui::card(p, "", "This week").child(ui::grouped_list(
+        p,
+        friends.iter().map(|f| {
+            ui::list_row()
+                .justify_start()
+                .py(space::S2)
+                .child(
+                    div().w(px(140.)).flex_none().child(
+                        Type::Body
+                            .apply(div())
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(f.name.clone()),
+                    ),
+                )
+                .children(f.week.as_ref().map(|w| {
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(space::S4)
+                        .child(Type::Body.apply(div()).child(w.locked_in.clone()))
+                        .child(label(p, w.missed_rituals.clone()))
+                        .child(label(p, w.shutdown_delays.clone()))
+                        .child(label(p, w.breaches.clone()))
+                }))
+        }),
+    ))
 }
 
 fn new_invite_button(p: &Palette, text: &str, cx: &mut Context<MainView>) -> Stateful<Div> {

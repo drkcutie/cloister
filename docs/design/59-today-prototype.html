@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today · bento prototype (round 2b)</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500&family=Source+Code+Pro:wght@500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ground:#F4EEE4;--surface:#FCF9F4;--sunk:#EADFCF;--line:#DCCFBD;
+    --ink:#022634;--ink2:#3B5961;--ink3:#4A646B;--brass:#8C5222;--brasst:#F1E2CC;
+    --d1:#CFE6E0;--d2:#5AAA95;--d3:#087F8C;--d4:#095256;--d5:#063B3E;
+    --ease:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#d9d1c4;font-family:"Source Sans 3",sans-serif;color:var(--ink)}
+  .bar{position:sticky;top:0;z-index:9;background:#1d2b2e;color:#eee;padding:10px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+  .bar button{font:inherit;background:#2f4448;color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
+  .bar button.on{background:#087F8C}
+  .bar .sep{width:1px;height:20px;background:#456;margin:0 4px}
+
+  /* the app window at 1280×800 */
+  .win{width:1280px;height:800px;margin:16px auto 40px;display:flex;background:var(--ground);border-radius:12px;overflow:hidden;box-shadow:0 2px 0 #c9bfae}
+  .win.small{width:1024px;height:680px}
+  .side{width:200px;flex:none;background:#063B3E;color:#F4EEE4;padding:18px 12px;font-size:14px;display:flex;flex-direction:column}
+  .side div{padding:7px 10px;border-radius:8px;margin-bottom:2px;color:#BFD9D3}
+  .side .sel{background:#095256;color:#F4EEE4}
+  .main{flex:1;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0}
+
+  .eyebrow{font:600 11px "Source Sans 3";letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+  .fig{font-family:"Source Code Pro",monospace;font-variant-numeric:tabular-nums}
+
+  /* header strip: date, shutdown, day line */
+  .head{display:flex;align-items:center;gap:32px;padding-bottom:4px}
+  .head h1{font:500 34px/38px "EB Garamond",serif;margin:0;white-space:nowrap;text-wrap:balance}
+  .head .meta{color:var(--ink2);font-size:15px;white-space:nowrap;padding-bottom:4px}
+  .dlw{flex:1;min-width:0;padding-top:18px}
+  .dl{position:relative;height:8px;background:var(--sunk)}
+  .seg{position:absolute;top:0;bottom:0}
+  .seg.deep{background:var(--d4)} .seg.other{background:var(--line)} .seg.done{opacity:.55}
+  .now{position:absolute;top:-4px;height:16px;width:2px;background:var(--d3)}
+  .dlabels{display:flex;justify-content:space-between;align-items:baseline;font:500 12px "Source Code Pro";color:var(--ink3);margin-top:8px}
+  .dlabels .end{font-family:"Source Sans 3";font-size:13px;color:var(--ink2)}
+  .dlabels .end b{font:500 13px "Source Code Pro";color:var(--ink)}
+  .dlabels #sd{font-family:"Source Code Pro";font-variant-numeric:tabular-nums}
+
+  /* bento */
+  .bento{flex:1;min-height:0;display:grid;gap:16px;
+    grid-template-columns:1.15fr 1fr 1fr 1.35fr;
+    grid-template-rows:1fr 1fr;
+    grid-template-areas:
+      "next next loose plan"
+      "dog  hours week  plan";}
+  .bento.alt{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1.1fr 1fr 0.9fr;
+    grid-template-areas:"next next dog" "plan hours week" "plan loose friends"}
+  .t{background:var(--surface);border-radius:16px;padding:20px;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .t h3{margin:0 0 12px;font:600 15px "Source Sans 3";display:flex;justify-content:space-between;align-items:baseline}
+  .t h3 a{font:400 13px "Source Sans 3";color:var(--d3);text-decoration:none}
+
+  /* up next */
+  .next{grid-area:next;background:var(--d4);color:#FCF9F4;justify-content:space-between}
+  .next .eyebrow{color:#BFD9D3}
+  .next .what{font:500 32px/36px "EB Garamond",serif;margin:8px 0 6px}
+  .next .when{font:500 14px "Source Code Pro";color:#BFD9D3}
+  .next .cd{display:flex;align-items:baseline;gap:10px;margin-top:10px}
+  .next .cd b{font:500 40px "Source Code Pro";color:#FED372;letter-spacing:-.02em}
+  .next .cd span{color:#BFD9D3}
+  .btnrow{display:flex;gap:10px;align-items:center}
+  .btn{font:600 15px "Source Sans 3";background:#FCF9F4;color:var(--d5);border:0;border-radius:8px;height:44px;padding:0 20px;cursor:pointer;transition:background .12s var(--ease),transform .07s var(--ease)}
+  .btn:hover{background:#fff}
+  .btn:active{transform:translateY(1.5px)}
+  .hint{font-size:13px;color:#BFD9D3}
+  .tag{display:inline-block;font-size:11px;font-weight:600;background:var(--d4);color:#FCF9F4;border-radius:4px;padding:1px 7px}
+  .next .tag{background:#FED372;color:var(--d5)}
+
+  /* dog */
+  .dogt{grid-area:dog;align-items:center;justify-content:space-between;background:linear-gradient(to bottom,var(--surface) 70%,var(--brasst))}
+  .dog{width:62%;max-width:180px;display:block;transform-origin:50% 92%;margin-top:4px}
+  .dogt .name{font:500 22px "EB Garamond",serif}
+  .dogt .len{font-size:13px;color:var(--ink2);text-align:center}
+  .dogt .grew{color:var(--brass);font-weight:600}
+  .ruler{width:100%;height:8px;margin-top:6px;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px 10px);border-top:1px solid var(--line)}
+  .toast{position:absolute;right:14px;top:14px;background:var(--brasst);color:var(--brass);font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;opacity:0;transform:translateY(-6px);transition:.3s var(--ease)}
+  .toast.show{opacity:1;transform:none}
+
+  /* plan */
+  .plan{grid-area:plan}
+  .rows{display:flex;flex-direction:column;overflow:hidden}
+  .r{display:flex;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
+  .r:first-child{border-top:0}
+  .r .tm{font:500 12px "Source Code Pro";color:var(--ink2);width:64px;flex:none;text-align:right}
+  .r .l{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r.done .tm,.r.done .l{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--line)}
+  .r.cur{background:var(--d1);margin:0 -10px;padding:8px 10px;border-radius:8px;border-top-color:transparent}
+  .r.cur+.r{border-top-color:transparent}
+
+  /* hours */
+  .hours{grid-area:hours;justify-content:space-between}
+  .big{font:500 40px/1 "Source Code Pro";letter-spacing:-.02em}
+  .of{color:var(--ink2);font-size:14px;margin-top:4px}
+  .meter{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;margin-top:12px}
+  .meter i{display:block;height:100%;background:var(--d3);width:var(--w);transition:width .6s var(--ease)}
+  .wk{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--ink2);margin-top:12px}
+  .wk b{font:500 18px "Source Code Pro";color:var(--ink)}
+
+  /* week */
+  .week{grid-area:week;justify-content:space-between}
+  .days{display:flex;gap:6px;align-items:flex-end;flex:1;min-height:60px}
+  .day{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--ink3);height:100%;justify-content:flex-end}
+  .mark{width:100%;flex:1;max-height:70px;border-radius:4px;background:var(--sunk)}
+  .mark.in{background:var(--d4)} .mark.off{background:transparent;border:1.5px dashed var(--line)}
+  .mark.today{background:linear-gradient(to top,var(--d2) var(--fill),var(--sunk) var(--fill));outline:2px solid var(--d3);outline-offset:2px}
+  .mark.rest{background:transparent;border:1.5px solid var(--sunk)}
+  .streak{display:flex;align-items:baseline;gap:8px;margin-top:4px}
+  .streak b{font:500 28px "Source Code Pro";color:var(--brass)}
+  .streak span{font-size:13px;color:var(--ink2)}
+
+  /* loose ends + friends */
+  .loose{grid-area:loose}.loose .le{padding:6px 0;font-size:13px}.loose .capture{padding:6px 10px;font-size:13px}
+  .le{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);font-size:14px;max-height:80px;overflow:hidden}
+  .le:first-of-type{border-top:0}
+  .cb{width:16px;height:16px;margin-top:2px;border-radius:4px;border:1.5px solid var(--ink3);flex:none;cursor:pointer;position:relative;transition:background .15s,border-color .15s}
+  .cb.on{background:var(--d4);border-color:var(--d4)}
+  .cb.on::after{content:"";position:absolute;left:4px;top:0;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .le.gone{opacity:0;max-height:0;padding:0;border-color:transparent;transition:opacity .25s,max-height .3s .15s var(--ease),padding .3s .15s}
+  .capture{margin-top:auto;border:1.5px dashed var(--line);border-radius:8px;padding:9px 12px;font-size:14px;color:var(--ink3);cursor:text}
+  .friendsBlock{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+  .friends{display:flex;flex-direction:column;gap:7px}
+  .fr{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+  .av{width:22px;height:22px;border-radius:50%;background:var(--d1);display:grid;place-items:center;font-size:10px;font-weight:600;color:var(--d5)}
+  .fr .nm{flex:1}
+  .i{color:var(--ink3);cursor:help;font-size:12px;transition:color .12s}.i:hover{color:var(--ink)}
+  .dots{display:flex;gap:3px}.dots i{width:9px;height:9px;border-radius:2px;background:var(--sunk)}.dots i.in{background:var(--d4)}.dots i.off{background:transparent;border:1px dashed var(--line)}
+  .alt .friendsT{grid-area:friends}
+
+
+  /* ---------- reference style (toggle) ---------- */
+  .ref .t{box-shadow:0 1px 2px rgba(2,38,52,.04),0 8px 24px rgba(2,38,52,.06);border:1px solid rgba(220,207,189,.6)}
+  .ref .next{box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 28px rgba(0,0,0,.12)}
+  .ref .pct{display:block}
+  .pct{display:none;font:600 15px "Source Code Pro";color:var(--d3)}
+  .hrow{display:flex;justify-content:space-between;align-items:baseline}
+  .ref .big{font-size:52px}
+  .spark{display:none;align-items:flex-end;gap:3px;height:28px}
+  .spark i{width:5px;background:var(--d2);border-radius:1px}
+  .spark i:last-child{background:var(--d4)}
+  .ref .spark{display:flex}
+  .ref .wk{align-items:flex-end}
+  .ref .days{align-items:center}
+  .ref .mark{flex:none;width:30px;height:30px;max-height:none;border-radius:50%;background:transparent;border:2px solid var(--sunk);position:relative;outline:none}
+  .ref .mark.in{border-color:var(--d2);background:transparent}
+  .ref .mark.in::after{content:"";position:absolute;left:9px;top:5px;width:6px;height:11px;border:solid var(--d4);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .ref .mark.today{background:conic-gradient(var(--d3) var(--fill),transparent 0);border:0;-webkit-mask:radial-gradient(circle,transparent 11px,#000 12px);mask:radial-gradient(circle,transparent 11px,#000 12px)}
+  .ref .mark.off{border-style:dashed}
+  .ref .mark.rest{border-color:transparent;background:var(--sunk);opacity:.5}
+  .ref .day{justify-content:center}
+
+  .heat{display:grid;grid-auto-flow:column;grid-template-columns:repeat(13,1fr);grid-template-rows:repeat(7,auto);gap:3px;margin:6px 0 2px;width:100%}
+  .c{display:block;border-radius:2px;background:var(--sunk);aspect-ratio:1}
+  .c.l1{background:var(--d1)}.c.l2{background:var(--d2)}.c.l3{background:var(--d3)}.c.l4{background:var(--d5)}
+  .c.rest{background:transparent;outline:1px solid var(--sunk);outline-offset:-1px}
+  .c.today{outline:2px solid var(--brass);outline-offset:1px}
+  .c.future{background:transparent}
+  .legend{display:flex;gap:3px;align-items:center;font-size:10px;color:var(--ink3)}.legend i{width:9px;height:9px}
+  .legend span{margin:0 3px}
+  .m-arrive .c{opacity:0;transform:scale(.4);animation:pop .3s var(--ease) forwards;animation-delay:calc(250ms + var(--w)*28ms + var(--d)*10ms)}
+  @keyframes pop{to{opacity:1;transform:none}}
+  .reduce .c{opacity:1!important;transform:none!important}
+
+  .pt{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .seg3{display:flex;background:var(--sunk);border-radius:8px;padding:2px;gap:2px}
+  .seg3 button{font:600 12px "Source Sans 3";border:0;background:transparent;color:var(--ink2);padding:4px 10px;white-space:nowrap;border-radius:6px;cursor:pointer;transition:background .12s,color .12s}
+  .seg3 button.on{background:var(--surface);color:var(--ink)}
+  .ptotal{margin-top:8px;font-size:13px;color:var(--ink2)} .ptotal b{font:500 22px "Source Code Pro";color:var(--ink)}
+  .heat.week{grid-template-columns:repeat(7,1fr);grid-template-rows:auto auto;grid-auto-flow:row}
+  .heat.week .c{border-radius:4px}
+  .heat.month{grid-template-columns:repeat(7,1fr);grid-template-rows:none;grid-auto-flow:row;gap:2px}
+  .heat.month .c{aspect-ratio:auto;height:19px}
+  .heat.year{grid-template-columns:repeat(6,1fr);grid-template-rows:none;grid-auto-flow:row;gap:4px}
+  .heat.year .c{aspect-ratio:auto;height:26px;border-radius:4px}
+  .hl{font-size:10px;color:var(--ink3);text-align:center}
+  .c{position:relative}
+  .c .dn{position:absolute;inset:0;display:grid;place-items:center;font:500 9px "Source Code Pro";color:var(--ink3)}
+  .c.l3 .dn,.c.l4 .dn{color:#FCF9F4}
+  /* ---------- motion presets ---------- */
+  .m-arrive .rise{opacity:0;transform:translateY(8px);animation:rise .34s var(--ease) forwards;animation-delay:calc(var(--i)*55ms)}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .m-arrive .seg{transform-origin:left;transform:scaleX(0);animation:grow .5s var(--ease) forwards;animation-delay:calc(150ms + var(--k)*60ms)}
+  @keyframes grow{to{transform:scaleX(1)}}
+  .m-arrive .now{transition:left .9s var(--ease)}
+  .m-arrive .mark{transform-origin:bottom;transform:scaleY(.15);opacity:0;animation:bar .4s var(--ease) forwards;animation-delay:calc(380ms + var(--k)*45ms)}
+  @keyframes bar{to{transform:none;opacity:1}}
+  .m-arrive .meter i{animation:meter .7s var(--ease) .35s both}
+  @keyframes meter{from{width:0}}
+  .m-arrive .dog{animation:hop .55s var(--ease) .3s both,breathe 3.6s ease-in-out 1s infinite}
+  @keyframes hop{0%{transform:translateY(12px);opacity:0}60%{transform:translateY(-5px)}100%{transform:none;opacity:1}}
+  @keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.025)}}
+  .pulse{animation:pulse .7s var(--ease)}
+  @keyframes pulse{0%{color:var(--brass)}100%{color:inherit}}
+  .reduce *{animation:none!important;transition:none!important}
+  .reduce .rise,.reduce .seg,.reduce .mark{opacity:1!important;transform:none!important}
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>Layout:</b>
+  <button data-l="A" class="on">A · Up next leads (recommended)</button>
+  <button data-l="B">B · Dog top-right, plan tall</button>
+  <span class="sep"></span>
+  <b>Motion:</b>
+  <button data-m="A">Still</button>
+  <button data-m="B" class="on">Arrive & change</button>
+  <span class="sep"></span>
+  <span class="sep"></span>
+  <b>Style:</b>
+  <button data-s="cloister" class="on">Cloister (lines, flat)</button>
+  <button data-s="ref">Reference (soft lift, circles, %)</button>
+  <span class="sep"></span>
+  <button id="replay">↻ Replay</button>
+  <button id="tick">+25 min</button>
+  <button id="deep">+15 Deep min</button>
+  <button id="size">Window: 1280×800</button>
+  <button id="rm">Reduce motion: off</button>
+</div>
+
+<div class="win" id="win">
+  <div class="side">
+    <div class="sel">Today</div><div>Schedule</div><div>Weekly Review</div><div>Garden</div><div>Cloister</div><div>Settings</div>
+  </div>
+  <div class="main" id="main"></div>
+</div>
+
+<script>
+let period='Month', style='cloister', layout='A', mode='B', reduce=false, nowAt=.34, todayMin=90, weekMin=360, small=false;
+const PLAN=240, WEEK=900;
+const slots=[[0,.25,'deep','done'],[.25,.375,'other','done'],[.5,.75,'deep',''],[.8125,.875,'other','']];
+const fmt=m=>(m/60).toFixed(1).replace(/\.0$/,'');
+const dogLen=()=>(30+ (2190+todayMin)/60).toFixed(1);
+function render(){
+  const main=document.getElementById('main');
+  main.className='main '+(style==='ref'?'ref ':'')+({A:'',B:'m-arrive',C:'m-arrive'}[mode])+(reduce?' reduce':'');
+  let i=0; const R=()=>`rise" style="--i:${i++}`;
+  const friends=`<div class="friends">${[['Ana',3,0],['Jo',2,1],['Kim',3,0],['Sol',1,2]].map(f=>`<div class="fr"><span class="av">${f[0][0]}</span><span class="nm">${f[0]}</span><span class="dots">${[0,1,2].map(n=>`<i class="${n<f[1]?'in':(n<f[1]+f[2]?'off':'')}"></i>`).join('')}</span></div>`).join('')}</div>`;
+  main.innerHTML=`
+  <div class="head ${R()}">
+    <h1>Thursday 3 December</h1>
+    <div class="dlw"><div class="dl">${slots.map((s,k)=>`<div class="seg ${s[2]} ${s[3]}" style="left:${s[0]*100}%;width:${(s[1]-s[0])*100}%;--k:${k}"></div>`).join('')}
+      <div class="now" id="now" style="left:${nowAt*100}%"></div></div>
+      <div class="dlabels"><span>9:00 AM</span><span class="end">Shutdown Time <span class="i" title="When the workday ends. Work tools are blocked until tomorrow's Workday Start, after the Shutdown Ritual.">ⓘ</span> <b>5:00 PM</b> · in <span id="sd">4h 15m</span></span></div></div>
+  </div>
+  <div class="bento ${layout==='B'?'alt':''}">
+    <div class="t next ${R()}">
+      <div><div class="eyebrow">Up next <span class="tag">Deep</span></div>
+        <div class="what">Draft the methods section</div>
+        <div class="when">1:00 – 3:00 PM · 2h</div></div>
+      <div><div class="cd"><b id="cd">1h 42m</b><span>until it starts on its own</span></div>
+        <div class="btnrow" style="margin-top:12px"><button class="btn">Begin a Deep Session now</button></div></div>
+    </div>
+    <div class="t dogt ${R()}">
+      <div class="name">Biscuit</div>
+      <img class="dog" src="../../desktop/crates/cloister-app/assets/logo/logo-dachshund-transparent-1024.png" alt="">
+      <div class="len"><span class="fig" id="len">${dogLen()}</span> cm long · <span class="grew">+<span class="fig" id="cm">${fmt(todayMin)}</span> today</span><div class="ruler"></div></div>
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="t plan ${R()}"><h3>Today's plan <a href="#">Edit</a></h3>
+      <div class="rows">
+        <div class="r done"><span class="tm">9:00 AM</span><span class="l">Literature notes</span><span class="tag" style="opacity:.5">Deep</span></div>
+        <div class="r done"><span class="tm">11:00 AM</span><span class="l">Email</span></div>
+        <div class="r"><span class="tm">12:00 PM</span><span class="l" style="color:var(--ink3)">Lunch</span></div>
+        <div class="r cur"><span class="tm">1:00 PM</span><span class="l">Draft the methods section</span><span class="tag">Deep</span></div>
+        <div class="r"><span class="tm">3:30 PM</span><span class="l">Supervisor call</span></div>
+        <div class="r"><span class="tm">4:00 PM</span><span class="l">Review notes for Friday</span></div>
+        <div class="r"><span class="tm">4:30 PM</span><span class="l">Admin</span></div>
+        <div class="r"><span class="tm">5:00 PM</span><span class="l" style="color:var(--ink3)">Shutdown Ritual</span></div>
+      </div></div>
+    <div class="t hours ${R()}"><div class="eyebrow">Deep Hours today <span class="i" title="Time spent in Deep Sessions. Every one counts, however deep it felt. Your weekly target is set in the Weekly Review.">ⓘ</span></div>
+      <div><div class="hrow"><div class="big" id="tf">${fmt(todayMin)}</div><span class="pct" id="pc">${Math.round(todayMin/PLAN*100)}%</span></div><div class="of">of ${fmt(PLAN)} planned</div>
+        <div class="meter"><i id="mt" style="--w:${Math.min(100,todayMin/PLAN*100)}%"></i></div></div>
+      </div>
+    <div class="t week ${R()}"><div class="pt"><div class="seg3">${['Week','Month','Year'].map(x=>`<button data-p="${x}" class="${period===x?'on':''}">${x}</button>`).join('')}</div><span class="i" title="Each square is a day. The darker it is, the more Deep Hours you did. Outlined squares are Rest Days.">ⓘ</span></div>
+      <div class="ptotal"><b class="fig" id="ptot"></b> <span id="plab"></span></div>
+      <div class="heat" id="heat"></div>
+
+      <div class="streak"><b class="fig">4</b><span>day Streak <span class="i" title="Workdays in a row you kept your own plan. Rest Days never break it.">ⓘ</span></span></div>
+      ${layout==='A'?`<div class="friendsBlock" style="margin-top:6px;padding-top:6px"><div style="display:flex;align-items:center;gap:8px"><span class="friends" style="flex-direction:row;gap:4px">${['A','J','K','S'].map(f=>`<span class="av">${f}</span>`).join('')}</span><span style="font-size:12px;color:var(--ink2)">3 of 4 Locked In yesterday</span></div></div>`:''}</div>
+    <div class="t loose ${R()}"><h3><span>Loose Ends <span class="i" title="Loose Ends are anything still on your mind: an email you owe, a call to make. Write them down and they stop nagging you. They come back in tonight's Shutdown Ritual, where you can plan them into tomorrow.">ⓘ</span></span><span class="fig" style="color:var(--ink3);font-size:13px" id="lc">3</span></h3>
+      ${['Reply to Ana about the ethics form','Book the room for Tuesday','Check the citation for Smith 2019'].map(t=>`<div class="le"><span class="cb"></span><span>${t}</span></div>`).join('')}
+      <div class="capture">+ Capture a Loose End</div>
+    </div>
+    ${layout==='B'?`<div class="t friendsT ${R()}"><div class="eyebrow" style="margin-bottom:8px">Your cloister this week</div>${friends}</div>`:''}
+  </div>`;
+  heat();
+  document.querySelectorAll('.cb').forEach(cb=>cb.onclick=()=>{cb.classList.add('on');
+    const row=cb.closest('.le'), lc=document.getElementById('lc');
+    const go=()=>{row.remove();lc.textContent=document.querySelectorAll('.le').length};
+    if(mode!=='A'&&!reduce){setTimeout(()=>row.classList.add('gone'),350);setTimeout(go,800)} else go();});
+}
+
+function heat(){
+  const h=document.getElementById('heat'); if(!h) return; let out='';
+  let seed=7; const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  const lvl=()=>{const r=rnd();return r<.12?0:r<.3?1:r<.6?2:r<.85?3:4};
+  const todayL='today l'+Math.min(4,Math.ceil(todayMin/60));
+  h.className='heat '+period.toLowerCase();
+  let tot=0; const hrs=[0,.5,1.5,2.5,3.5];
+  if(period==='Week'){
+    const days=['M','T','W','T','F','S','S'];
+    for(let d=0;d<7;d++){let c=d<3?'l'+[3,4,2][d]:d===3?todayL:d<5?'future':'rest'; if(d<3)tot+=hrs[[3,4,2][d]];
+      out+=`<i class="c ${c}" style="--w:${d};--d:0"></i>`}
+    out+=days.map(x=>`<span class="hl">${x}</span>`).join('');
+    document.getElementById('plab').textContent='of 15 Deep Hours this week';
+  } else if(period==='Month'){
+    out+=['M','T','W','T','F','S','S'].map(x=>`<span class="hl">${x}</span>`).join('');
+    for(let i=0;i<0;i++) out+='<i></i>';   // 1 Dec 2026 is a Tuesday
+    out+='<i class="c future" style="visibility:hidden"></i>';
+    for(let day=1;day<=31;day++){const dow=(day)%7; // Tue=1
+      let c; if(day===3)c=todayL; else if(day>3)c='future'; else if(dow>=5)c='rest'; else {const l=lvl();c='l'+l;tot+=hrs[l]}
+      out+=`<i class="c ${c}" style="--w:${Math.floor(day/7)};--d:${dow}" title="${day} Dec"><span class="dn">${day}</span></i>`}
+    document.getElementById('plab').textContent='Deep Hours in December';
+  } else {
+    const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    m.forEach((x,k)=>{const l=k<11?Math.min(4,1+Math.floor(rnd()*4)):2; if(k<11)tot+=[0,20,35,50,62][l];
+      out+=`<i class="c l${l}" style="--w:${k};--d:0" title="${x}"><span class="dn">${x}</span></i>`});
+    document.getElementById('plab').textContent='Deep Hours in 2026';
+  }
+  document.getElementById('ptot').textContent=fmt(tot*60+todayMin);
+  h.innerHTML=out;
+  document.querySelectorAll('[data-p]').forEach(btn=>btn.onclick=()=>{period=btn.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===btn));heat()});
+}
+function countTo(el,from,to,f=fmt){
+  if(mode==='A'||reduce){el.textContent=f(to);return}
+  const t0=performance.now(),d=650;
+  (function s(t){const p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,4);el.textContent=f(from+(to-from)*e);
+    if(p<1)requestAnimationFrame(s);else{el.classList.add('pulse');setTimeout(()=>el.classList.remove('pulse'),700)}})(t0);
+}
+const pick=(sel,key,set)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>{set(b.dataset[key]);document.querySelectorAll(sel).forEach(x=>x.classList.toggle('on',x===b));render()});
+pick('[data-l]','l',v=>layout=v); pick('[data-s]','s',v=>style=v); pick('[data-m]','m',v=>mode=v);
+document.getElementById('replay').onclick=render;
+document.getElementById('rm').onclick=e=>{reduce=!reduce;e.target.textContent='Reduce motion: '+(reduce?'on':'off');render()};
+document.getElementById('size').onclick=e=>{small=!small;document.getElementById('win').classList.toggle('small',small);e.target.textContent='Window: '+(small?'1024×680':'1280×800')};
+document.getElementById('tick').onclick=()=>{nowAt=Math.min(.98,nowAt+25/480);document.getElementById('now').style.left=nowAt*100+'%';const sdm=Math.max(0,Math.round((1-nowAt)*480));document.getElementById('sd').textContent=Math.floor(sdm/60)+'h '+(sdm%60)+'m';
+  const cd=document.getElementById('cd');const mm=cd.textContent.match(/(\d+)h (\d+)m/);let t=Math.max(0,(+mm[1])*60+(+mm[2])-25);cd.textContent=Math.floor(t/60)+'h '+(t%60)+'m'};
+document.getElementById('deep').onclick=()=>{
+  const a=todayMin,b=weekMin,l0=+dogLen();todayMin+=15;weekMin+=15;
+  countTo(document.getElementById('tf'),a,todayMin);
+  countTo(document.getElementById('cm'),a,todayMin);countTo(document.getElementById('len'),l0,+dogLen(),v=>v.toFixed(1));
+  document.getElementById('pc').textContent=Math.round(todayMin/PLAN*100)+'%';document.getElementById('sp').style.height=Math.min(28,todayMin/PLAN*28)+'px';
+  document.getElementById('mt').style.setProperty('--w',Math.min(100,todayMin/PLAN*100)+'%');
+  const td=document.querySelector('.c.today'); if(td){td.className='c today l'+Math.min(4,Math.ceil(todayMin/60)); if(mode!=='A'&&!reduce){td.animate([{transform:'scale(1.5)'},{transform:'none'}],{duration:400,easing:'cubic-bezier(.22,1,.36,1)'})}}
+  const t=document.getElementById('toast');t.textContent='+0.25 cm';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1400);
+};
+render();
+</script>
+</body>
+</html>

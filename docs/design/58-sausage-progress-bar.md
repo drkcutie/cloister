@@ -16,7 +16,7 @@ flat bar.
 | Slither | The body **moves like a snake**: a wave runs from head to tail along it, the body rising and dipping a little. It fades out where the body meets the head and the rear, which stay still. |
 | Cape | The cloak stays on the dog's back and **glides like Superman's cape**: it billows off the back and its hem ripples from head to tail, faster than the slither. (This replaced an earlier wring that spiralled the cloak around the body; the owner didn't like it.) |
 | What drives it | **Progress sets only the length.** The slither and the cape run as one **12-frame loop** (12 fps). |
-| Rendering | **50 progress steps** (every 2%), each at its true length, × **12 loop frames**. The code shows the nearest step and stretches it to fit. The head and back end are rendered as separate layers so the tail can wag on its own. |
+| Rendering | **50 body lengths**, from the shortest dog to one spanning the widest (880 pt) track, × **12 loop frames**. The code shows the rendered length nearest the one the dog needs on screen and stretches it the last few percent, so on a narrower track (a phone, a small window) the slither keeps its spacing and its still ends line up under the head and rear; a phone simply uses the shorter lengths. The head and back end are rendered as separate layers so the tail can wag on its own. |
 | Tail | A **12-frame wag** loop while the bar runs. |
 | Ending | Over the session's last half second the slither and the cape **settle still** (6 rendered frames), carrying on from whichever loop frame was showing. Then the hood drops and the clasp glints ([56](56-dachshund-mascot.md) "Hood falls"). |
 | Reduce-motion | Nothing moves but the growth: the loop's first frame only, and no settle. At the end, one still at full length, and the glint becomes a fade. |
@@ -54,5 +54,3 @@ sausage/
   render scripts (ADR 0010).
 - The hood drop and clasp glint after the settle (doc 56 "Hood falls").
 - The kept-length snap-back after the session (doc 56's live stretch) needs the length model.
-- On a phone the body images are squeezed to the narrower track, so the slither's waves sit
-  closer together. Render a phone set if that reads badly.

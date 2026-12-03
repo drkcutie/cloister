@@ -15,4 +15,6 @@ object SausageLayout {
     const val REAR_W = 84f
     const val REAR_JOIN = 37f
     const val MIN_DOG = 231f
+    const val BODY_W_FIRST = 96f
+    const val BODY_W_LAST = 1625f
 }

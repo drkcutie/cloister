@@ -83,6 +83,7 @@ pub fn render(
             d.child(
                 div().flex().child(ui::press(
                     Button::new("begin")
+                        .cursor_pointer()
                         .primary()
                         .on_hover(MainView::cat_watches(cx))
                         .h(space::TARGET)
@@ -237,8 +238,6 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
         .items_baseline()
         .justify_between()
         .pb(space::S3)
-        .border_b_1()
-        .border_color(p.line)
         .child(Type::Heading.apply(div()).child(plan.heading.clone()))
         .when(editable && empty.is_none(), |d| {
             d.child(Button::new("edit-plan").link().label("Edit plan").on_click(
@@ -249,7 +248,13 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
         .flex()
         .flex_col()
         .child(heading)
-        .children(plan.slots.iter().map(|s| slot_row(s, p)))
+        .when(!plan.slots.is_empty(), |d| {
+            d.child(
+                ui::grouped_list(p, plan.slots.iter().map(|s| slot_row(s, p)))
+                    .rounded(radius::CARD)
+                    .bg(p.surface),
+            )
+        })
         .children(empty.map(|line| {
             div()
                 .pt(space::S4)
@@ -261,6 +266,7 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 .when(editable, |d| {
                     d.child(ui::press(
                         Button::new("plan-today")
+                            .cursor_pointer()
                             .outline()
                             .h(space::TARGET)
                             .px(space::S6)
@@ -276,13 +282,8 @@ fn plan(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
 fn slot_row(s: &SlotRow, p: &Palette) -> Div {
     let done = s.progress == SlotProgress::Done;
     let ink = if done { p.ink_3 } else { p.ink };
-    div()
-        .min_h(space::TARGET)
+    ui::list_row()
         .py(space::S3)
-        .flex()
-        .gap(space::S4)
-        .border_b_1()
-        .border_color(p.line)
         .child(
             Type::Figure(14.)
                 .apply(div())
@@ -322,7 +323,7 @@ fn deep_tag(p: &Palette) -> Div {
         .flex_none()
         .h(px(22.))
         .px(space::S2)
-        .rounded(radius::CONTROL)
+        .rounded(radius::SMALL)
         .bg(depth(4))
         .text_color(ink_on_depth(4, p))
         .text_size(px(12.))

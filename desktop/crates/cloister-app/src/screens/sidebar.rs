@@ -17,7 +17,7 @@ use gpui_kit::*;
 
 use super::MainView;
 use crate::icons::Phosphor;
-use crate::theme::{space, PaletteExt, Type};
+use crate::theme::{radius, space, PaletteExt, Type};
 use crate::ui;
 
 /// The sidebar's width.
@@ -90,9 +90,11 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> A
                     .text_color(icon_color),
             )
             .active(entry.selected)
+            .cursor_pointer()
             .label_style(label)
             // 40 px rows (the component's own are 28): `min_h` holds over its fixed height.
             .min_h(px(40.))
+            .rounded(radius::NAV)
             .px(space::S3)
             .gap_x(space::S3)
             .text_size(px(15.))

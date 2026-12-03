@@ -161,13 +161,14 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                             .child("Nothing is waiting."),
                     )
                 })
-                .children(pending.into_iter().map(|line| {
-                    div()
-                        .py(space::S2)
-                        .border_b_1()
-                        .border_color(p.line)
-                        .child(Type::Body.apply(div()).child(line))
-                })),
+                .when(!pending.is_empty(), |d| {
+                    d.child(ui::grouped_list(
+                        &p,
+                        pending
+                            .into_iter()
+                            .map(|line| ui::list_row().child(Type::Body.apply(div()).child(line))),
+                    ))
+                }),
         )
 }
 

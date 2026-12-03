@@ -5,7 +5,8 @@ segment (marker) per animation: `idle`, `idle-calm`, `perk`, `hood-up` and so on
 `assets/dachshund/trace.py` traces the logo into flat-colour vector layers (`parts.svg`), and
 `assets/dachshund/build.py` (standard-library Python) animates them and writes the file. The
 script is the source: changing the dog means changing the script, not hand-editing the JSON.
-`just dachshund` rebuilds the file, tests it, and copies it to both apps.
+`just dachshund` rebuilds the file, tests it, and copies it to both apps. The step-by-step
+process, including how to add a segment, is in `assets/dachshund/README.md`.
 
 The app model's tested state table decides which segment plays, which loop, and which play
 once and then hand over (return → hood-up, hood-falls → idle). The Lottie file has no logic of

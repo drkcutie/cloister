@@ -113,7 +113,7 @@ fun DepthTrend(ratings: List<Int>) {
                 Modifier.width(24.dp).height((12 + r * 8).dp).background(Depth.all[(r - 1).coerceIn(0, 4)]),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                Text("$r", style = Type.label, color = if (r >= 3) Color.White else Depth.d5)
+                Text("$r", style = Type.label, color = Depth.inkOn(r, LocalColors.current))
             }
         }
     }

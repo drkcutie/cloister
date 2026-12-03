@@ -97,7 +97,7 @@ _Avoid_: Overdue ritual, skipped ritual
 ### Reflection
 
 **Loose Ends**:
-A running list of open tasks and commitments, captured during the **Shutdown Ritual** so they stay out of your head overnight.
+A running list of open tasks and commitments, captured whenever they come up and reviewed during the **Shutdown Ritual**, so they stay out of your head. Letting one go removes it from the list.
 _Avoid_: Todo list, inbox, backlog
 
 **Intent**:

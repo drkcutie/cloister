@@ -81,22 +81,22 @@ fn hex(c: u32) -> Hsla {
 impl Palette {
     pub fn day() -> Self {
         Palette {
-            // Warm paper: cream pages, caramel-tinted lines (the dachshund's coat, ADR 0007).
+            // Warm paper: cream pages, caramel-tinted lines; ink is the logo's deep navy-teal outline.
             ground: hex(0xF4EEE4),
             surface: hex(0xFCF9F4),
             sunk: hex(0xEADFCF),
             line: hex(0xDCCFBD),
-            ink: hex(0x2A211B),
-            ink_2: hex(0x5E5146),
-            ink_3: hex(0x6B5D50),
+            ink: hex(0x022634),
+            ink_2: hex(0x3B5961),
+            ink_3: hex(0x4A646B),
             accent: depth(4),
             brass: hex(0x8C5222),
             brass_tint: hex(0xF1E2CC),
-            brass_on_deep: hex(0xE9B872),
+            brass_on_deep: hex(0xFED372),
             on_deep: hex(0xFCF9F4),
             art: Art {
-                fur: hex(0xB4824E),
-                fur_shade: hex(0x6E4A2A),
+                fur: hex(0xEFA966),
+                fur_shade: hex(0xB9773F),
                 cushion: hex(0xEADFCF),
                 sky: depth(1),
                 stone: hex(0xB9B3A6),
@@ -108,11 +108,11 @@ impl Palette {
             },
             side: Side {
                 ground: depth(5),
-                selected: hex(0x24504D),
+                selected: hex(0x095256),
                 ink: hex(0xF4EEE4),
-                ink_2: hex(0xC3D2CE),
-                gold: hex(0xE9B872),
-                line: hex(0x2C5552),
+                ink_2: hex(0xBFD9D3),
+                gold: hex(0xFED372),
+                line: hex(0x0E4A4E),
             },
         }
     }
@@ -120,37 +120,38 @@ impl Palette {
     /// Evening Lockdown and Rest Days. The app settles into it at Shutdown Time.
     pub fn night() -> Self {
         Palette {
-            ground: hex(0x0E1716),
-            surface: hex(0x15201F),
-            sunk: hex(0x1C2A29),
-            line: hex(0x2B3B39),
-            ink: hex(0xE4EAE7),
-            ink_2: hex(0xA9B7B3),
-            ink_3: hex(0xA9B7B3),
-            accent: hex(0x8FB8B2),
-            brass: hex(0xC9A968),
-            brass_tint: hex(0x2B3B39),
-            brass_on_deep: hex(0xC9A968),
-            on_deep: hex(0xE4EAE7),
+            ground: hex(0x071A1B),
+            surface: hex(0x0C2426),
+            sunk: hex(0x113032),
+            line: hex(0x1C4346),
+            ink: hex(0xE4EFEC),
+            ink_2: hex(0xA7C2BC),
+            ink_3: hex(0xA7C2BC),
+            accent: depth(2),
+            brass: hex(0xE8C66A),
+            brass_tint: hex(0x1C4346),
+            brass_on_deep: hex(0xE8C66A),
+            // Cream, not the night ink: E4EFEC on teal (Depth 3) is 4.0:1, this is 4.5:1.
+            on_deep: hex(0xFCF9F4),
             art: Art {
-                fur: hex(0xC7A27A),
-                fur_shade: hex(0x7A5A3C),
-                cushion: hex(0x2C3C3A),
-                sky: hex(0x0A1211),
+                fur: hex(0xD99A5E),
+                fur_shade: hex(0x9A6436),
+                cushion: hex(0x16393B),
+                sky: hex(0x04121A),
                 stone: hex(0x5E6B68),
                 wood: hex(0x5A4630),
                 leaf: depth(3),
                 water: depth(4),
-                flame: hex(0xC9A968),
+                flame: hex(0xE8C66A),
                 lamp_post: hex(0x5E6B68),
             },
             side: Side {
-                ground: hex(0x132B29),
-                selected: hex(0x1E3B38),
-                ink: hex(0xE4EAE7),
-                ink_2: hex(0xA9B7B3),
-                gold: hex(0xC9A968),
-                line: hex(0x24403D),
+                ground: hex(0x05282A),
+                selected: hex(0x0B3B3E),
+                ink: hex(0xE4EFEC),
+                ink_2: hex(0xA7C2BC),
+                gold: hex(0xE8C66A),
+                line: hex(0x134447),
             },
         }
     }
@@ -226,23 +227,24 @@ impl Palette {
     }
 }
 
-/// The depth ramp: one hue, five depths. Also the Depth Rating scale.
+/// The depth ramp: one hue, five depths. Also the Depth Rating scale. Built on the brand's
+/// three official colours: seagrass `#5AAA95` (2), teal `#087F8C` (3) and dark teal `#095256` (4).
 /// 1 selected rows and tints, 2 shallow fill, 3 focus ring, 4 commit actions and Deep Hours,
 /// 5 hero bands and the committed state.
 pub fn depth(level: u8) -> Hsla {
     hex(match level {
-        1 => 0xC9D9D6,
-        2 => 0x94B3AF,
-        3 => 0x4A7A76,
-        4 => 0x2F5F5E,
-        _ => 0x123837,
+        1 => 0xCFE6E0,
+        2 => 0x5AAA95,
+        3 => 0x087F8C,
+        4 => 0x095256,
+        _ => 0x063B3E,
     })
 }
 
 /// Ink on a depth swatch: dark on 1 and 2, light on 3 to 5 (WCAG AA either way).
 pub fn ink_on_depth(level: u8, palette: &Palette) -> Hsla {
     if level <= 2 {
-        hex(0x17211F)
+        hex(0x022634)
     } else {
         palette.on_deep
     }
@@ -264,15 +266,20 @@ pub mod space {
     pub const TARGET: Pixels = px(48.);
 }
 
-/// Corner radii. No pills or circles.
+/// Corner radii: soft containers, no pills or circles (ADR 0009). Something nested inside a
+/// card takes the next radius down, so inner corners stay half the outer.
 pub mod radius {
     use gpui_kit::{px, Pixels};
     /// Bands and the Depth Rating.
     pub const NONE: Pixels = px(0.);
-    /// Buttons, fields, tags.
-    pub const CONTROL: Pixels = px(2.);
-    /// Cards and panels.
-    pub const CARD: Pixels = px(4.);
+    /// Check boxes and other square controls of 24px or less, so they stay squares.
+    pub const SMALL: Pixels = px(4.);
+    /// Buttons, fields, tags, notices, and anything nested inside a card.
+    pub const CONTROL: Pixels = px(8.);
+    /// Sidebar rows: a selected row is a soft block, like a control.
+    pub const NAV: Pixels = px(8.);
+    /// Cards, panels and list containers.
+    pub const CARD: Pixels = px(16.);
 }
 
 /// Motion. Timers tick with no animation. Controls move only to answer the pointer (a press

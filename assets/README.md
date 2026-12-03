@@ -15,6 +15,8 @@ Master art shared by every Cloister app. The apps ship smaller copies made from 
 
 ## Rebuild the dachshund
 
+How the animations are made, step by step, and how to add one: **[`dachshund/README.md`](dachshund/README.md)**.
+
 ```
 just dachshund         # build.py, its tests, then copies into both apps
 just dachshund-trace   # re-trace the logo first (needs numpy, scipy, Pillow, OpenCV)

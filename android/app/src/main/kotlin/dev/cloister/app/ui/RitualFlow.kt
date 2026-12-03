@@ -217,19 +217,17 @@ private fun LooseEndsStep(state: State, now: Instant, sending: Boolean, send: (C
         text = ""
     }
     val due = Rituals.ritual(state, now)?.dueAt
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (l in state.looseEnds) {
-            Row(
-                Modifier.fillMaxWidth().background(c.surface).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(l.text, style = Type.body, color = c.ink)
-                    if (due != null && !l.capturedAt.isBefore(due)) Text("Captured tonight", style = Type.label, color = c.ink2)
-                }
-                TextAction("Close") { send(Command.CloseLooseEnd(l.id)) }
+    if (state.looseEnds.isNotEmpty()) GroupedList(state.looseEnds) { l ->
+        Row(
+            Modifier.fillMaxWidth().padding(ListRowPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(l.text, style = Type.body, color = c.ink)
+                if (due != null && !l.capturedAt.isBefore(due)) Text("Captured tonight", style = Type.label, color = c.ink2)
             }
+            TextAction("Close") { send(Command.CloseLooseEnd(l.id)) }
         }
     }
 }
@@ -281,18 +279,16 @@ private fun DraftStep(state: State, now: Instant) {
 @Composable
 private fun SlotList(slots: List<EditSlot>) {
     val c = LocalColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (s in slots) {
-            Row(
-                Modifier.fillMaxWidth().background(if (s.deep) Depth.d1 else c.surface).padding(12.dp)
-                    .semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${Copy.clock(s.start)}–${Copy.clock(s.end)}", style = Type.figure, color = if (s.deep) Depth.d5 else c.ink2)
-                Text(s.label, style = Type.body, color = if (s.deep) Depth.d5 else c.ink, modifier = Modifier.weight(1f))
-                if (s.deep) Tag("Deep")
-            }
+    if (slots.isNotEmpty()) GroupedList(slots) { s ->
+        Row(
+            Modifier.fillMaxWidth().background(if (s.deep) Depth.d1 else c.surface).padding(ListRowPadding)
+                .semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${Copy.clock(s.start)}–${Copy.clock(s.end)}", style = Type.figure, color = if (s.deep) Depth.d5 else c.ink2)
+            Text(s.label, style = Type.body, color = if (s.deep) Depth.d5 else c.ink, modifier = Modifier.weight(1f))
+            if (s.deep) Tag("Deep")
         }
     }
 }
@@ -321,19 +317,17 @@ private fun PlanStep(state: State, now: Instant, sending: Boolean, send: (Comman
         "${Copy.clock(bounds.start)} to ${Copy.clock(bounds.end)}. At least one deep Slot. Planned Deep Minutes: ${Copy.minutes(deepMinutes)}.",
         style = Type.detail, color = c.ink2,
     )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        slots.forEachIndexed { i, s ->
-            val chosen = i == selected
-            Row(
-                Modifier.fillMaxWidth().background(if (s.deep) Depth.d1 else c.surface)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Choice("${Copy.clock(s.start)}–${Copy.clock(s.end)}", chosen) { selected = i }
-                Text(s.label, style = Type.body, color = if (s.deep) Depth.d5 else c.ink, modifier = Modifier.weight(1f))
-                if (s.deep) Tag("Deep")
-            }
+    if (slots.isNotEmpty()) GroupedList(slots.withIndex().toList()) { (i, s) ->
+        val chosen = i == selected
+        Row(
+            Modifier.fillMaxWidth().background(if (s.deep) Depth.d1 else c.surface)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Choice("${Copy.clock(s.start)}–${Copy.clock(s.end)}", chosen) { selected = i }
+            Text(s.label, style = Type.body, color = if (s.deep) Depth.d5 else c.ink, modifier = Modifier.weight(1f))
+            if (s.deep) Tag("Deep")
         }
     }
     val s = slots.getOrNull(selected) ?: return

@@ -8,20 +8,21 @@ use gpui_kit::*;
 
 use crate::theme::{depth, motion, radius, space, Palette, Type};
 
-static APP_ICON: LazyLock<Arc<Image>> = LazyLock::new(|| {
+static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| {
     Arc::new(Image::from_bytes(
-        ImageFormat::Svg,
-        include_bytes!("../assets/logo/app-icon.svg").to_vec(),
+        ImageFormat::Png,
+        include_bytes!("../assets/logo/logo-mark-256.png").to_vec(),
     ))
 });
 
-/// The app icon (the "archway of light" on its dark tile) with the wordmark.
+/// The logo (the dachshund in its teal cloak, cut out of its tile so it sits straight on the
+/// panel; its cream sticker outline carries it on any ground) with the wordmark.
 pub fn wordmark(p: &Palette, size: f32) -> Div {
     div()
         .flex()
         .items_center()
         .gap(px(10.))
-        .child(img(APP_ICON.clone()).size(px(30.)).flex_none())
+        .child(img(LOGO.clone()).size(px(30.)).flex_none())
         .child(
             Type::Title
                 .apply(div())
@@ -46,8 +47,7 @@ pub fn card(p: &Palette, step: &str, heading: &str) -> Div {
         .flex()
         .flex_col()
         .gap(space::S3)
-        .px(space::S6)
-        .py(px(22.))
+        .p(space::S6)
         .bg(p.surface)
         .border_1()
         .border_color(p.line)
@@ -72,11 +72,12 @@ pub fn card(p: &Palette, step: &str, heading: &str) -> Div {
         )
 }
 
-/// A notice: sunk for what is so, brass for what was recorded. Never an error style.
+/// A notice: a soft block, sunk for what is so, brass tint for what was recorded. Never an
+/// error style.
 pub fn notice(p: &Palette, n: &Notice) -> Div {
-    let (bg, rule) = match n.kind {
-        NoticeKind::WhatIsSo => (p.sunk, p.line),
-        NoticeKind::Recorded => (p.brass_tint, p.brass),
+    let bg = match n.kind {
+        NoticeKind::WhatIsSo => p.sunk,
+        NoticeKind::Recorded => p.brass_tint,
     };
     div()
         .flex()
@@ -85,8 +86,6 @@ pub fn notice(p: &Palette, n: &Notice) -> Div {
         .px(space::S4)
         .py(space::S3)
         .bg(bg)
-        .border_l_2()
-        .border_color(rule)
         .rounded(radius::CONTROL)
         .child(
             Type::Body
@@ -117,7 +116,7 @@ pub fn status(p: &Palette, word: impl Into<SharedString>, on: bool) -> Div {
         )
 }
 
-/// A tag (Deep, Quit-Social Block, ...): a label in a cut-corner box, tone and a line.
+/// A tag (Deep, Quit-Social Block, ...): a label in a soft box (never a pill), tone and a line.
 pub fn tag(p: &Palette, text: &str) -> Div {
     Type::Label
         .apply(div())
@@ -126,9 +125,39 @@ pub fn tag(p: &Palette, text: &str) -> Div {
         .bg(p.brass_tint)
         .border_1()
         .border_color(p.brass)
-        .rounded(radius::CONTROL)
+        .rounded(radius::SMALL)
         .text_color(p.ink)
         .child(text.to_string())
+}
+
+/// A grouped list: one rounded container with a hairline between rows (build each row with
+/// [`list_row`]). Inside a card it takes the inner radius; one standing on the page ground
+/// is a container itself, so give it `.rounded(radius::CARD).bg(p.surface)`.
+pub fn grouped_list(p: &Palette, rows: impl IntoIterator<Item = impl IntoElement>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .border_1()
+        .border_color(p.line)
+        .rounded(radius::CONTROL)
+        .overflow_hidden()
+        .children(rows.into_iter().enumerate().map(|(i, row)| {
+            div()
+                .when(i > 0, |d| d.border_t_1().border_color(p.line))
+                .child(row)
+        }))
+}
+
+/// A row of a [`grouped_list`]: inset 16px, at least a click target tall, its content spread
+/// across. A row that answers the pointer paints its own hover across the full width.
+pub fn list_row() -> Div {
+    div()
+        .min_h(space::TARGET)
+        .px(space::S4)
+        .flex()
+        .justify_between()
+        .items_center()
+        .gap(space::S4)
 }
 
 /// A square check box drawn with tone and a line (no circles, no pills).
@@ -139,7 +168,7 @@ pub fn check_square(p: &Palette, checked: bool) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(radius::CONTROL)
+        .rounded(radius::SMALL)
         .border_1()
         .border_color(if checked { depth(4) } else { p.ink_3 })
         .when(checked, |d| {

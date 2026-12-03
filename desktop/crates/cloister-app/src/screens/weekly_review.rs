@@ -171,13 +171,10 @@ pub fn scoreboard(p: &Palette, board: &Scoreboard) -> Div {
                 )
         }));
     let records = board.records.iter().map(|r| {
-        div()
-            .flex()
-            .items_center()
+        ui::list_row()
+            .justify_start()
             .gap(space::S3)
             .py(space::S2)
-            .border_b_1()
-            .border_color(p.line)
             .child(ui::tag(p, r.tag))
             .child(Type::Body.apply(div()).child(r.text.clone()))
     });
@@ -216,6 +213,8 @@ pub fn scoreboard(p: &Palette, board: &Scoreboard) -> Div {
                             .child("No Missed Ritual, Shutdown Delay or Breach this week."),
                     )
                 })
-                .children(records),
+                .when(!board.records.is_empty(), |d| {
+                    d.child(ui::grouped_list(p, records))
+                }),
         )
 }

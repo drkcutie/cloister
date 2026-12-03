@@ -34,6 +34,8 @@ ADR 0006.
 
 ## States and animations
 
+How to make one: `assets/dachshund/README.md`.
+
 Each is a named segment in `dachshund.json` (ADR 0008). The app model's state table picks the
 segment; a state whose segment isn't made yet shows the still first frame of `idle`.
 

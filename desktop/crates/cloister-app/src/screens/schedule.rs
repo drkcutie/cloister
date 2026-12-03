@@ -440,6 +440,7 @@ fn grid(
         let add = (!day.rest_day && this.device.is_some()).then(|| {
             ui::press(
                 Button::new(SharedString::from(format!("add-{d}")))
+                    .cursor_pointer()
                     .ghost()
                     .small()
                     .label("Add a Slot")
@@ -485,6 +486,7 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
         let entity = entity.clone();
         ui::press(
             Button::new(id)
+                .cursor_pointer()
                 .outline()
                 .label(text)
                 .on_click(move |_, _, cx| {
@@ -499,6 +501,7 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
         .gap(space::S3)
         .child(
             Checkbox::new("week-slot-deep")
+                .cursor_pointer()
                 .checked(slot.deep)
                 .label("Deep")
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_deep(cx))),
@@ -587,13 +590,14 @@ fn applies(
                     .child("Nothing changed."),
             )
         })
-        .children(lines.into_iter().map(|line| {
-            div()
-                .py(space::S2)
-                .border_b_1()
-                .border_color(p.line)
-                .child(Type::Body.apply(div()).child(line))
-        }))
+        .when(!lines.is_empty(), |d| {
+            d.child(ui::grouped_list(
+                p,
+                lines
+                    .into_iter()
+                    .map(|line| ui::list_row().child(Type::Body.apply(div()).child(line))),
+            ))
+        })
         .child(
             Type::Label
                 .apply(div())
@@ -609,6 +613,7 @@ fn applies(
                     .large()
                     .label("Save Schedule")
                     .disabled(!enabled)
+                    .when(enabled, |b| b.cursor_pointer())
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx))))
                     .enabled(enabled),
             ),

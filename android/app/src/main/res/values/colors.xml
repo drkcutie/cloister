@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ground">#EEF0EE</color>
-    <color name="depth5">#123837</color>
+    <color name="ground">#F4EEE4</color>
+    <color name="depth5">#063B3E</color>
 </resources>

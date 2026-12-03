@@ -18,6 +18,9 @@ pub const REAR_W: f32 = 84.0;
 pub const REAR_JOIN: f32 = 37.0;
 /// The dog's length at 0%.
 pub const MIN_DOG: f32 = 231.0;
+/// The body's width at the first and last step; the steps between grow evenly.
+pub const BODY_W_FIRST: f32 = 96.0;
+pub const BODY_W_LAST: f32 = 1625.0;
 
 pub static HEAD: &[u8] = include_bytes!("../assets/dachshund/frames/sausage/head.png");
 pub static WAG: [&[u8]; WAG_FRAMES] = [include_bytes!("../assets/dachshund/frames/sausage/tail/wag-01.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-02.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-03.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-04.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-05.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-06.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-07.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-08.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-09.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-10.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-11.png"), include_bytes!("../assets/dachshund/frames/sausage/tail/wag-12.png")];

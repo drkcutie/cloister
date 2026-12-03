@@ -312,7 +312,7 @@ private fun BlocklistSection(
     onMoveTo: (String) -> Unit,
 ) {
     val c = LocalColors.current
-    Column(Modifier.fillMaxWidth().background(c.surface).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Panel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(list.title, style = Type.heading, color = c.ink, modifier = Modifier.weight(1f))
             if (list.switchingOff != null) Tag(BlocklistsPage.SWITCHING_OFF, c.brassTint, c.ink)
@@ -323,19 +323,21 @@ private fun BlocklistSection(
             TextAction(if (list.on) "Switch off" else "Switch on") { onSwitch(!list.on) }
         }
         val entries = list.domains.map { EntryKind.Domain to it } + list.apps.map { EntryKind.App to it }
-        for ((kind, e) in entries) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(shown(kind, e.entry), style = Type.detail, color = c.ink, modifier = Modifier.weight(1f))
-                if (e.pending != null) {
-                    Tag(BlocklistsPage.REMOVAL_PENDING, c.sunk, c.ink2)
-                } else {
-                    TextAction("Move") { onMove(kind, e.entry) }
-                    TextAction("Remove") { onRemove(kind, e.entry) }
+        if (entries.isNotEmpty()) GroupedList(entries, nested = true) { (kind, e) ->
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(shown(kind, e.entry), style = Type.detail, color = c.ink, modifier = Modifier.weight(1f))
+                    if (e.pending != null) {
+                        Tag(BlocklistsPage.REMOVAL_PENDING, c.sunk, c.ink2)
+                    } else {
+                        TextAction("Move") { onMove(kind, e.entry) }
+                        TextAction("Remove") { onRemove(kind, e.entry) }
+                    }
                 }
-            }
-            if (moving?.first == list.id && moving.third == e.entry) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (to in all.filter { it.id != list.id }) Choice("To ${to.title}", chosen = false) { onMoveTo(to.id) }
+                if (moving?.first == list.id && moving.third == e.entry) {
+                    FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (to in all.filter { it.id != list.id }) Choice("To ${to.title}", chosen = false) { onMoveTo(to.id) }
+                    }
                 }
             }
         }

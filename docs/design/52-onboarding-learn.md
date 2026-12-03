@@ -56,8 +56,10 @@ is a question, and there is nothing to illustrate yet.
 
 - Rows: each row is gpui-kit's `Checkbox` (its tick themed from the palette; the title and
   examples are its children, so the whole row is the click and keyboard target, at least
-  `space::TARGET` high). 1 px `line` bottom rule, title `Body` semibold, examples `Label`
-  `ink_2` ("… and more"). A ticked row's ground is `depth(1)`, corners `radius::CONTROL`.
+  `space::TARGET` high). The rows are one grouped list (`ui::grouped_list`, ADR 0009) on the
+  page ground: `surface`, `radius::CARD`, a 1 px `line` between rows, rows inset 16 px. Title
+  `Body` semibold, examples `Label` `ink_2` ("… and more"). A ticked row's ground is
+  `depth(1)`, edge to edge.
 - Nothing is ticked at first. Continue is disabled until one is: the Distraction List is never
   empty, and there is no skip.
 - The answers decide the Distraction Lists: ticked ones are on, unticked ones are switched off.
@@ -84,7 +86,7 @@ is a question, and there is nothing to illustrate yet.
 - "1 of 4" is honest numbering: the four steps are a sequence.
 - Text left-aligned and vertically centred in its pane.
 - The right pane is an illustrated surface (ADR 0006): `art` colours and round shapes allowed
-  there only. Controls stay cut-cornered.
+  there only. Controls keep soft corners and are never pills (ADR 0009).
 
 The four scenes (placeholder art, flat shapes like the Cat and the Garden pieces):
 

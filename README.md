@@ -69,6 +69,7 @@ Android, the backend and real installs are covered in [`android/README.md`](andr
 | `backend/` | Supabase project: schema, row-level security, the rules as triggers. See [`backend/README.md`](backend/README.md). |
 | `fixtures/rules/` | Shared JSON rule scenarios run by every rules engine. See [`fixtures/README.md`](fixtures/README.md). |
 | `shared/` | Data shared by every platform, such as the built-in Blocklists. |
+| `assets/` | Master art: the logo and the dachshund's animations. How they're made: [`assets/dachshund/README.md`](assets/dachshund/README.md). |
 | `scripts/` | Install scripts and root-only smoke tests. |
 
 ## Contributing

@@ -119,13 +119,19 @@ fn length(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
     let other = this.form.is_other();
     let presets = BeginForm::PRESETS.iter().map(|&m| {
         Button::new(SharedString::from(format!("preset-{m}")))
+            .cursor_pointer()
             .label(format!("{m}m"))
             .selected(this.form.length == Length::Preset(m))
     });
     let group = ButtonGroup::new("length")
         .outline()
         .children(presets)
-        .child(Button::new("length-other").label("Other").selected(other))
+        .child(
+            Button::new("length-other")
+                .cursor_pointer()
+                .label("Other")
+                .selected(other),
+        )
         .on_click(cx.listener(|this, clicked: &Vec<usize>, window, cx| {
             match clicked.first().copied() {
                 Some(i) if i < BeginForm::PRESETS.len() => {
@@ -177,6 +183,7 @@ fn length(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 .rounded(radius::CONTROL)
                 .child(
                     Checkbox::new("confirm-long")
+                        .cursor_pointer()
                         .checked(this.form.long_confirmed)
                         .label("Over 4 hours. I understand this Block can't be undone.")
                         .on_click(cx.listener(|this, checked: &bool, _, cx| {
@@ -197,6 +204,7 @@ fn deep_switch(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> 
         .gap(space::S1)
         .child(
             Switch::new("deep")
+                .cursor_pointer()
                 .checked(on)
                 .label("Counts as deep work")
                 .on_click(cx.listener(|this, on: &bool, window, cx| {
@@ -280,12 +288,16 @@ fn extras(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 .border_color(p.line)
                 .rounded(radius::CONTROL)
                 .child(Type::Body.apply(div()).text_size(px(15.)).child(shown))
-                .child(ui::press(Button::new(id).ghost().label("Remove").on_click(
-                    cx.listener(move |this, _, _, cx| {
-                        this.form.remove_extra(kind, &entry);
-                        cx.notify();
-                    }),
-                )))
+                .child(ui::press(
+                    Button::new(id)
+                        .ghost()
+                        .cursor_pointer()
+                        .label("Remove")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.form.remove_extra(kind, &entry);
+                            cx.notify();
+                        })),
+                ))
         })
         .collect::<Vec<_>>();
     div()
@@ -318,6 +330,7 @@ fn extras(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 )
                 .child(ui::press(
                     Button::new("add-extra-site")
+                        .cursor_pointer()
                         .outline()
                         .label("Add site")
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -326,6 +339,7 @@ fn extras(this: &mut MainView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                 ))
                 .child(ui::press(
                     Button::new("add-extra-app")
+                        .cursor_pointer()
                         .outline()
                         .label("Add app")
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -376,6 +390,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
         return section.child(
             div().flex().child(ui::press(
                 Button::new("quit-social")
+                    .cursor_pointer()
                     .outline()
                     .label("Start a Quit-Social Block")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -396,6 +411,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
                 .gap(space::S2)
                 .child(ui::press(
                     Button::new("quit-social-commit")
+                        .cursor_pointer()
                         .primary()
                         .label("Begin the Quit-Social Block")
                         .on_click(cx.listener(|this, _, _, cx| {
@@ -405,6 +421,7 @@ fn quit_social(this: &mut MainView, view: &View, p: &Palette, cx: &mut Context<M
                 ))
                 .child(ui::press(
                     Button::new("quit-social-not-now")
+                        .cursor_pointer()
                         .outline()
                         .label("Not now")
                         .on_click(cx.listener(|this, _, _, cx| {
