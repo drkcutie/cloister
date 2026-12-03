@@ -300,9 +300,7 @@ impl<E: Enforcer> Today<E> {
                     || workday(state, date, now) == Workday::RestDay,
                 after_shutdown,
                 ritual_done: ritual == Some(RitualLink::Completed),
-                next_start: next_workday_start(state, now)
-                    .or(ended.as_ref().and_then(|e| e.next_workday_start))
-                    .map(|t| clock(t, &zone)),
+                next_start: next_start.map(|t| clock(t, &zone)),
                 next_deep: (!after_shutdown)
                     .then(|| next_deep_slot(state, date, now))
                     .flatten(),
