@@ -114,11 +114,7 @@ pub fn time_of_day(minute: i64, cycle: HourCycle) -> String {
     match cycle {
         HourCycle::TwentyFour => format!("{h:02}:{m:02}"),
         HourCycle::Twelve => {
-            let half = if h < 12 { "AM" } else { "PM" };
-            let h = match h % 12 {
-                0 => 12,
-                h => h,
-            };
+            let (h, half) = twelve_hour(h);
             format!("{h}:{m:02} {half}")
         }
     }
@@ -130,13 +126,18 @@ pub fn hour_mark(minute: i64, cycle: HourCycle) -> String {
     match cycle {
         HourCycle::TwentyFour => format!("{h:02}"),
         HourCycle::Twelve => {
-            let half = if h < 12 { "AM" } else { "PM" };
-            let h = match h % 12 {
-                0 => 12,
-                h => h,
-            };
+            let (h, half) = twelve_hour(h);
             format!("{h} {half}")
         }
+    }
+}
+
+/// Hour `h` (0 to 23) on a 12-hour clock: 0 is 12 AM, 13 is 1 PM.
+fn twelve_hour(h: i64) -> (i64, &'static str) {
+    let half = if h < 12 { "AM" } else { "PM" };
+    match h % 12 {
+        0 => (12, half),
+        h => (h, half),
     }
 }
 
