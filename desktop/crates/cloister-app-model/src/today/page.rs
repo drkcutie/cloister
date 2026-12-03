@@ -22,7 +22,7 @@ use cloister_sync::CloisterView;
 
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
-use crate::format::{clock, hours, Zone};
+use crate::format::{clock, hours, span, Zone};
 use crate::notice::Notice;
 use crate::scoreboard::deep_hours_figure;
 
@@ -111,7 +111,7 @@ pub struct PlanView {
 /// One Slot of a plan on Today.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SlotRow {
-    /// "09:00 – 10:30".
+    /// "9:00 – 10:30 AM", as Up next writes it.
     pub time: String,
     /// The label, or "Unlabelled".
     pub label: String,
@@ -418,7 +418,7 @@ fn plan_view(
                 SlotProgress::Ahead
             };
             SlotRow {
-                time: format!("{} – {}", clock(s.starts_at, zone), clock(s.ends_at, zone)),
+                time: span(s.starts_at, s.ends_at, zone),
                 label: if s.label.trim().is_empty() {
                     "Unlabelled".into()
                 } else {

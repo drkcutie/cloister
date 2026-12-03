@@ -7,7 +7,7 @@ use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_core::DayPlan;
 
 use super::{RitualLink, ShutdownCountdown};
-use crate::format::{clock, hours, Zone};
+use crate::format::{clock, hours, span, Zone};
 
 /// What Up next shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -154,17 +154,6 @@ fn label(label: &str) -> String {
     } else {
         label.to_string()
     }
-}
-
-/// "1:00 – 3:00 PM": the shared AM or PM said once. "13:00 – 15:00" in 24-hour time.
-fn span(from: DateTime<Utc>, to: DateTime<Utc>, zone: &Zone) -> String {
-    let (a, b) = (clock(from, zone), clock(to, zone));
-    for half in [" AM", " PM"] {
-        if a.ends_with(half) && b.ends_with(half) {
-            return format!("{} – {b}", a.trim_end_matches(half));
-        }
-    }
-    format!("{a} – {b}")
 }
 
 /// "2h", "1h 30m", "45m": a Slot's length.

@@ -140,6 +140,18 @@ pub fn hour_mark(minute: i64, cycle: HourCycle) -> String {
     }
 }
 
+/// "1:00 – 3:00 PM": from `from` to `to` in `zone`, the shared AM or PM said once.
+/// "13:00 – 15:00" in 24-hour time.
+pub fn span(from: DateTime<Utc>, to: DateTime<Utc>, zone: &Zone) -> String {
+    let (a, b) = (clock(from, zone), clock(to, zone));
+    for half in [" AM", " PM"] {
+        if a.ends_with(half) && b.ends_with(half) {
+            return format!("{} – {b}", a.trim_end_matches(half));
+        }
+    }
+    format!("{a} – {b}")
+}
+
 /// A stored "17:30" (Workday Start, Shutdown Time, a Slot's edge) as this Device writes
 /// times. Anything that isn't a time is shown as it is.
 pub fn hhmm_text(hhmm: &str) -> String {

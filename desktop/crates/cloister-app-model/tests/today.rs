@@ -220,7 +220,10 @@ fn during_the_workday_today_shows_todays_plan_to_edit() {
 
     let rows = &page.plan.slots;
     assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].time, "9:00 AM – 10:30 AM");
+    // As Up next writes a Slot's time: the shared AM or PM said once.
+    assert_eq!(rows[0].time, "9:00 – 10:30 AM");
+    assert_eq!(rows[1].time, "11:00 AM – 12:00 PM");
+    assert_eq!(rows[2].time, "2:00 – 4:00 PM");
     assert_eq!(rows[0].label, "Draft the methods section");
     assert_eq!(rows[0].progress, SlotProgress::UnderWay);
     assert_eq!(rows[0].note.as_deref(), Some("Deep Session under way."));
