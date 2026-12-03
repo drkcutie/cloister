@@ -12,7 +12,7 @@ use cloister_core::{
     State, Workday,
 };
 
-use super::{Today, View, WorkdayEnded};
+use super::{Info, Today, View, WorkdayEnded};
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
 use crate::format::{clock, hours, Zone};
@@ -36,12 +36,10 @@ pub struct TodayPage {
     pub title: String,
     /// Today's plan to edit, or after Shutdown Time the next Workday's, read-only.
     pub plan: PlanView,
-    /// Deep Hours today against today's Planned Deep Minutes.
-    pub today: DeepHoursFigure,
-    /// Deep Hours this week against the week's Planned Deep Minutes.
-    pub week: DeepHoursFigure,
-    /// "Shutdown Time in 2h 15m, at 17:00." until then, on a Workday.
-    pub shutdown: Option<String>,
+    /// The Deep Hours tile: today only (the week's total lives in the graph tile).
+    pub deep_hours: DeepHoursTile,
+    /// Under the day line's end, until then, on a Workday: "Shutdown Time ⓘ 17:00 · in 2h 15m".
+    pub shutdown: Option<ShutdownCountdown>,
     /// Set during Evening Lockdown and on Rest Days (as the service sees it).
     pub ended: Option<WorkdayEnded>,
     /// After Shutdown Time: the way into the Shutdown Ritual, or that it's done.
@@ -50,6 +48,21 @@ pub struct TodayPage {
     pub streak: Option<String>,
     /// Only what is wrong, most serious first. Empty on a calm day.
     pub warnings: Vec<Warning>,
+}
+
+/// The time left until Shutdown Time (or, after a Shutdown Delay, the Shutdown Ritual).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShutdownCountdown {
+    /// "Shutdown Time", or "Shutdown Ritual" after a Shutdown Delay.
+    pub term: &'static str,
+    /// The ⓘ beside the term, when it has one.
+    pub info: Option<Info>,
+    /// "17:00".
+    pub at: String,
+    /// "in 2h 15m".
+    pub left: String,
+    /// "after today's Shutdown Delay", when there was one.
+    pub note: Option<&'static str>,
 }
 
 /// A Day Plan as Today shows it.
@@ -93,9 +106,11 @@ pub enum SlotProgress {
     Done,
 }
 
-/// "1.5" and "of 3 Deep Hours planned today". No percentages.
+/// The Deep Hours tile: "Deep Hours today ⓘ", one big "1.5", "of 3 planned". No percentages.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeepHoursFigure {
+pub struct DeepHoursTile {
+    pub title: &'static str,
+    pub info: Info,
     pub figure: String,
     pub against: String,
 }
@@ -177,11 +192,16 @@ impl<E: Enforcer> Today<E> {
             .map(|due| {
                 let delayed =
                     matches!(workday(state, date, now), Workday::Bounds(_, s) if s != due);
-                let (left, at) = (hours(due - now), clock(due, &zone));
-                if delayed {
-                    format!("Shutdown Ritual in {left}, at {at}, after today's Shutdown Delay.")
-                } else {
-                    format!("Shutdown Time in {left}, at {at}.")
+                ShutdownCountdown {
+                    term: if delayed {
+                        "Shutdown Ritual"
+                    } else {
+                        "Shutdown Time"
+                    },
+                    info: (!delayed).then_some(Info::ShutdownTime),
+                    at: clock(due, &zone),
+                    left: format!("in {}", hours(due - now)),
+                    note: delayed.then_some("after today's Shutdown Delay"),
                 }
             });
 
@@ -192,32 +212,19 @@ impl<E: Enforcer> Today<E> {
         };
 
         let planned_today = planned_minutes(state, date, now);
-        let week_start = zone.date(zone.week_start(now));
-        let planned_week: i64 = (0..7)
-            .map(|n| planned_minutes(state, week_start + Duration::days(n), now))
-            .sum();
 
         TodayPage {
             date,
             title: date.format("%A %-d %B").to_string(),
             plan,
-            today: DeepHoursFigure {
+            deep_hours: DeepHoursTile {
+                title: "Deep Hours today",
+                info: Info::DeepHours,
                 figure: deep_hours_figure(view.deep_hours_today.num_minutes()),
                 against: if planned_today > 0 {
-                    format!(
-                        "of {} Deep Hours planned today",
-                        deep_hours_figure(planned_today)
-                    )
+                    format!("of {} planned", deep_hours_figure(planned_today))
                 } else {
-                    "Deep Hours today, none planned".into()
-                },
-            },
-            week: DeepHoursFigure {
-                figure: deep_hours_figure(view.deep_hours_this_week.num_minutes()),
-                against: if planned_week > 0 {
-                    format!("of {} planned this week", deep_hours_figure(planned_week))
-                } else {
-                    "Deep Hours this week, none planned".into()
+                    "none planned".into()
                 },
             },
             shutdown,

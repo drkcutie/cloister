@@ -1,8 +1,10 @@
+mod info;
 mod page;
 
+pub use info::Info;
 pub use page::{
-    AccountStatus, DeepHoursFigure, PlanView, RitualLink, SlotProgress, SlotRow, TodayPage,
-    Warning, WarningKind,
+    AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
+    TodayPage, Warning, WarningKind,
 };
 
 use chrono::{DateTime, Duration, Utc};

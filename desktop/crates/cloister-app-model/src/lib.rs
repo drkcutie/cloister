@@ -84,7 +84,8 @@ pub use settings::{
 pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
-    AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,
-    SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
+    AccountStatus, ActiveSession, DeepHoursTile, Info, PlanView, RatingPrompt, RitualLink,
+    ShutdownCountdown, SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning,
+    WarningKind, WorkdayEnded,
 };
 pub use try_it::{TryIt, TryItPhase, TryItWords};

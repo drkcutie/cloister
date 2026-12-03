@@ -78,6 +78,8 @@ pub enum Icon {
     Plant,
     UsersThree,
     GearSix,
+    /// The ⓘ beside a term whose meaning shows on hover.
+    Info,
 }
 
 /// Phosphor's weights in use: Regular normally, Fill for what is selected.
@@ -88,13 +90,14 @@ pub enum IconWeight {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 6] = [
+    pub const ALL: [Icon; 7] = [
         Icon::Sun,
         Icon::CalendarDots,
         Icon::ChartBar,
         Icon::Plant,
         Icon::UsersThree,
         Icon::GearSix,
+        Icon::Info,
     ];
 
     /// Phosphor's name for it.
@@ -106,6 +109,7 @@ impl Icon {
             Icon::Plant => "plant",
             Icon::UsersThree => "users-three",
             Icon::GearSix => "gear-six",
+            Icon::Info => "info",
         }
     }
 
