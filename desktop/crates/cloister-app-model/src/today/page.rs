@@ -12,7 +12,8 @@ use cloister_core::{
     State, Workday,
 };
 
-use super::{Info, Today, View, WorkdayEnded};
+use super::up_next::up_next;
+use super::{Info, Today, UpNext, View, WorkdayEnded};
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
 use crate::format::{clock, hours, Zone};
@@ -36,6 +37,8 @@ pub struct TodayPage {
     pub title: String,
     /// Today's plan to edit, or after Shutdown Time the next Workday's, read-only.
     pub plan: PlanView,
+    /// What now, during the workday; None after Shutdown Time (Evening Lockdown, Rest Days).
+    pub up_next: Option<UpNext>,
     /// The Deep Hours tile: today only (the week's total lives in the graph tile).
     pub deep_hours: DeepHoursTile,
     /// Under the day line's end, until then, on a Workday: "Shutdown Time ⓘ 17:00 · in 2h 15m".
@@ -212,11 +215,20 @@ impl<E: Enforcer> Today<E> {
         };
 
         let planned_today = planned_minutes(state, date, now);
+        let up_next = (!after_shutdown).then(|| {
+            up_next(
+                plan_of(state, date, now).as_ref(),
+                shutdown.as_ref(),
+                now,
+                &zone,
+            )
+        });
 
         TodayPage {
             date,
             title: date.format("%A %-d %B").to_string(),
             plan,
+            up_next,
             deep_hours: DeepHoursTile {
                 title: "Deep Hours today",
                 info: Info::DeepHours,

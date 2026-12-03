@@ -7,7 +7,7 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, Info, PlanBackend, RitualLink, SlotProgress, Today, TodayPage,
+    AccountStatus, Enforcer, Info, PlanBackend, RitualLink, SlotProgress, Today, TodayPage, UpNext,
     WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
@@ -534,4 +534,94 @@ fn deep_hours_today_count_from_the_start_of_the_local_day() {
     let view = day.today().view(day.account.now);
     assert_eq!(view.deep_hours_today, Duration::minutes(30));
     assert_eq!(view.deep_hours_this_week, Duration::minutes(60));
+}
+
+#[test]
+fn up_next_is_the_next_deep_slot_counting_down_to_when_it_starts_on_its_own() {
+    let day = Day::at("2026-01-05T11:18:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("09:00", "11:00", "Deep work", true),
+            ("11:30", "12:00", "Email", false),
+            ("13:00", "15:00", "Draft the methods section", true),
+        ],
+    );
+    let up_next = day.page().up_next.expect("Up next during the workday");
+    assert_eq!(
+        up_next,
+        UpNext::DeepSlot {
+            label: "Draft the methods section".into(),
+            time: "1:00 – 3:00 PM · 2h".into(),
+            countdown: "1h 42m".into(),
+        }
+    );
+    assert_eq!(up_next.begin(), "Begin a Deep Session now");
+    assert!(!up_next.quiet_begin());
+    assert!(!up_next.plan_today());
+}
+
+#[test]
+fn with_no_deep_slot_left_up_next_is_the_next_slot_of_any_kind() {
+    let day = Day::at("2026-01-05T14:45:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("13:00", "14:30", "Draft the methods section", true),
+            ("15:30", "16:00", "Supervisor call", false),
+        ],
+    );
+    let up_next = day.page().up_next.expect("Up next during the workday");
+    assert_eq!(
+        up_next,
+        UpNext::Slot {
+            line: "Supervisor call · 3:30 PM · in 45m".into(),
+        }
+    );
+    assert_eq!(up_next.begin(), "Begin a Deep Session");
+    assert!(!up_next.quiet_begin());
+}
+
+#[test]
+fn with_nothing_left_today_up_next_is_shutdown_time_and_a_quieter_begin() {
+    let day = Day::at("2026-01-05T16:10:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[("13:00", "15:00", "Draft the methods section", true)],
+    );
+    let up_next = day.page().up_next.expect("Up next until Shutdown Time");
+    assert_eq!(
+        up_next,
+        UpNext::NothingLeft {
+            line: "Shutdown Time at 5:00 PM".into(),
+        }
+    );
+    assert_eq!(up_next.begin(), "Begin a Deep Session");
+    assert!(up_next.quiet_begin());
+    assert!(!up_next.plan_today());
+}
+
+#[test]
+fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
+    let page = Day::at("2026-01-05T10:00:00Z").page();
+    let up_next = page.up_next.clone().expect("Up next during the workday");
+    assert_eq!(up_next, UpNext::NothingPlanned);
+    assert_eq!(up_next.text(), "Plan today, or begin a Deep Session");
+    assert!(up_next.plan_today());
+    assert_eq!(up_next.begin(), "Begin a Deep Session");
+    assert_eq!(
+        page.plan.empty.as_deref(),
+        Some("Nothing is planned today.")
+    );
+    assert!(page.plan_today());
+}
+
+#[test]
+fn after_shutdown_time_there_is_no_up_next() {
+    let evening = Day::at("2026-01-05T17:30:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[("09:00", "11:00", "Deep work", true)],
+    );
+    assert_eq!(evening.page().up_next, None);
 }

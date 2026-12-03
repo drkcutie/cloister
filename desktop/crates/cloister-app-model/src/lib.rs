@@ -87,7 +87,7 @@ pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, DeepHoursTile, Info, PlanView, RatingPrompt, RitualLink,
-    ShutdownCountdown, SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning,
+    ShutdownCountdown, SlotProgress, SlotRow, Summary, Today, TodayPage, UpNext, View, Warning,
     WarningKind, WorkdayEnded,
 };
 pub use try_it::{TryIt, TryItPhase, TryItWords};
