@@ -7,8 +7,8 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, Info, NoticeKind, PlanBackend, RitualLink, SlotProgress, Today, TodayPage,
-    WarningKind, Zone,
+    AccountStatus, Enforcer, Info, NoticeKind, PlanBackend, RitualLink, SlotProgress, Today,
+    TodayPage, WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};

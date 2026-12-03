@@ -12,11 +12,12 @@
 //! everything; this only draws.
 //!
 //! Each tile is its own part (`up_next`, `plan`, `deep_hours`, ...), so a ticket adds or fills a
-//! tile without touching the others. Loose Ends, Biscuit and the graph have their places laid
-//! out here and are filled by their own tickets.
+//! tile without touching the others. Biscuit and the graph have their places laid out here and
+//! are filled by their own tickets.
 
 mod deep_hours;
 mod header;
+mod loose_ends;
 mod plan;
 mod tile;
 mod up_next;
@@ -104,8 +105,10 @@ pub fn render(
         })
         .when(!narrow, |d| d.flex_1().min_h_0())
         .child(place(up_next::render(view, page, &p, cx), &layout.up_next))
-        // Loose Ends: its own ticket fills this place.
-        .child(place(tile::reserved(&p), &layout.loose_ends))
+        .child(place(
+            loose_ends::render(&page.loose_ends, &p),
+            &layout.loose_ends,
+        ))
         .child(place(plan::render(&page.plan, &p, cx), &layout.plan))
         // Biscuit: its own ticket fills this place.
         .child(place(tile::reserved(&p), &layout.biscuit))
