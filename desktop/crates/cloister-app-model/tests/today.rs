@@ -213,13 +213,13 @@ fn during_the_workday_today_shows_todays_plan_to_edit() {
     assert!(!page.plan_today());
     assert_eq!(
         (page.plan.starts.as_str(), page.plan.ends.as_str()),
-        ("09:00", "17:00")
+        ("9:00 AM", "5:00 PM")
     );
     assert_eq!(page.plan.now_at, Some(1.0 / 8.0));
 
     let rows = &page.plan.slots;
     assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].time, "09:00 – 10:30");
+    assert_eq!(rows[0].time, "9:00 AM – 10:30 AM");
     assert_eq!(rows[0].label, "Draft the methods section");
     assert_eq!(rows[0].progress, SlotProgress::UnderWay);
     assert_eq!(rows[0].note.as_deref(), Some("Deep Session under way."));
@@ -248,7 +248,7 @@ fn deep_slots_say_they_start_their_deep_session_on_their_own() {
     assert_eq!(deep.progress, SlotProgress::Ahead);
     assert_eq!(
         deep.note.as_deref(),
-        Some("Starts its Deep Session at 09:00 on its own.")
+        Some("Starts its Deep Session at 9:00 AM on its own.")
     );
 
     let later = Day::at("2026-01-05T12:30:00Z").plan(
@@ -354,14 +354,14 @@ fn time_until_shutdown_time_counts_down_and_follows_a_shutdown_delay() {
     let day = Day::at("2026-01-05T14:45:00Z");
     assert_eq!(
         day.page().shutdown.as_deref(),
-        Some("Shutdown Time in 2h 15m, at 17:00.")
+        Some("Shutdown Time in 2h 15m, at 5:00 PM.")
     );
 
     let delayed =
         Day::at("2026-01-05T16:50:00Z").sent("2026-01-05T16:45:00Z", Command::UseShutdownDelay {});
     assert_eq!(
         delayed.page().shutdown.as_deref(),
-        Some("Shutdown Ritual in 40m, at 17:30, after today's Shutdown Delay.")
+        Some("Shutdown Ritual in 40m, at 5:30 PM, after today's Shutdown Delay.")
     );
 }
 
@@ -432,7 +432,7 @@ fn warnings_appear_only_when_something_is_wrong() {
     assert_eq!(warnings[0].kind, WarningKind::DepthRatingOwed);
     assert_eq!(
         warnings[0].text,
-        "A Depth Rating is owed for “Draft the methods section”, 09:00 – 09:45."
+        "A Depth Rating is owed for “Draft the methods section”, 9:00 AM – 9:45 AM."
     );
 
     let offline = Day::at("2026-01-05T10:00:00Z").page_with(AccountStatus {

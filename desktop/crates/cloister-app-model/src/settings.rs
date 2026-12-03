@@ -13,7 +13,7 @@ use cloister_core::{
 
 use crate::blocklists::when;
 use crate::day_plan::PlanBackend;
-use crate::format::{day, Zone};
+use crate::format::{day, hhmm_text, Zone};
 use crate::notice::Notice;
 use crate::ritual::DEFAULT_WEEKLY_TARGET;
 
@@ -222,13 +222,13 @@ pub fn pending_changes(state: &State, now: DateTime<Utc>, zone: &Zone) -> Vec<St
         if p.workday_start != in_force.workday_start {
             lines.push(format!(
                 "Workday Start {} takes effect {when}.",
-                p.workday_start
+                hhmm_text(&p.workday_start)
             ));
         }
         if p.shutdown_time != in_force.shutdown_time {
             lines.push(format!(
                 "Shutdown Time {} takes effect {when}.",
-                p.shutdown_time
+                hhmm_text(&p.shutdown_time)
             ));
         }
     }
@@ -261,6 +261,7 @@ pub enum SettingsField {
     ShutdownTime,
     TimeZone,
     DeepHoursTarget,
+    Clock,
     Blocklists,
     QuitSocialBlock,
     Friends,
@@ -293,7 +294,7 @@ impl SettingsSection {
     pub fn line(self) -> &'static str {
         match self {
             SettingsSection::Workday => {
-                "The shape of your day: your Workdays, when they start and end, and your weekly Deep Hours."
+                "The shape of your day: your Workdays, when they start and end, your weekly Deep Hours, and how this Device writes the time."
             }
             SettingsSection::Blocking => {
                 "What a Block blocks: the Blocklists, and the 30-day Quit-Social Block."
@@ -317,6 +318,7 @@ impl SettingsSection {
                 ShutdownTime,
                 TimeZone,
                 DeepHoursTarget,
+                Clock,
             ],
             SettingsSection::Blocking => &[Blocklists, QuitSocialBlock],
             SettingsSection::Cloister => &[Friends, GardenSharing],

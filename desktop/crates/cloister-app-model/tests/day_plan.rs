@@ -143,7 +143,7 @@ fn a_started_deep_session_is_locked_and_slots_stay_inside_the_workday() {
     editor.move_slot(0, 15);
     assert_eq!(
         editor.check(&backend).unwrap().text,
-        "Ends at 11:00. Can't be changed."
+        "Ends at 11:00 AM. Can't be changed."
     );
 }
 

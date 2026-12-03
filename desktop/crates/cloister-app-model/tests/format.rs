@@ -41,3 +41,49 @@ fn a_week_starts_at_its_mondays_local_midnight() {
         at("2026-09-07T03:00:00Z")
     );
 }
+
+mod hour_cycle {
+    //! 12-hour by default ("1:00 PM"); 24-hour ("13:00") when this Device asks for it.
+    use super::at;
+    use cloister_app_model::format::{
+        clock, clock_in, hhmm_text, set_hour_cycle, time_of_day, HourCycle, Zone,
+    };
+
+    #[test]
+    fn a_time_of_day_is_12_hour_with_am_or_pm() {
+        let twelve = |s| clock_in(at(s), &Zone::Utc, HourCycle::Twelve);
+        assert_eq!(twelve("2026-01-05T13:00:00Z"), "1:00 PM");
+        assert_eq!(twelve("2026-01-05T09:05:00Z"), "9:05 AM");
+        assert_eq!(twelve("2026-01-05T00:30:00Z"), "12:30 AM");
+        assert_eq!(twelve("2026-01-05T12:00:00Z"), "12:00 PM");
+    }
+
+    #[test]
+    fn a_time_of_day_is_24_hour_when_asked() {
+        let twentyfour = |s| clock_in(at(s), &Zone::Utc, HourCycle::TwentyFour);
+        assert_eq!(twentyfour("2026-01-05T13:00:00Z"), "13:00");
+        assert_eq!(twentyfour("2026-01-05T09:05:00Z"), "09:05");
+        assert_eq!(twentyfour("2026-01-05T00:30:00Z"), "00:30");
+    }
+
+    #[test]
+    fn a_minute_of_the_day_reads_the_same_way() {
+        assert_eq!(time_of_day(17 * 60, HourCycle::Twelve), "5:00 PM");
+        assert_eq!(time_of_day(9 * 60 + 30, HourCycle::TwentyFour), "09:30");
+        assert_eq!(time_of_day(24 * 60, HourCycle::Twelve), "12:00 AM");
+    }
+
+    /// The only test here that touches the app-wide choice, so none races it.
+    #[test]
+    fn every_clock_follows_this_devices_choice_and_starts_at_12_hour() {
+        let t = at("2026-01-05T13:00:00Z");
+        assert_eq!(clock(t, &Zone::Utc), "1:00 PM");
+        assert_eq!(hhmm_text("17:30"), "5:30 PM");
+        set_hour_cycle(HourCycle::TwentyFour);
+        assert_eq!(clock(t, &Zone::Utc), "13:00");
+        assert_eq!(hhmm_text("17:30"), "17:30");
+        set_hour_cycle(HourCycle::Twelve);
+        assert_eq!(clock(t, &Zone::Utc), "1:00 PM");
+        assert_eq!(hhmm_text("not a time"), "not a time");
+    }
+}

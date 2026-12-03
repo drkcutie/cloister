@@ -212,7 +212,7 @@ fn a_removal_shows_a_badge_and_is_listed_as_pending_until_tomorrow() {
         .unwrap();
     assert_eq!(
         notice.text,
-        "reddit.com leaves Forums. Takes effect tomorrow at 00:00."
+        "reddit.com leaves Forums. Takes effect tomorrow at 12:00 AM."
     );
     assert_eq!(notice.kind, NoticeKind::WhatIsSo);
     screen.opt_out("news").unwrap();
@@ -231,10 +231,10 @@ fn a_removal_shows_a_badge_and_is_listed_as_pending_until_tomorrow() {
     assert_eq!(
         pending,
         [
-            ("News is switched off.", "Takes effect tomorrow at 00:00."),
+            ("News is switched off.", "Takes effect tomorrow at 12:00 AM."),
             (
                 "reddit.com leaves Forums.",
-                "Takes effect tomorrow at 00:00."
+                "Takes effect tomorrow at 12:00 AM."
             ),
         ]
     );
@@ -302,7 +302,7 @@ fn moving_an_entry_adds_it_to_the_new_list_now_and_takes_it_off_the_old_one_tomo
         .unwrap();
     assert_eq!(
         notice.text,
-        "espn.com is in Work List from now. It leaves Social tomorrow at 00:00."
+        "espn.com is in Work List from now. It leaves Social tomorrow at 12:00 AM."
     );
     let view = screen.view();
     assert!(entries(&view.work).contains(&("espn.com", None)));
@@ -315,7 +315,7 @@ fn moving_an_entry_adds_it_to_the_new_list_now_and_takes_it_off_the_old_one_tomo
         .collect();
     assert_eq!(
         pending,
-        [("espn.com leaves Social.", "Takes effect tomorrow at 00:00.")]
+        [("espn.com leaves Social.", "Takes effect tomorrow at 12:00 AM.")]
     );
 
     // Moving onto a list it is already on is just the removal; to the same list, nothing.
@@ -335,12 +335,12 @@ fn asking_to_remove_or_switch_off_says_exactly_when_it_takes_effect() {
         .unwrap();
     assert_eq!(
         notice.text,
-        "reddit.com leaves Forums. Takes effect tomorrow at 00:00."
+        "reddit.com leaves Forums. Takes effect tomorrow at 12:00 AM."
     );
     let notice = screen.opt_out("news").unwrap();
     assert_eq!(
         notice.text,
-        "News is switched off. Takes effect tomorrow at 00:00."
+        "News is switched off. Takes effect tomorrow at 12:00 AM."
     );
 }
 
@@ -449,7 +449,7 @@ fn the_quit_social_block_is_a_tag_not_the_hero() {
     let notice = screen.start_quit_social().unwrap();
     assert_eq!(
         notice.text,
-        "Quit-Social Block started. Ends on Wed 4 Feb at 09:00."
+        "Quit-Social Block started. Ends on Wed 4 Feb at 9:00 AM."
     );
     assert_eq!(
         screen.view().quit_social_ends,
@@ -525,14 +525,14 @@ fn the_devices_screen_shows_each_device_and_this_ones_sync_state() {
     assert_eq!(
         rows,
         [
-            ("Studio Mac", "macOS", "Enforcing", true, "Seen at 08:59."),
+            ("Studio Mac", "macOS", "Enforcing", true, "Seen at 8:59 AM."),
             ("Pixel", "Android", "Offline", false, "Seen on Sat 3 Jan."),
             (
                 "Phone",
                 "Android",
                 "Enforcing with Hardcore Mode",
                 false,
-                "Seen at 08:59."
+                "Seen at 8:59 AM."
             ),
         ]
     );

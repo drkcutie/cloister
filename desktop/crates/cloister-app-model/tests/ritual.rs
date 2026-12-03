@@ -135,7 +135,7 @@ fn the_ritual_walks_its_five_steps_and_each_one_holds_until_done() {
     assert_eq!(done.kind, NoticeKind::Recorded);
     assert_eq!(
         done.text,
-        "Shutdown complete. Workday Start Tue 6 Jan, 09:00."
+        "Shutdown complete. Workday Start Tue 6 Jan, 9:00 AM."
     );
     assert_eq!(backend.ritual(), cloister_core::RitualScreen::Completed);
 }
@@ -153,7 +153,7 @@ fn a_gap_in_tomorrow_holds_the_plan_step() {
     }
     assert_eq!(
         flow.next(&backend).unwrap_err().text,
-        "Cover the whole Workday with Slots, 09:00 to 17:00."
+        "Cover the whole Workday with Slots, 9:00 AM to 5:00 PM."
     );
 }
 
@@ -198,7 +198,7 @@ fn the_review_shows_todays_sessions_and_deep_hours_this_week() {
     let review = RitualFlow::open(&backend, Zone::Utc).review(&backend);
     assert_eq!(review.sessions.len(), 2);
     assert_eq!(review.sessions[0].intent, "Deep work");
-    assert_eq!(review.sessions[0].time, "09:00–12:00");
+    assert_eq!(review.sessions[0].time, "9:00 AM–12:00 PM");
     assert_eq!(review.sessions[1].intent, "Fix the build");
     assert_eq!(review.sessions[1].depth_rating, Some(4));
     assert_eq!(review.deep_hours_this_week, Duration::minutes(210));
@@ -215,7 +215,7 @@ fn shutdown_warnings_come_at_15_and_5_minutes() {
     );
     let w = shutdown_warning(&state, at("2026-01-05T16:45:00Z"), &Zone::Utc).unwrap();
     assert_eq!(w.minutes, 15);
-    assert_eq!(w.text, "Shutdown Time in 15 minutes, at 17:00.");
+    assert_eq!(w.text, "Shutdown Time in 15 minutes, at 5:00 PM.");
     assert_eq!(
         shutdown_warning(&state, at("2026-01-05T16:56:00Z"), &Zone::Utc)
             .unwrap()
@@ -236,14 +236,14 @@ fn one_shutdown_delay_a_week_moves_the_warnings_and_then_says_none_is_left() {
     assert_eq!(view.text, "1 Shutdown Delay left this week.");
     assert_eq!(
         cloister_app_model::use_shutdown_delay(&backend, &Zone::Utc).text,
-        "Shutdown delayed to 17:30. Logged."
+        "Shutdown delayed to 5:30 PM. Logged."
     );
     let state = backend.state().unwrap();
     assert_eq!(
         shutdown_warning(&state, "2026-01-05T17:20:00Z".parse().unwrap(), &Zone::Utc)
             .unwrap()
             .text,
-        "Shutdown Time in 15 minutes, at 17:30."
+        "Shutdown Time in 15 minutes, at 5:30 PM."
     );
     let view = shutdown_delay(&state, backend.server_time());
     assert_eq!(view.left, 0);

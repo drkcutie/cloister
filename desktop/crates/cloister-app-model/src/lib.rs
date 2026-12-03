@@ -10,6 +10,7 @@ mod blocklists;
 mod cat;
 mod cat_reactions;
 mod celebrations;
+mod clock_setting;
 mod cloister;
 mod day_plan;
 mod devices;
@@ -82,6 +83,7 @@ pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
 };
 pub use single_instance::SingleInstance;
+pub use clock_setting::ClockSetting;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,

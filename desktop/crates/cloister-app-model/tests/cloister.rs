@@ -243,11 +243,11 @@ fn inside_you_see_every_friend_and_only_the_host_can_remove() {
     assert!(friends[1].removable && friends[2].removable);
     assert_eq!(
         friends[1].leaving.as_deref(),
-        Some("Ben is leaving. It takes effect Mon 12 Jan at 09:00.")
+        Some("Ben is leaving. It takes effect Mon 12 Jan at 9:00 AM.")
     );
     let invite = invite.unwrap();
     assert_eq!(invite.code, CODE);
-    assert_eq!(invite.expires, "Open until Mon 12 Jan at 09:00.");
+    assert_eq!(invite.expires, "Open until Mon 12 Jan at 9:00 AM.");
     assert!(invite.share_text.contains(CODE));
     assert!(invite.share_text.contains("Join a cloister"));
 
@@ -307,7 +307,7 @@ fn joining_shows_whos_in_and_what_friends_see_before_accepting() {
         panic!("preview")
     };
     assert_eq!(friends, ["Ada (Host)", "Ben"]);
-    assert_eq!(expires, "Open until Mon 12 Jan at 09:00.");
+    assert_eq!(expires, "Open until Mon 12 Jan at 9:00 AM.");
     assert_eq!(friends_see, FRIENDS_SEE);
     assert_eq!(never_shared, NEVER_SHARED);
     assert!(NEVER_SHARED.contains("Intents"));
@@ -383,7 +383,7 @@ fn leaving_says_when_it_takes_effect() {
     );
     assert_eq!(
         screen.notice.clone().unwrap().text,
-        "You're leaving your cloister. It takes effect at your next Workday Start, Tue 6 Jan at 09:00."
+        "You're leaving your cloister. It takes effect at your next Workday Start, Tue 6 Jan at 9:00 AM."
     );
     let CloisterPage::Inside { friends, .. } =
         screen.page(&Zone::Utc, &CloisterSettings::default())
@@ -392,7 +392,7 @@ fn leaving_says_when_it_takes_effect() {
     };
     assert_eq!(
         friends[0].leaving.as_deref(),
-        Some("You're leaving. It takes effect Tue 6 Jan at 09:00.")
+        Some("You're leaving. It takes effect Tue 6 Jan at 9:00 AM.")
     );
 }
 

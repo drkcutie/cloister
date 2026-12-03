@@ -257,7 +257,7 @@ fn the_summary_shows_start_end_and_deep_hours_after() {
     assert_eq!(summary.deep_hours_after, Duration::minutes(135));
     assert_eq!(
         cloister_app_model::format::clock(summary.ends_at, &today.zone()),
-        "11:00"
+        "11:00 AM"
     );
     assert_eq!(
         cloister_app_model::format::hours(summary.deep_hours_after),
@@ -328,7 +328,7 @@ fn refusals_come_back_as_calm_notices_naming_the_time() {
     let block_id = today.view(now).active.unwrap().block_id;
 
     let notice = today.rate(&block_id, 5, now).unwrap_err();
-    assert_eq!(notice.text, "Ends at 11:00. Rate it then.");
+    assert_eq!(notice.text, "Ends at 11:00 AM. Rate it then.");
     assert_eq!(notice.kind, NoticeKind::WhatIsSo);
     for word in ["sorry", "oops", "error", "not allowed", "!"] {
         assert!(!notice.text.to_lowercase().contains(word));
@@ -395,7 +395,7 @@ fn at_shutdown_time_the_app_says_the_workday_has_ended_and_when_the_next_starts(
         ended.next_workday_start,
         Some("2026-01-06T09:00:00Z".parse().unwrap())
     );
-    assert_eq!(ended.next_start_text, "Workday Start Tue 6 Jan, 09:00.");
+    assert_eq!(ended.next_start_text, "Workday Start Tue 6 Jan, 9:00 AM.");
 
     // No Deep Session now: a calm notice naming when work starts again.
     let refusal = today
@@ -404,7 +404,7 @@ fn at_shutdown_time_the_app_says_the_workday_has_ended_and_when_the_next_starts(
     assert_eq!(refusal.kind, NoticeKind::WhatIsSo);
     assert_eq!(
         refusal.text,
-        "Evening Lockdown. Deep Sessions start again at 09:00."
+        "Evening Lockdown. Deep Sessions start again at 9:00 AM."
     );
 }
 
@@ -419,13 +419,13 @@ fn a_rest_day_is_night_all_day_and_refuses_deep_sessions() {
     assert!(view.night());
     let ended = view.ended.expect("Rest Day");
     assert!(ended.rest_day);
-    assert_eq!(ended.next_start_text, "Workday Start Mon 12 Jan, 09:00.");
+    assert_eq!(ended.next_start_text, "Workday Start Mon 12 Jan, 9:00 AM.");
     let refusal = today
         .begin(&deep_form("Weekend push", 60), now)
         .unwrap_err();
     assert_eq!(
         refusal.text,
-        "A Rest Day. Deep Sessions start again Mon 12 Jan, 09:00."
+        "A Rest Day. Deep Sessions start again Mon 12 Jan, 9:00 AM."
     );
     assert!(
         enforcer.blocking(),

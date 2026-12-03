@@ -1,7 +1,12 @@
 //! How times and lengths are written on screen. Figures are set in Source Code Pro, so
 //! every digit has the same width and the countdown never shifts.
 
-use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Utc};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use chrono::{
+    DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Timelike, Utc,
+};
+use serde::{Deserialize, Serialize};
 
 /// The timezone the app shows times in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -61,11 +66,72 @@ fn first_moment<Z: TimeZone>(zone: &Z, date: NaiveDate) -> Option<DateTime<Utc>>
     })
 }
 
-/// "11:00": a time of day in `zone`, 24-hour.
+/// How a time of day is written: "1:00 PM" (the default) or "13:00". A display choice kept
+/// on each Device ([`crate::ClockSetting`]), never a rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HourCycle {
+    #[default]
+    Twelve,
+    TwentyFour,
+}
+
+/// The app's choice, set once from this Device's [`crate::ClockSetting`] and again when it
+/// changes. Every [`clock`] reads it, so each screen follows without passing it around.
+static TWENTY_FOUR: AtomicBool = AtomicBool::new(false);
+
+/// Write every time of day from now on in `cycle`.
+pub fn set_hour_cycle(cycle: HourCycle) {
+    TWENTY_FOUR.store(cycle == HourCycle::TwentyFour, Ordering::Relaxed);
+}
+
+/// The choice every [`clock`] follows now.
+pub fn hour_cycle() -> HourCycle {
+    if TWENTY_FOUR.load(Ordering::Relaxed) {
+        HourCycle::TwentyFour
+    } else {
+        HourCycle::Twelve
+    }
+}
+
+/// "1:00 PM" (or "13:00"): a time of day in `zone`, as this Device writes it.
 pub fn clock(t: DateTime<Utc>, zone: &Zone) -> String {
-    match zone {
-        Zone::Local => cloister_core::hhmm(&t.with_timezone(&Local)),
-        Zone::Utc => cloister_core::hhmm(&t),
+    clock_in(t, zone, hour_cycle())
+}
+
+/// "1:00 PM" or "13:00": a time of day in `zone`, in `cycle`.
+pub fn clock_in(t: DateTime<Utc>, zone: &Zone, cycle: HourCycle) -> String {
+    let time = match zone {
+        Zone::Local => t.with_timezone(&Local).time(),
+        Zone::Utc => t.time(),
+    };
+    time_of_day(i64::from(time.hour() * 60 + time.minute()), cycle)
+}
+
+/// "5:00 PM" or "17:00": `minute` minutes after midnight, in `cycle`. A day's end (24:00)
+/// reads as midnight.
+pub fn time_of_day(minute: i64, cycle: HourCycle) -> String {
+    let minute = minute.rem_euclid(24 * 60);
+    let (h, m) = (minute / 60, minute % 60);
+    match cycle {
+        HourCycle::TwentyFour => format!("{h:02}:{m:02}"),
+        HourCycle::Twelve => {
+            let half = if h < 12 { "AM" } else { "PM" };
+            let h = match h % 12 {
+                0 => 12,
+                h => h,
+            };
+            format!("{h}:{m:02} {half}")
+        }
+    }
+}
+
+/// A stored "17:30" (Workday Start, Shutdown Time, a Slot's edge) as this Device writes
+/// times. Anything that isn't a time is shown as it is.
+pub fn hhmm_text(hhmm: &str) -> String {
+    match NaiveTime::parse_from_str(hhmm.trim(), "%H:%M") {
+        Ok(t) => time_of_day(i64::from(t.hour() * 60 + t.minute()), hour_cycle()),
+        Err(_) => hhmm.to_string(),
     }
 }
 
