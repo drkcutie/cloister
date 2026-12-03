@@ -90,4 +90,5 @@ pub use today::{
     ShutdownCountdown, SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning,
     WarningKind, WorkdayEnded,
 };
+pub use today::{LooseEndRow, LooseEndsTile};
 pub use try_it::{TryIt, TryItPhase, TryItWords};

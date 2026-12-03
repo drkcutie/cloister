@@ -12,7 +12,7 @@ use cloister_core::{
     State, Workday,
 };
 
-use super::{Info, Today, View, WorkdayEnded};
+use super::{Info, LooseEndsTile, Today, View, WorkdayEnded};
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
 use crate::format::{clock, hours, Zone};
@@ -48,6 +48,8 @@ pub struct TodayPage {
     pub streak: Option<String>,
     /// Only what is wrong, most serious first. Empty on a calm day.
     pub warnings: Vec<Warning>,
+    /// The open Loose Ends, to capture and let go any time.
+    pub loose_ends: LooseEndsTile,
 }
 
 /// The time left until Shutdown Time (or, after a Shutdown Delay, the Shutdown Ritual).
@@ -235,6 +237,7 @@ impl<E: Enforcer> Today<E> {
                 .map(|s| format!("Streak {s}")),
             warnings: warnings(&view, account, &zone),
             ended: view.ended,
+            loose_ends: LooseEndsTile::of(state),
         }
     }
 }
