@@ -1,6 +1,6 @@
 # Dachshund stills: prompts
 
-Each `<state>.png` here was made by `openai/gpt-image-2.5-sunburst` via the OpenRouter MCP (1:1, 1K, ~$0.017 each, 2026-12-03), with image 1 = `assets/logo/logo-dachshund-transparent-1024.png` by its raw.githubusercontent URL, on flat magenta keyed out by `.claude/skills/dachshund-animate/scripts/key_magenta.py`. `perk-2.png` is a second take of the same prompt.
+Each `<state>.webp` here was made by `openai/gpt-image-2.5-sunburst` via the OpenRouter MCP (1:1, 1K, ~$0.017 each, 2026-12-03), with image 1 = `assets/logo/logo-dachshund-transparent-1024.png` by its raw.githubusercontent URL, on flat magenta keyed out by `.claude/skills/dachshund-animate/scripts/key_magenta.py`, then saved as lossless WebP. `perk-2.webp` is a second take of the same prompt.
 
 ## perk
 
