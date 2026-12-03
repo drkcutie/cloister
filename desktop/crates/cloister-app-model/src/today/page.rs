@@ -15,7 +15,7 @@ use cloister_core::{
 use super::graph::graph_tile;
 use cloister_sync::{Cat, Pose};
 
-use super::biscuit::{biscuit, BiscuitDay, BiscuitTile, NextDeep};
+use super::biscuit::{biscuit, BiscuitDay, BiscuitTile, NextDeep, DEFAULT_NAME};
 use super::up_next::{after_hours, up_next};
 use super::{GraphTile, Info, LooseEndsTile, Today, UpNext, View, WorkdayEnded};
 use cloister_sync::CloisterView;
@@ -89,6 +89,17 @@ pub struct ShutdownCountdown {
     pub note: Option<&'static str>,
 }
 
+/// What an empty plan says, under the dachshund: a question that asks for the day, then a
+/// quieter line on how it gets planned.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EmptyPlan {
+    /// "What matters today?"
+    pub question: String,
+    /// "Plan a deep Slot, and Biscuit will keep you company.", or for a later day that its
+    /// plan is written in the Shutdown Ritual.
+    pub line: String,
+}
+
 /// A Day Plan as Today shows it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanView {
@@ -100,7 +111,7 @@ pub struct PlanView {
     /// In time order.
     pub slots: Vec<SlotRow>,
     /// Nothing planned: what to say instead of the Slots.
-    pub empty: Option<String>,
+    pub empty: Option<EmptyPlan>,
     /// The day's bounds, "09:00" and "17:00".
     pub starts: String,
     pub ends: String,
@@ -209,13 +220,19 @@ impl<E: Enforcer> Today<E> {
 
         let next_start =
             next_workday_start(state, now).or(ended.as_ref().and_then(|e| e.next_workday_start));
+        // Your Dachshund's name, for what an empty plan says.
+        let dog = account
+            .cat
+            .name
+            .clone()
+            .unwrap_or_else(|| DEFAULT_NAME.to_string());
         let plan = if after_shutdown {
             let next = next_start
                 .map(|t| zone.date(t))
                 .unwrap_or(date + Duration::days(1));
-            plan_view(state, next, date, now, false, &zone)
+            plan_view(state, next, date, now, false, &dog, &zone)
         } else {
-            plan_view(state, date, date, now, true, &zone)
+            plan_view(state, date, date, now, true, &dog, &zone)
         };
 
         let shutdown = due_today
@@ -390,6 +407,7 @@ fn plan_view(
     today: NaiveDate,
     now: DateTime<Utc>,
     editable: bool,
+    dog: &str,
     zone: &Zone,
 ) -> PlanView {
     let plan = plan_of(state, date, now);
@@ -436,23 +454,36 @@ fn plan_view(
             }
         })
         .collect();
+    // The plan's day, named once: "Today", "Tomorrow" or its weekday.
+    let day = if date == today {
+        "Today".to_string()
+    } else if date == today + Duration::days(1) {
+        "Tomorrow".to_string()
+    } else {
+        date.format("%A").to_string()
+    };
     let empty = slots.is_empty().then(|| {
         if date == today {
-            "Nothing is planned today.".to_string()
+            EmptyPlan {
+                question: "What matters today?".to_string(),
+                line: format!("Plan a deep Slot, and {dog} will keep you company."),
+            }
         } else {
-            format!(
-                "Nothing is planned for {} yet. It's written in the Shutdown Ritual.",
-                date.format("%a %-d %b")
-            )
+            let when = if date == today + Duration::days(1) {
+                "tomorrow".to_string()
+            } else {
+                format!("on {day}")
+            };
+            EmptyPlan {
+                question: format!("What matters {when}?"),
+                line: format!(
+                    "Nothing is planned for {} yet. It's written in the Shutdown Ritual.",
+                    date.format("%a %-d %b")
+                ),
+            }
         }
     });
-    let heading = if date == today {
-        "Today's plan".to_string()
-    } else if date == today + Duration::days(1) {
-        "Tomorrow's plan".to_string()
-    } else {
-        format!("{}'s plan", date.format("%A"))
-    };
+    let heading = format!("{day}'s plan");
     PlanView {
         date,
         heading,

@@ -90,10 +90,10 @@ pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile,
-    BiscuitVoice, CloisterGlance, DeepHoursTile, GraphCell, GraphPeriod, GraphTile, GraphView,
-    Info, PlanView, RatingPrompt, RitualLink, Shade, ShutdownCountdown, SlotProgress, SlotRow,
-    StreakLine, Summary, Today, TodayPage, UpNext, View, Warning, WarningKind, WorkdayEnded,
-    BISCUIT_CALMS_WITHIN,
+    BiscuitVoice, CloisterGlance, DeepHoursTile, EmptyPlan, GraphCell, GraphPeriod, GraphTile,
+    GraphView, Info, PlanView, RatingPrompt, RitualLink, Shade, ShutdownCountdown, SlotProgress,
+    SlotRow, StreakLine, Summary, Today, TodayPage, UpNext, View, Warning, WarningKind,
+    WorkdayEnded, BISCUIT_CALMS_WITHIN,
 };
 pub use today::{
     Arrive, Figure, FigureFrame, Fold, LooseEndLine, LooseEndRow, LooseEndsTile, TodayMotion,

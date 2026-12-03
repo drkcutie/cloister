@@ -7,6 +7,7 @@
 mod cat;
 mod cat_rig;
 mod celebration;
+mod dachshund;
 mod icons;
 mod quick_add;
 mod ritual;

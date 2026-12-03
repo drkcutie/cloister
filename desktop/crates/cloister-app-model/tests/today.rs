@@ -278,8 +278,11 @@ fn a_schedule_draft_is_todays_plan_and_with_neither_today_says_plan_today() {
     assert!(empty.plan.editable);
     assert!(empty.plan.slots.is_empty());
     assert_eq!(
-        empty.plan.empty.as_deref(),
-        Some("Nothing is planned today.")
+        empty_words(&empty),
+        Some((
+            "What matters today?",
+            "Plan a deep Slot, and Biscuit will keep you company."
+        ))
     );
     assert!(empty.plan_today());
 }
@@ -307,6 +310,14 @@ fn after_shutdown_time_today_shows_tomorrows_plan_read_only_and_the_ritual() {
     assert!(!page.plan_today());
     assert_eq!(page.plan.slots[0].label, "Write the results");
     assert_eq!(page.plan.now_at, None);
+
+    // With tomorrow not yet written, the empty plan asks about tomorrow.
+    let unwritten = Day::at("2026-01-05T17:30:00Z").page();
+    assert_eq!(unwritten.plan.heading, "Tomorrow's plan");
+    assert_eq!(
+        empty_words(&unwritten).map(|(question, _)| question),
+        Some("What matters tomorrow?")
+    );
     assert_eq!(
         page.ended.as_ref().unwrap().headline,
         "The workday has ended."
@@ -343,8 +354,11 @@ fn friday_evening_shows_mondays_plan_or_says_it_isnt_written_yet() {
     assert_eq!(page.plan.heading, "Monday's plan");
     assert!(!page.plan.editable);
     assert_eq!(
-        page.plan.empty.as_deref(),
-        Some("Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual.")
+        empty_words(&page),
+        Some((
+            "What matters on Monday?",
+            "Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual."
+        ))
     );
 
     // A Rest Day: the next Workday's plan.
@@ -604,6 +618,10 @@ fn biscuit_goes_by_the_name_you_gave_them() {
     let page = Day::at("2026-01-05T10:00:00Z")
         .page_with(with_dog(Some("Pretzel"), cloister_sync::Pose::Idle));
     assert_eq!(page.biscuit.name, "Pretzel");
+    assert_eq!(
+        empty_words(&page).map(|(_, line)| line),
+        Some("Plan a deep Slot, and Pretzel will keep you company.")
+    );
 }
 
 #[test]
@@ -898,8 +916,11 @@ fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
     assert!(up_next.plan_today());
     assert_eq!(up_next.begin(), "Begin a Deep Session");
     assert_eq!(
-        page.plan.empty.as_deref(),
-        Some("Nothing is planned today.")
+        empty_words(&page),
+        Some((
+            "What matters today?",
+            "Plan a deep Slot, and Biscuit will keep you company."
+        ))
     );
     assert!(page.plan_today());
 }
@@ -984,8 +1005,11 @@ fn on_a_rest_day_today_is_tagged_and_looks_to_the_next_workday() {
     assert_eq!(saturday.plan.heading, "Monday's plan");
     assert!(!saturday.plan.editable);
     assert_eq!(
-        saturday.plan.empty.as_deref(),
-        Some("Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual.")
+        empty_words(&saturday),
+        Some((
+            "What matters on Monday?",
+            "Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual."
+        ))
     );
 
     // Once Friday's ritual is done, Up next is Monday's Workday Start.
@@ -1674,4 +1698,12 @@ fn evening_lockdown_is_shown_on_today_even_with_the_service_unreachable() {
         }
     );
     assert!(!page.up_next.offers_begin());
+}
+
+/// An empty plan's question and line, when the plan is empty.
+fn empty_words(page: &TodayPage) -> Option<(&str, &str)> {
+    page.plan
+        .empty
+        .as_ref()
+        .map(|e| (e.question.as_str(), e.line.as_str()))
 }

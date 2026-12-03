@@ -1,6 +1,9 @@
 //! The plan tile, Today's tall column: the plan's heading, its Slots (scrolling inside the
-//! tile when they don't fit) or what to say when there are none, and for today's plan the way
-//! to edit it. No check circles: a done Slot is only quieter.
+//! tile when they don't fit) or, when there are none, the dachshund curious at a blank page,
+//! and for today's plan the way to edit it. No check circles: a done Slot is only quieter.
+//!
+//! An empty plan offers no button of its own: Up next already offers "Plan today" beside
+//! Begin whenever this tile is empty and editable.
 
 use cloister_app_model::{PlanView, SlotProgress, SlotRow};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -9,8 +12,11 @@ use gpui_kit::*;
 
 use super::super::{day_plan::Day, MainView};
 use super::tile;
+use crate::dachshund;
 use crate::theme::{depth, ink_on_depth, radius, space, today, Palette, Type};
-use crate::ui;
+
+/// An empty plan's line: about 34 characters, a short centred paragraph.
+const EMPTY_MEASURE: Pixels = px(280.);
 
 pub fn render(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
     let editable = plan.editable;
@@ -41,26 +47,35 @@ pub fn render(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
                     .children(plan.slots.iter().map(|s| slot_row(s, p))),
             )
         })
-        .children(empty.map(|line| {
+        .children(empty.map(|empty| {
+            // The dachshund curious at a blank page: the tile's free height, everything on its
+            // middle, the dog tilting their head once as it arrives.
             div()
+                .flex_1()
+                .min_h_0()
                 .flex()
                 .flex_col()
-                .items_start()
-                .gap(space::S4)
-                .child(Type::Body.apply(div()).text_color(p.ink_2).child(line))
-                .when(editable, |d| {
-                    d.child(ui::press(
-                        Button::new("plan-today")
-                            .cursor_pointer()
-                            .outline()
-                            .h(space::TARGET)
-                            .px(space::S6)
-                            .label("Plan today")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.edit_plan(Day::Today, window, cx)
-                            })),
-                    ))
-                })
+                .items_center()
+                .justify_center()
+                .pb(space::S8)
+                .child(dachshund::clip("plan-empty-dog", &dachshund::CURIOUS))
+                .child(
+                    Type::Headline
+                        .apply(div())
+                        .mt(space::S6)
+                        .text_color(p.ink)
+                        .text_center()
+                        .child(empty.question),
+                )
+                .child(
+                    Type::Body
+                        .apply(div())
+                        .mt(space::S3)
+                        .max_w(EMPTY_MEASURE)
+                        .text_color(p.ink_2)
+                        .text_center()
+                        .child(empty.line),
+                )
         }))
 }
 

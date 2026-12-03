@@ -14,8 +14,8 @@ pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
 pub use motion::{Arrive, Figure, FigureFrame, Fold, LooseEndLine, TodayMotion};
 pub use page::{
-    AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
-    TodayPage, Warning, WarningKind,
+    AccountStatus, DeepHoursTile, EmptyPlan, PlanView, RitualLink, ShutdownCountdown, SlotProgress,
+    SlotRow, TodayPage, Warning, WarningKind,
 };
 pub use up_next::UpNext;
 

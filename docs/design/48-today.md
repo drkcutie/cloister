@@ -50,16 +50,19 @@ percentages, no gauges.
 ## States
 
 - **Empty** (no saved plan and no Schedule draft): the day line is drawn empty, and in place
-  of the rows a short line "Nothing is planned today." with the primary "Plan today", which
-  opens the plan editor.
+  of the rows the Dachshund's `curious` clip (ADR 0011: it tilts their head once as it
+  arrives, and again under the pointer; reduce-motion shows the still), the question "What
+  matters today?" in the serif, and a muted line "Plan a deep Slot, and Biscuit will keep you
+  company." with their name. No button of its own: Up next's "Plan today" opens the editor.
 - **Editing**: "Edit plan" / "Plan today" open the Day Plan editor (timeline, Today/Tomorrow,
   the ratchet's notices) in the content column, with "Back to Today" above it. Its rules are
   unchanged: a started deep Slot can't change; Planned Deep Minutes only go up.
 - **After Shutdown Time** (Evening Lockdown, Rest Days; Night theme): "Evening Lockdown" or the Rest Day tag, "The workday has ended.", the next Workday Start,
   then **"Tomorrow's plan"** (or "Monday's plan") read-only: the same rows, no edit link, no
   Begin. Under it, while the ritual is due, the link "Begin the Shutdown Ritual"; once done, a
-  brass "Shutdown complete." line. No plan yet: "Nothing is planned for Tue 6 Jan yet. It's
-  written in the Shutdown Ritual."
+  brass "Shutdown complete." line. No plan yet: the same dog asking "What matters tomorrow?"
+  (or "on Monday?"), over "Nothing is planned for Tue 6 Jan yet. It's written in the Shutdown
+  Ritual."
 - **Warnings** (each a `ui::notice`, what-is-so, never alarming red): the service isn't
   running; a Depth Rating is owed (the rating card itself follows, so it can be given here);
   this Device is offline. None when nothing is wrong.
@@ -68,15 +71,17 @@ percentages, no gauges.
 
 ## Motion
 
-- The page fades in with the existing 240 ms `motion::FADE`. Nothing else moves: the now tick
-  steps with the one-second tick, without animation.
+- The page fades in with the existing 240 ms `motion::FADE`. Nothing else moves but the empty
+  plan's dog (its one 3 s `curious` play, see States): the now tick steps with the one-second
+  tick, without animation.
 
 - **Before Workday Start** (Evening Lockdown in the morning): today's plan, read-only until
   the workday begins.
 
 ## Components (CONTRIBUTING ▸ gpui-kit components first)
 
-- "Begin a Deep Session" is gpui-kit's `Button` (primary); "Plan today" is `Button` (outline);
+- "Begin a Deep Session" is gpui-kit's `Button` (primary); "Plan today" is `Button` (outline),
+  in Up next only;
   "Edit plan", "Back to Today" and "Begin the Shutdown Ritual" are `Button` (link). They take
   Cloister's look from `theme.rs`, which sets gpui-kit's primary (`depth(4)`, `depth(5)` on
   hover, `on_deep` text) and link colours (#50 did this; Today uses it as is).

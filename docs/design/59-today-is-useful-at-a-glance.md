@@ -40,7 +40,7 @@ wording and motion (not GPUI code).
 | Content | R11 Q1: the graph is shaded by Deep Hours on fixed steps | None / under 1h / 1–2h / 2–3h / 3h+ on the depth ramp (a month in Year view by its total). Locked In / Fell Off appear only in the hover tooltip ("Tue 1 Dec · 2.5 Deep Hours · Locked In"). |
 | States | R11 Q2: with no deep Slot left, Up next shows the next Slot of any kind; with nothing left, "Shutdown Time at 5:00 PM" and a quieter Begin | The tile never goes empty. |
 | States | R11 Q3: a running Deep Session still takes over Today | The bento shows only when no session runs. |
-| States | R11 Q4: nothing planned: the plan tile says "Nothing is planned today." with Plan today; Up next says "Plan today, or begin a Deep Session" | |
+| States | R11 Q4: nothing planned: the plan tile says "Nothing is planned today." with Plan today; Up next says "Plan today, or begin a Deep Session" | Since: the plan tile shows the Dachshund's `curious` clip, "What matters today?" and "Plan a deep Slot, and <name> will keep you company." Its own Plan today button went, since Up next already offers it (doc 48 ▸ States). |
 | States | R11 Q5: Evening Lockdown and Rest Days keep the bento's shape, with tiles swapped in place | Up next: "Tomorrow at 9:00 AM" or "Begin the Shutdown Ritual" while due. Plan: tomorrow's, read-only. Biscuit curled up or sunbathing. Night theme. |
 | Deferred | R8: extra animation and flourishes for the Deep Hours tile | A later pass. |
 | Layout | R2: a bento of tiles that shows everything without scrolling | The user rejected the scrolling 760 px column from 48. Reference: a fitness-app bento with one large figure per tile, 7-day sparklines, a week drawn as check circles, and a dark featured tile. |
