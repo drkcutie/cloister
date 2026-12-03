@@ -1,6 +1,10 @@
+mod biscuit;
 mod info;
 mod page;
 
+pub use biscuit::{
+    BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, BISCUIT_CALMS_WITHIN,
+};
 pub use info::Info;
 pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
@@ -215,6 +219,13 @@ impl<E: Enforcer> Today<E> {
                 None => "No Workday is set.".into(),
             },
         })
+    }
+
+    /// Whether a Block was begun since `since` (a Quit-Social Block isn't a Begin).
+    fn begun_since(&self, since: DateTime<Utc>) -> bool {
+        self.blocks
+            .iter()
+            .any(|b| !b.quit_social && b.starts_at >= since)
     }
 
     fn deep_hours_since(&self, since: DateTime<Utc>) -> Duration {

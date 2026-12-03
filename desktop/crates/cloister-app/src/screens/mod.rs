@@ -109,6 +109,8 @@ pub struct MainView {
     /// Your Cat as it keeps you company: the sidebar's, the running Deep Session's and the
     /// celebration's (Begin settles it, a Deep Session's end wakes it). The model decides.
     cat: CatCompanion,
+    /// Biscuit's tile on Today: their line, their clicks, Begin hovered.
+    biscuit: today::Biscuit,
     /// The Garden sharing switch, and whose names on the Cloister screen open a Garden.
     cloister_settings: CloisterSettings,
     /// A Friend's shared Garden opened from their name; shown over the Cloister screen.
@@ -230,6 +232,7 @@ impl MainView {
             cat_form: None,
             cat_notice: None,
             cat: CatCompanion::new(CatArt::Idle),
+            biscuit: today::Biscuit::default(),
             cloister_settings: CloisterSettings::default(),
             friend_garden: None,
             form: BeginForm::default(),
@@ -370,6 +373,11 @@ impl MainView {
     /// Tell the Cat what happened; it reacts as the model says.
     pub(crate) fn cat_event(&mut self, event: CatEvent, cx: &mut Context<Self>) {
         let moment = self.cat_moment(cx);
+        match event {
+            CatEvent::HoverMainButton(_) => self.biscuit.begin_hovered(true),
+            CatEvent::Idle => self.biscuit.begin_hovered(false),
+            _ => {}
+        }
         if self.cat.react(event, moment, Instant::now()) {
             cx.notify();
         }
@@ -739,7 +747,8 @@ impl Render for MainView {
                 session::render(self, &active, &view, window, cx),
             )),
             (Screen::Today, None) => {
-                let page = self.cloister.read(cx).today_page();
+                let dog = self.garden_screen.garden().cat.clone();
+                let page = self.cloister.read(cx).today_page(dog);
                 let key = if page.ended.is_some() {
                     "ended"
                 } else {
