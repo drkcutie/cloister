@@ -30,5 +30,31 @@ android/local.properties
 android/.kotlin/
 !android/app/src/debug/
 
-# Machine-local just overrides
+# Local environment and secrets
 .env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.mobileprovision
+google-services.json
+android/keystore.properties
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+
+# Local tool state
+.claude/settings.local.json
+.claude/worktrees/
+.impeccable/
+
+# Dry-run and local logs
+*.log

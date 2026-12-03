@@ -65,7 +65,7 @@ mod mac {
     use objc2::MainThreadMarker;
     use objc2_app_kit::{
         NSApplication, NSApplicationPresentationOptions as O, NSScreenSaverWindowLevel,
-        NSWindowCollectionBehavior as B,
+        NSWindowCollectionBehavior as B, NSWindowStyleMask as S,
     };
 
     pub fn options() -> O {
@@ -92,8 +92,13 @@ mod mac {
             window.setCollectionBehavior(
                 B::CanJoinAllSpaces | B::Stationary | B::FullScreenAuxiliary | B::IgnoresCycle,
             );
-            // A normal window is kept below the menu bar; at this level it may cover the
-            // whole screen, the strip beside a notch included.
+            // AppKit keeps a titled window (GPUI's are) below the menu bar, which on a notched
+            // display leaves a black band beside the camera. Borderless, it may cover the whole
+            // screen. GPUI's window class still lets it become key, so typing works.
+            let borderless = S::Borderless | (window.styleMask() & S::NonactivatingPanel);
+            if window.styleMask() != borderless {
+                window.setStyleMask(borderless);
+            }
             if let Some(screen) = window.screen() {
                 if window.frame() != screen.frame() {
                     window.setFrame_display(screen.frame(), true);

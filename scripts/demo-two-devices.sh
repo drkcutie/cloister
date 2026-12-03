@@ -8,7 +8,7 @@
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 . "$HOME/.cargo/env"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/cloister-target}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 cd "$root/backend"
 supabase status >/dev/null 2>&1 || supabase start -x studio,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta </dev/null
 eval "$(supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|MAILPIT_URL|INBUCKET_URL)=')"

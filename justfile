@@ -10,7 +10,7 @@ export ANDROID_HOME := env_var_or_default('ANDROID_HOME', `for d in "$HOME/Libra
 # GPUI compiles Metal shaders on macOS, which needs full Xcode, not just the Command Line Tools.
 export DEVELOPER_DIR := env_var_or_default('DEVELOPER_DIR', if os() == "macos" { `[ -d /Applications/Xcode.app ] && echo /Applications/Xcode.app/Contents/Developer || xcode-select -p` } else { "" })
 export PATH := env_var('HOME') + "/.cargo/bin:" + (if JAVA_HOME != "" { JAVA_HOME + "/bin:" } else { "" }) + env_var('PATH')
-export CARGO_TARGET_DIR := env_var_or_default('CARGO_TARGET_DIR', env_var('HOME') + "/.cache/cloister-target")
+export CARGO_TARGET_DIR := env_var_or_default('CARGO_TARGET_DIR', justfile_directory() + "/target")
 
 socket := env_var_or_default("CLOISTER_DEV_SOCKET", "/tmp/cloister.sock")
 state := env_var_or_default("CLOISTER_DEV_STATE", "/tmp/cloister-state.json")
@@ -22,8 +22,16 @@ dns := env_var_or_default("CLOISTER_DEV_DNS", "127.0.0.1:15353")
 default:
     @just --list
 
-# Run the service (dry run: blocks nothing) and the app together. Quitting the app stops the service.
+# Run the service for real (as root: Blocks really block) and the app. Quitting the app stops the service and restores DNS, pf and /etc/hosts.
 dev:
+    scripts/dev-live.sh
+
+# Put this Mac's DNS, pf and /etc/hosts back after `just dev` (if its terminal was killed)
+dev-undo:
+    scripts/dev-undo.sh
+
+# Run the service in dry run (blocks nothing, no root) and the app together
+dev-dry:
     #!/usr/bin/env bash
     set -euo pipefail
     # Build both before starting anything (the first app build compiles GPUI and takes a few minutes).
@@ -62,7 +70,7 @@ dig domain="m.youtube.com":
 
 # Forget the dry-run state (ends dry-run Blocks; never affects a real install)
 reset:
-    rm -f {{state}} {{socket}}
+    rm -f {{state}} {{socket}} 2>/dev/null || sudo rm -f {{state}} {{socket}}
 
 # Rust tests
 test:

@@ -32,7 +32,9 @@ You only need the parts you're working on.
 
 ### Developing safely
 
-**`just dev` and `just service` run in dry-run mode.** The DNS filter listens on `127.0.0.1:15353` (not 5353, which mDNS holds; set `CLOISTER_DEV_DNS` to change it) and nothing on your system changes. A Block started there still can't be cancelled (that is the point), but `just reset` forgets the dry-run state.
+**`just dev` really blocks, while it runs.** It starts the service as root (sudo asks for your password), so a Block points your Mac's DNS at the filter, loads pf rules and edits `/etc/hosts`. Quitting the app or pressing Ctrl-C puts all of that back. If the terminal is killed outright, run `just dev-undo`. A Block can't be cancelled, so start short ones (`just block 5`); `just reset` forgets the dev state.
+
+**`just dev-dry` and `just service` run in dry-run mode.** The DNS filter listens on `127.0.0.1:15353` (not 5353, which mDNS holds; set `CLOISTER_DEV_DNS` to change it) and nothing on your system changes; check blocking with `just dig`.
 
 The scripts under `scripts/*/smoke-test.*` and `cloisterd install` **really block your machine** and need root. Don't run them on a computer you need for the next few minutes. On Linux, `scripts/linux/docker-smoke-test.sh` runs everything in a container instead.
 

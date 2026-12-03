@@ -19,7 +19,7 @@ export CLOISTER_DB_URL="$DB_URL" CLOISTER_API_URL="$API_URL" CLOISTER_ANON_KEY="
 export CLOISTER_MAILPIT_URL="${MAILPIT_URL:-$INBUCKET_URL}"
 cd "$root"
 command -v cargo >/dev/null || . "$HOME/.cargo/env"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/cloister-target}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
 status=0
 cargo test -p cloister-sync -- --ignored --test-threads=1 || status=$?
 # The Android sync layer (supabase-kt) against the same stack. Needs JDK 17.
