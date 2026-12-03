@@ -156,9 +156,9 @@ _Avoid_: Admin, owner, founder, abbot
 Your own garden, which grows a piece at a time with your **Deep Hours**, whatever their **Depth Rating**. Nothing is ever taken out of it. **Friends** can see it only if you choose to share it.
 _Avoid_: Garth, courtyard, base, world, collection
 
-**Cat**:
-The companion who lives in your **Garden** and keeps you company throughout Cloister. It responds to what you did and never to what you didn't: after a **Fell Off** day or a **Breach** it is simply asleep or away. You can give yours a name.
-_Avoid_: Mascot, pet, buddy, avatar
+**Dachshund**:
+The companion who lives in your **Garden** and keeps you company throughout Cloister, in the teal cloak of the logo. Its length grows with your **Deep Hours** and never shrinks. After a **Fell Off** day it misses you and waits by the door, and it is delighted when you come back. It has a default name you can change, and is "they".
+_Avoid_: Cat, mascot, pet, buddy, avatar
 
 **Milestone**:
 A **Streak** length that adds a rare piece to your **Garden**. The piece stays even after the Streak ends.

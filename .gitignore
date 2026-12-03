@@ -58,3 +58,12 @@ Thumbs.db
 
 # Dry-run and local logs
 *.log
+
+# Dachshund art: Blender renders and their frames are rebuilt from the .blend, not committed
+# (ADR 0008); the Lottie (assets/dachshund/dachshund.json) is what ships.
+assets/dachshund/render/
+assets/dachshund/idle/
+assets/dachshund/*.blend1
+desktop/crates/cloister-app/assets/dachshund/frames/idle/
+__pycache__/
+.playwright-mcp/

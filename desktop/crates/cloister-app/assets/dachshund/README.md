@@ -1,6 +1,11 @@
 # The dachshund's art
 
-The companion is drawn from these SVG parts. The ones here are placeholders. To use new art,
+The companion is the logo's dog (`../logo/logo-dachshund-transparent-1024.png`): teal hooded
+cloak, gold clasp, thick navy outline. Its animations are one Lottie file, `dachshund.json`, a
+copy of `assets/dachshund/dachshund.json` made by `just dachshund` (ADR 0008); don't edit it
+here. The app doesn't play it yet.
+
+Until it does, the dog is drawn from these SVG parts. The ones here are placeholders. To use new art,
 replace a file with the same name and rebuild (the parts are compiled in). The motion stays
 the same, because it lives in `src/cat_rig.rs` and not in the art.
 
@@ -13,7 +18,7 @@ the same, because it lives in `src/cat_rig.rs` and not in the art.
   the listed size so it stays sharp at large sizes.
 - **Full colour is fine.** `day/` is drawn on the light palette and `night/` on the dark one.
   Both folders need every file, but a part may look the same in both.
-- **Flat shapes, no shadows, no outlines** (`docs/design/51-cat-motion-and-reactions.md`).
+- **Match the logo:** flat shapes, a thick navy outline (`#012633`), no shadows or gradients.
 - **Never sad, hurt or sick.** Missing you is shown by the pose and the copy, not by art of
   distress (ADR 0007).
 

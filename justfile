@@ -98,3 +98,16 @@ render-sausage:
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/render-sausage.py -- render
     python3 scripts/shrink-pngs.py desktop/crates/cloister-app/assets/dachshund/frames/sausage
     cp -R desktop/crates/cloister-app/assets/dachshund/frames/sausage android/app/src/main/assets/sausage
+
+# Rebuild the dachshund Lottie from the traced logo, test it, and copy it into both apps (ADR 0008)
+dachshund:
+    python3 assets/dachshund/build.py
+    cd assets/dachshund && python3 -m unittest test_build
+    mkdir -p android/app/src/main/res/raw
+    cp assets/dachshund/dachshund.json desktop/crates/cloister-app/assets/dachshund/dachshund.json
+    cp assets/dachshund/dachshund.json android/app/src/main/res/raw/dachshund.json
+
+# Re-trace the logo into the dachshund's vector parts (needs numpy, scipy, Pillow, OpenCV), then rebuild
+dachshund-trace:
+    python3 assets/dachshund/trace.py
+    just dachshund

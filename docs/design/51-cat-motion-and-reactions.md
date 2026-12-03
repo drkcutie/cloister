@@ -1,5 +1,8 @@
 # 51 · The Cat on every screen: small motion and reactions
 
+> Partly superseded by [56](56-dachshund-mascot.md): the companion is the logo's dachshund, its
+> parts may rotate, it has an outline, and Away is the folded cloak.
+
 Design pass for #51 (spec #42), made with the frontend-design skill. Agreed for now; the owner
 reviews it afterwards. It stays inside Cloister's identity (`theme.rs`): flat shapes in the
 `Palette::art` tokens (`fur`, `fur_shade`, `cushion`, eyes in `ink`), round allowed because the

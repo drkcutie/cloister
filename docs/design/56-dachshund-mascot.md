@@ -13,22 +13,50 @@ ADR 0006.
 | Reward | The dog's length **replaces the Garden's pieces** as the reward. The Garden becomes scenery for the dog. |
 | Retention | Duolingo-style pull: a **Streak Freeze**, a dog that **misses you** (waits by the door, delighted when you return), and **nudges** in its voice before Shutdown Time on a day with no Deep Session. No shrinking, illness or injury. |
 | Voice | The dog never speaks in refusals or enforcement copy. |
-| Art | **SVG parts** animated in code, with the head, a stretchable middle and the tail in separate files. 4 legs and a longer belly, no extra legs. See `desktop/crates/cloister-app/assets/dachshund/README.md`. |
+| Art | **Based on the logo** (`assets/logo/logo-dachshund-transparent-1024.png`): the dog in a teal hooded cloak with a gold clasp, thick navy outline, flat colours. **One Lottie file made in code** (ADR 0008): the logo traced into parts, animated by `assets/dachshund/build.py`, one named segment per animation. The app model chooses the segment. Night recolours the navy outline at runtime. The Blender idle (`assets/dachshund/idle.blend`) stands in on desktop until the Lottie idle matches it. |
+| Motion language | The hood is focus: **up** for a Deep Session, **down** for rest. The **gold clasp** glints for what is earned. The ear carries feeling. Parts may rotate (this reverses doc 51's no-rotation rule). |
 
 ## Features (all agreed)
 
 1. **Sausage progress bar:** a running Deep Session is drawn as the dog's body, reaching from
    the start to the end time, slithering like a snake while its cloak streams like a cape.
-   Rendered in Blender; design in [58](58-sausage-progress-bar.md).
+   Rendered in Blender; design in
+   [58](58-sausage-progress-bar.md).
 2. **Coiling:** when the dog is too long for its space, it curls around the Garden or sidebar.
 3. **Shutdown Ritual as a bedtime walk:** the dog trots alongside the steps and curls up on
    "Shutdown complete".
-4. **Milestone sweaters:** a Streak Milestone gives a knitted sweater that stays even after
-   the Streak ends.
+4. **Milestone trim:** a Streak Milestone stitches a gold band onto the cloak's hem that stays
+   even after the Streak ends (replaces the sweater, which would hide the cloak).
 5. **Real units:** "Biscuit is 3.4 m long", with a ruler in the Garden.
 6. **Friends' dogs:** opened from a Receipt, only when shared, and never ranked.
 7. **Your dog in the app icon, tray and Android widget.**
 8. **Rest Day sunbathing.**
+
+## States and animations
+
+Each is a named segment in `dachshund.json` (ADR 0008). The app model's state table picks the
+segment; a state whose segment isn't made yet shows the still first frame of `idle`.
+
+| # | Segment | Purpose | When | Desktop | Android | Plays |
+|---|---|---|---|---|---|---|
+| 1 | `idle` | "I'm here with you" | Awake, nothing else going on | Garden, Settings ▸ Dachshund, Onboarding | Garden, Settings | loop |
+| 1b | `idle-calm` | The same, without pulling attention: breath, blink, a rare ear twitch | Awake, where the dog is always in view | Sidebar, Depth Rating | (none) | loop |
+| 2 | `perk` | "Ready when you are" | Hovering Begin, Save or Continue; a Friend rings the Bell | Sidebar, Onboarding | Garden (Bell only) | once → idle |
+| 3 | `hood-up` | "Now we focus" | Begin pressed | Sidebar, Deep Session | Home Block card | once → deep-focus |
+| 4 | `deep-focus` | "Still with you, keep going" | A Deep Session runs | Deep Session, Sidebar | Home Block card | loop |
+| 5 | `hood-falls` | "Done, well done" | A Deep Session ends | Celebration, then Depth Rating | Home "ended" card | once → idle |
+| 6 | `milestone` | "This one's special" | A Streak Milestone | Celebration, Garden | Celebration, Garden | once → idle |
+| 7 | `missing-you` | "I missed you" | After a Fell Off day, until the next Begin | Sidebar, Garden | Garden, the nudge notification | loop |
+| 8 | `return` | "You're back!", no guilt | The first Begin after a Fell Off day | Sidebar, Deep Session | Home Block card | once → hood-up |
+| 9 | `streak-freeze` | "I covered for you" | First open after a covered Workday | Garden notice card | Garden notice card | once → idle |
+| 10 | `walk` | "Time to wind down" | Shutdown Ritual steps | Ritual window | Ritual overlay | loop |
+| 11 | `curled-up` | "Goodnight" | Ritual done, and through Evening Lockdown | Ritual celebration, Sidebar all evening | Ritual overlay, Garden all evening | once, then a breathing hold |
+| 12 | `rest-day` | "Day off, enjoy it" | A Rest Day | Sidebar, Garden | Garden | loop |
+| 13 | `away` | "Nobody's home yet", neutral | Signed out, or no data | Onboarding sign-in, Settings | Onboarding sign-in, Settings | still |
+
+Animation details per segment (hood, clasp, ear) are in the motion language above and in
+[57](57-dachshund-frame-prompts.md). Under reduce-motion each state shows one still frame, and
+a glint becomes a plain fade. The dog is drawn at one fixed length until length lands.
 
 ## Done
 
@@ -36,14 +64,21 @@ ADR 0006.
   existing pose and reaction now plays as the dog (`src/cat_rig.rs`), and the tail flick is
   now a wag.
 
+- Lottie (ADR 0008): the logo traced into vector layers (`assets/dachshund/parts.svg`) and
+  `dachshund.json` with `idle` and `idle-calm`, the Blender idle's motion ported; `just
+  dachshund` rebuilds, tests and copies it into both apps. Neither app plays it yet.
+
 ## Still to do (in rough order)
 
-- Rename Cat → dachshund (or its chosen term) across `GLOSSARY.md`, the model, the backend's
-  `cloister.pose()` and the copy.
+- Rename Cat → Dachshund across the model, the backend's `cloister.pose()` and the copy
+  (`GLOSSARY.md` done).
 - Length: compute it on the server from Deep Hours, replacing Garden pieces (`garden_growth`),
   then the body drawn at that length and the live stretch.
 - New states and copy for "misses you", the nudges and the Streak Freeze (backend rules
   included, ADR 0004).
-- Android: draw the same parts (SVG → VectorDrawable) in `Art.kt`.
 - Features 1–8.
-- Swap in the owner's own art and animations when they're ready.
+- Lottie (ADR 0008): the app model's state → segment table; Android plays it with
+  `lottie-compose` in `CatFigure`; desktop spike with `dotlottie-rs` (fallback: WebP sprite
+  sheets); Night's cream outline; then the other segments, Deep focus first.
+- Android: a notification icon (single-colour silhouette) and an adaptive launcher icon from
+  the transparent logo.
