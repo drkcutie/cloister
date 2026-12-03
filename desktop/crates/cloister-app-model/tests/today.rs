@@ -567,6 +567,8 @@ fn a_loose_end_captured_on_today_appears_on_today_and_in_the_ritual() {
     assert!(page.loose_ends.items.is_empty());
 
     assert_eq!(page.loose_ends.capture(&day.account, "Reply to Ana"), None);
+    // A minute later: Loose Ends are kept in the order they were captured.
+    day.account.now = t("2026-01-05T10:01:00Z");
     assert_eq!(
         page.loose_ends
             .capture(&day.account, "Book the room for Tuesday"),
@@ -590,6 +592,7 @@ fn a_loose_end_let_go_on_today_leaves_today_and_the_ritual() {
     let mut day = Day::at("2026-01-05T10:00:00Z");
     let tile = day.page().loose_ends;
     tile.capture(&day.account, "Reply to Ana");
+    day.account.now = t("2026-01-05T10:01:00Z");
     tile.capture(&day.account, "Book the room for Tuesday");
 
     let page = day.page();
