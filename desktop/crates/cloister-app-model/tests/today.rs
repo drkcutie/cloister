@@ -379,7 +379,7 @@ fn time_until_shutdown_time_counts_down_and_follows_a_shutdown_delay() {
 
 #[test]
 fn the_deep_hours_tile_shows_today_only_against_todays_planned_deep_minutes() {
-    let day = Day::at("2026-01-06T15:00:00Z")
+    let day = Day::at("2026-01-06T10:30:00Z")
         .plan(
             "2026-01-04T20:00:00Z",
             "2026-01-05",
@@ -392,12 +392,10 @@ fn the_deep_hours_tile_shows_today_only_against_todays_planned_deep_minutes() {
                 ("09:00", "11:00", "Deep work", true),
                 ("13:00", "14:00", "Read", true),
             ],
-        )
-        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z", true)
-        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:30:00Z", true);
+        );
     let tile = day.page().deep_hours;
     assert_eq!(tile.title, "Deep Hours today");
-    // Tuesday's 1.5, not the week's 4.5: the week's total lives in the graph tile.
+    // Tuesday's 1.5 so far, not the week's 4.5: the week's total lives in the graph tile.
     assert_eq!(tile.figure, "1.5");
     assert_eq!(tile.against, "of 3 planned");
     assert_eq!(
@@ -535,8 +533,8 @@ fn deep_hours_today_count_from_the_start_of_the_local_day() {
             "2026-01-06T06:30:00Z",
             true,
         );
+    assert_eq!(day.page().deep_hours.figure, "0.5");
     let view = day.today().view(day.account.now);
-    assert_eq!(view.deep_hours_today, Duration::minutes(30));
     assert_eq!(view.deep_hours_this_week, Duration::minutes(60));
 }
 
@@ -1366,12 +1364,13 @@ mod arrive_and_change {
         Wait::from_millis(n)
     }
 
-    /// Monday at 10:00 with a deep Slot from 09:00, before and after its Deep Session.
+    /// Monday at 10:30 with a deep Slot from 11:00, before and after a Deep Session begun at
+    /// 09:00.
     fn before_and_after_a_deep_session() -> (TodayPage, TodayPage) {
-        let day = Day::at("2026-01-05T10:00:00Z").plan(
+        let day = Day::at("2026-01-05T10:30:00Z").plan(
             "2026-01-04T20:00:00Z",
             "2026-01-05",
-            &[("09:00", "12:00", "Deep work", true)],
+            &[("11:00", "12:00", "Deep work", true)],
         );
         let before = day.page();
         let after = day
@@ -1604,4 +1603,41 @@ mod arrive_and_change {
             "a month fills within a moment"
         );
     }
+}
+
+// ---- Review fixes: Today agrees with itself. ----
+
+#[test]
+fn deep_hours_today_count_only_time_already_worked() {
+    // A 2h Deep Session, half an hour in: 0.5, as the graph and Biscuit's "+today" count it.
+    let day = Day::at("2026-01-05T10:30:00Z").deep_block(
+        "now",
+        "2026-01-05T10:00:00Z",
+        "2026-01-05T12:00:00Z",
+        false,
+    );
+    let page = day.page();
+    assert_eq!(page.deep_hours.figure, "0.5");
+    assert_eq!(page.graph.week.figure, "0.5");
+}
+
+#[test]
+fn deep_hours_today_split_a_deep_session_over_midnight() {
+    let day = Day::at("2026-01-06T10:00:00Z").deep_block(
+        "late",
+        "2026-01-05T23:00:00Z",
+        "2026-01-06T00:30:00Z",
+        true,
+    );
+    assert_eq!(day.page().deep_hours.figure, "0.5");
+}
+
+#[test]
+fn deep_hours_today_count_deep_slots_of_the_saved_plan() {
+    let day = Day::at("2026-01-05T10:30:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[("09:00", "11:00", "Deep work", true)],
+    );
+    assert_eq!(day.page().deep_hours.figure, "1.5");
 }

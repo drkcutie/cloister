@@ -8,7 +8,7 @@
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use cloister_core::{
-    day_plan, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan, Length,
+    day_plan, deep_minutes_by_day, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan, Length,
     RitualScreen, State, Workday,
 };
 
@@ -236,6 +236,9 @@ impl<E: Enforcer> Today<E> {
         };
 
         let planned_today = planned_minutes(state, date, now);
+        // Counted as the graph and Biscuit's "+today" count it: time already worked today.
+        let counted = with_blocks(state, &self.blocks);
+        let worked_today = deep_minutes_by_day(&counted, date, date, now)[0];
         let up_next = if after_shutdown {
             after_hours(ritual, next_start, date, &zone)
         } else {
@@ -262,7 +265,7 @@ impl<E: Enforcer> Today<E> {
             deep_hours: DeepHoursTile {
                 title: "Deep Hours today",
                 info: Info::DeepHours,
-                figure: deep_hours_figure(view.deep_hours_today.num_minutes()),
+                figure: deep_hours_figure(worked_today),
                 against: if planned_today > 0 {
                     format!("of {} planned", deep_hours_figure(planned_today))
                 } else {
@@ -272,7 +275,7 @@ impl<E: Enforcer> Today<E> {
             shutdown,
             ritual,
             graph: graph_tile(
-                &with_blocks(state, &self.blocks),
+                &counted,
                 date,
                 now,
                 account.streak,
