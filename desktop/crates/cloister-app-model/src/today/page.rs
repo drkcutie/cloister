@@ -15,7 +15,7 @@ use cloister_core::{
 use cloister_sync::{Cat, Pose};
 
 use super::biscuit::{biscuit, BiscuitDay, BiscuitTile, NextDeep};
-use super::{Info, Today, View, WorkdayEnded};
+use super::{Info, LooseEndsTile, Today, View, WorkdayEnded};
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
 use crate::format::{clock, hours, Zone};
@@ -55,6 +55,8 @@ pub struct TodayPage {
     pub warnings: Vec<Warning>,
     /// Biscuit's tile: their day state and one line in their voice.
     pub biscuit: BiscuitTile,
+    /// The open Loose Ends, to capture and let go any time.
+    pub loose_ends: LooseEndsTile,
 }
 
 /// The time left until Shutdown Time (or, after a Shutdown Delay, the Shutdown Ritual).
@@ -259,6 +261,7 @@ impl<E: Enforcer> Today<E> {
                     .flatten(),
             }),
             ended: view.ended,
+            loose_ends: LooseEndsTile::of(state),
         }
     }
 }

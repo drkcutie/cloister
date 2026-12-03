@@ -1,11 +1,13 @@
 mod biscuit;
 mod info;
+mod loose_ends;
 mod page;
 
 pub use biscuit::{
     BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, BISCUIT_CALMS_WITHIN,
 };
 pub use info::Info;
+pub use loose_ends::{LooseEndRow, LooseEndsTile};
 pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
     TodayPage, Warning, WarningKind,

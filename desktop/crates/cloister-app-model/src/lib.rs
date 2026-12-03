@@ -91,4 +91,5 @@ pub use today::{
     SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
     BISCUIT_CALMS_WITHIN,
 };
+pub use today::{LooseEndRow, LooseEndsTile};
 pub use try_it::{TryIt, TryItPhase, TryItWords};

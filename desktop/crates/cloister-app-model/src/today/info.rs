@@ -7,6 +7,7 @@
 pub enum Info {
     ShutdownTime,
     DeepHours,
+    LooseEnds,
 }
 
 impl Info {
@@ -20,6 +21,11 @@ impl Info {
             Info::DeepHours => {
                 "Time spent in Deep Sessions. Every one counts, however deep it felt. \
                  Your weekly target is set in the Weekly Review."
+            }
+            Info::LooseEnds => {
+                "Loose Ends are anything still on your mind: an email you owe, a call to make. \
+                 Write them down and they stop nagging you. They come back in tonight's \
+                 Shutdown Ritual, where you can plan them into tomorrow."
             }
         }
     }
