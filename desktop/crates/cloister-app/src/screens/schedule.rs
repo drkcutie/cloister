@@ -4,6 +4,7 @@
 //! everything: the days, what an edit does, whether the week would be accepted, and from when
 //! each changed day applies (the ratchet). Saving goes through the backend with `PutSchedule`.
 
+use cloister_app_model::format::{hhmm_text, hour_cycle, hour_mark};
 use cloister_app_model::{Notice, PlanBackend, ScheduleDay, ScheduleForm, WeekSlot, STEP_MINUTES};
 use cloister_sync::Device;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -330,7 +331,7 @@ fn grid(
                 .top(y(h) - px(7.))
                 .left_0()
                 .text_color(p.ink_3)
-                .child(format!("{:02}", h / 60))
+                .child(hour_mark(h, hour_cycle()))
         })));
 
     let columns = week.iter().map(|day| {
@@ -430,8 +431,8 @@ fn grid(
                     .when(tall, |el| {
                         el.child(Type::Figure(11.).apply(div()).child(format!(
                             "{}–{}",
-                            s.starts(),
-                            s.ends()
+                            hhmm_text(&s.starts()),
+                            hhmm_text(&s.ends())
                         )))
                     })
             });
@@ -522,7 +523,11 @@ fn slot_card(this: &ScheduleView, p: &Palette, cx: &mut Context<ScheduleView>) -
         ui::card(
             p,
             "",
-            &format!("{name} {} – {}", slot.starts(), slot.ends()),
+            &format!(
+                "{name} {} – {}",
+                hhmm_text(&slot.starts()),
+                hhmm_text(&slot.ends())
+            ),
         )
         .child(
             div()

@@ -231,7 +231,10 @@ fn a_removal_shows_a_badge_and_is_listed_as_pending_until_tomorrow() {
     assert_eq!(
         pending,
         [
-            ("News is switched off.", "Takes effect tomorrow at 12:00 AM."),
+            (
+                "News is switched off.",
+                "Takes effect tomorrow at 12:00 AM."
+            ),
             (
                 "reddit.com leaves Forums.",
                 "Takes effect tomorrow at 12:00 AM."
@@ -315,7 +318,10 @@ fn moving_an_entry_adds_it_to_the_new_list_now_and_takes_it_off_the_old_one_tomo
         .collect();
     assert_eq!(
         pending,
-        [("espn.com leaves Social.", "Takes effect tomorrow at 12:00 AM.")]
+        [(
+            "espn.com leaves Social.",
+            "Takes effect tomorrow at 12:00 AM."
+        )]
     );
 
     // Moving onto a list it is already on is just the removal; to the same list, nothing.

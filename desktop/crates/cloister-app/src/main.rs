@@ -23,6 +23,8 @@ use gpui_kit::*;
 use crate::state::{Cloister, CloisterHandle};
 
 fn main() {
+    // Every time the app writes follows this Device's 12/24-hour choice (12-hour by default).
+    cloister_app_model::ClockSetting::from_env().apply();
     // `--ritual`: the Shutdown Ritual window, started by the ritual launch agent while
     // cloisterd says the ritual is due. No tray, no main window.
     if std::env::args().any(|a| a == "--ritual") {

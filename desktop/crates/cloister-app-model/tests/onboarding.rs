@@ -474,7 +474,7 @@ fn workdays_default_to_monday_to_friday_nine_to_five() {
     );
     assert_eq!(
         form.summary(),
-        "Mon to Fri, 09:00 to 17:00. Evening Lockdown starts at 17:00."
+        "Mon to Fri, 9:00 AM to 5:00 PM. Evening Lockdown starts at 5:00 PM."
     );
 }
 
@@ -499,7 +499,7 @@ fn workdays_can_be_chosen_and_times_typed() {
     assert_eq!(shutdown_time, "16:15");
     assert_eq!(
         form.summary(),
-        "Mon, Tue, Wed, Thu, Sat, 08:30 to 16:15. Evening Lockdown starts at 16:15."
+        "Mon, Tue, Wed, Thu, Sat, 8:30 AM to 4:15 PM. Evening Lockdown starts at 4:15 PM."
     );
 }
 

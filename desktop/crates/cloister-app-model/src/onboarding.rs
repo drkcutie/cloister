@@ -536,8 +536,8 @@ impl WorkdaysForm {
         (shutdown > start).then_some((start, shutdown))
     }
 
-    /// One line saying what the settings mean, e.g. "Mon to Fri, 09:00 to 17:00. Evening
-    /// Lockdown starts at 17:00."
+    /// One line saying what the settings mean, e.g. "Mon to Fri, 9:00 AM to 5:00 PM. Evening
+    /// Lockdown starts at 5:00 PM." (as this Device writes times)
     pub fn summary(&self) -> String {
         let days: Vec<u8> = self.workdays.iter().copied().collect();
         let consecutive = days.windows(2).all(|w| w[1] == w[0] + 1);
@@ -553,8 +553,9 @@ impl WorkdaysForm {
                 .collect::<Vec<_>>()
                 .join(", ")
         };
-        let start = parse_time(&self.workday_start).map(hhmm);
-        let end = parse_time(&self.shutdown_time).map(hhmm);
+        let shown = |m: u32| crate::format::time_of_day(i64::from(m), crate::format::hour_cycle());
+        let start = parse_time(&self.workday_start).map(shown);
+        let end = parse_time(&self.shutdown_time).map(shown);
         match (start, end) {
             (Some(s), Some(e)) => format!("{days}, {s} to {e}. Evening Lockdown starts at {e}."),
             _ => days,

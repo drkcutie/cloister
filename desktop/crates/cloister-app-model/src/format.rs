@@ -3,9 +3,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use chrono::{
-    DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Timelike, Utc,
-};
+use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, NaiveTime, TimeZone, Timelike, Utc};
 use serde::{Deserialize, Serialize};
 
 /// The timezone the app shows times in.
@@ -122,6 +120,22 @@ pub fn time_of_day(minute: i64, cycle: HourCycle) -> String {
                 h => h,
             };
             format!("{h}:{m:02} {half}")
+        }
+    }
+}
+
+/// "1 PM" or "13": the hour `minute` falls in, for a ruler of hours.
+pub fn hour_mark(minute: i64, cycle: HourCycle) -> String {
+    let h = minute.rem_euclid(24 * 60) / 60;
+    match cycle {
+        HourCycle::TwentyFour => format!("{h:02}"),
+        HourCycle::Twelve => {
+            let half = if h < 12 { "AM" } else { "PM" };
+            let h = match h % 12 {
+                0 => 12,
+                h => h,
+            };
+            format!("{h} {half}")
         }
     }
 }

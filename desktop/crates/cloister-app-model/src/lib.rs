@@ -48,6 +48,7 @@ pub use cat_reactions::{
     Glance, IdleMotion, CAT_REACTION_HOLD,
 };
 pub use celebrations::{Celebration, CelebrationKind, Celebrations, Moment, Motion, RevealedPiece};
+pub use clock_setting::ClockSetting;
 pub use cloister::{
     cloister_refusal, parse_invite, BellLog, CloisterAccount, CloisterPage, CloisterScreen,
     FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
@@ -83,7 +84,6 @@ pub use settings::{
     loosening_note, pending_changes, weekday_names, SettingsField, SettingsForm, SettingsSection,
 };
 pub use single_instance::SingleInstance;
-pub use clock_setting::ClockSetting;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, DeepHoursFigure, PlanView, RatingPrompt, RitualLink,

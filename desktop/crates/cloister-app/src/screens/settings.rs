@@ -1,11 +1,14 @@
 //! The Settings screen's frame ([`tabbed`]: the heading and the tabs) and its Workday tab:
 //! Workdays, Workday Start, Shutdown Time, the time zone (chosen once, with the first
-//! settings) and the weekly Deep Hours target. Stricter changes apply now; looser ones wait.
+//! settings), the weekly Deep Hours target, and 12- or 24-hour time on this Device. Stricter
+//! changes apply now; looser ones wait.
 //! Next to each field it says exactly when a looser value would take effect, and waiting
 //! changes are listed with when.
 
+use cloister_app_model::format::{hhmm_text, HourCycle};
 use cloister_app_model::{loosening_note, pending_changes, Notice, SettingsField, SettingsForm};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -21,12 +24,14 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let p = cx.palette();
     let column = page();
     let Some(device) = this.cloister.read(cx).signed_in_device().cloned() else {
-        return column.child(ui::notice(
-            &p,
-            &Notice::what_is_so(
-                "This Device isn't signed in. Sign in with cloister-device sign-in, then reopen Cloister.",
-            ),
-        ));
+        return column
+            .child(ui::notice(
+                &p,
+                &Notice::what_is_so(
+                    "This Device isn't signed in. Sign in with cloister-device sign-in, then reopen Cloister.",
+                ),
+            ))
+            .child(clock_field(this, cx));
     };
     let form = this
         .settings
@@ -54,8 +59,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             }))
             .child(DAYS[usize::from(d - 1)])
     }));
-    let start = form.workday_start().to_string();
-    let shutdown = form.shutdown_time().to_string();
+    let start = hhmm_text(form.workday_start());
+    let shutdown = hhmm_text(form.shutdown_time());
     let target = form.weekly_target();
     let tz_editable = form.time_zone_editable();
     let tz = form.time_zone().to_string();
@@ -121,6 +126,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             }),
             note(SettingsField::DeepHoursTarget),
         ))
+        .child(clock_field(this, cx))
         .child(
             Type::Label
                 .apply(div())
@@ -230,6 +236,33 @@ pub(super) fn tabbed(this: &mut MainView, content: Div, cx: &mut Context<MainVie
                 .child(Type::Body.apply(div()).text_color(p.ink_2).child(line)),
         )
         .child(content)
+}
+
+/// 12-hour ("1:00 PM", the default) or 24-hour time, on this Device only. Applies at once,
+/// signed in or not: it's how this Device writes the time, not a rule.
+fn clock_field(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
+    let p = cx.palette();
+    let on = this.clock.cycle() == HourCycle::TwentyFour;
+    field(
+        &p,
+        "Clock",
+        div().child(
+            Switch::new("clock-24-hour")
+                .cursor_pointer()
+                .checked(on)
+                .label("Use 24-hour time")
+                .on_click(cx.listener(|this, on: &bool, _, cx| {
+                    this.clock.set(if *on {
+                        HourCycle::TwentyFour
+                    } else {
+                        HourCycle::Twelve
+                    });
+                    this.clock.apply();
+                    cx.notify();
+                })),
+        ),
+        Some("On this Device only. Applies at once.".into()),
+    )
 }
 
 /// A labelled field, with when a looser value takes effect beside it.

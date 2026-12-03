@@ -46,7 +46,7 @@ mod hour_cycle {
     //! 12-hour by default ("1:00 PM"); 24-hour ("13:00") when this Device asks for it.
     use super::at;
     use cloister_app_model::format::{
-        clock, clock_in, hhmm_text, set_hour_cycle, time_of_day, HourCycle, Zone,
+        clock, clock_in, hhmm_text, hour_mark, set_hour_cycle, time_of_day, HourCycle, Zone,
     };
 
     #[test]
@@ -71,6 +71,15 @@ mod hour_cycle {
         assert_eq!(time_of_day(17 * 60, HourCycle::Twelve), "5:00 PM");
         assert_eq!(time_of_day(9 * 60 + 30, HourCycle::TwentyFour), "09:30");
         assert_eq!(time_of_day(24 * 60, HourCycle::Twelve), "12:00 AM");
+    }
+
+    #[test]
+    fn an_hour_mark_on_a_ruler_is_short() {
+        assert_eq!(hour_mark(9 * 60, HourCycle::Twelve), "9 AM");
+        assert_eq!(hour_mark(12 * 60, HourCycle::Twelve), "12 PM");
+        assert_eq!(hour_mark(13 * 60, HourCycle::Twelve), "1 PM");
+        assert_eq!(hour_mark(9 * 60, HourCycle::TwentyFour), "09");
+        assert_eq!(hour_mark(13 * 60, HourCycle::TwentyFour), "13");
     }
 
     /// The only test here that touches the app-wide choice, so none races it.

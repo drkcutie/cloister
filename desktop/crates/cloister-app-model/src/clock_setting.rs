@@ -53,8 +53,8 @@ impl ClockSetting {
         if let Some(dir) = self.path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let text = serde_json::to_string(&Stored { hour_cycle: cycle })
-            .expect("the setting serializes");
+        let text =
+            serde_json::to_string(&Stored { hour_cycle: cycle }).expect("the setting serializes");
         let _ = std::fs::write(&self.path, text);
     }
 
