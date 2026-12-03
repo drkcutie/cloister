@@ -14,7 +14,7 @@ use gpui_kit::*;
 
 use super::super::MainView;
 use super::{motion, tile};
-use crate::theme::{depth, ink_on_depth, radius, space, Palette, Type};
+use crate::theme::{depth, ink_on_depth, radius, space, today, Palette, Type};
 
 pub fn render(
     graph: &GraphTile,
@@ -43,7 +43,7 @@ pub fn render(
                 .flex()
                 .items_baseline()
                 .gap(space::S2)
-                .child(motion::figure(28., figure, p.brass, p))
+                .child(motion::figure(today::STREAK_FIGURE, figure, p.brass, p))
                 .child(
                     div()
                         .flex()
@@ -64,13 +64,13 @@ pub fn render(
                         .gap(space::S1)
                         .children(g.initials.iter().map(|i| {
                             div()
-                                .size(px(20.))
+                                .size(today::INITIAL)
                                 .rounded(radius::SMALL)
                                 .bg(p.sunk)
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .text_size(px(11.))
+                                .text_size(today::INITIAL_TEXT)
                                 .text_color(p.ink_2)
                                 .child(i.clone())
                         })),
@@ -109,7 +109,7 @@ fn total(view: &GraphView, figure: FigureFrame, p: &Palette) -> Div {
         .flex()
         .items_baseline()
         .gap(space::S2)
-        .child(motion::figure(22., figure, p.ink, p))
+        .child(motion::figure(today::GRAPH_TOTAL_FIGURE, figure, p.ink, p))
         .child(
             Type::Label
                 .apply(div())
@@ -121,9 +121,9 @@ fn total(view: &GraphView, figure: FigureFrame, p: &Palette) -> Div {
 /// How tall a square is in each period.
 fn square_height(period: GraphPeriod) -> Pixels {
     match period {
-        GraphPeriod::Week => px(28.),
-        GraphPeriod::Month => px(17.),
-        GraphPeriod::Year => px(26.),
+        GraphPeriod::Week => today::SQUARE_WEEK,
+        GraphPeriod::Month => today::SQUARE_MONTH,
+        GraphPeriod::Year => today::SQUARE_YEAR,
     }
 }
 
@@ -132,7 +132,7 @@ fn squares(view: &GraphView, p: &Palette) -> Div {
         div()
             .flex_1()
             .text_center()
-            .text_size(px(10.))
+            .text_size(today::SQUARE_NAME_TEXT)
             .text_color(p.ink_3)
             .child(text.to_string())
     };
@@ -140,7 +140,7 @@ fn squares(view: &GraphView, p: &Palette) -> Div {
     places.extend(view.cells.iter().enumerate().map(Some));
     let height = square_height(view.period);
     let gap = if view.period == GraphPeriod::Month {
-        px(2.)
+        today::SQUARE_MONTH_GAP
     } else {
         space::S1
     };
@@ -210,7 +210,7 @@ fn square(i: usize, cell: &GraphCell, period: GraphPeriod, height: Pixels, p: &P
             d.child(
                 div()
                     .font_family(crate::theme::MONO)
-                    .text_size(px(9.))
+                    .text_size(today::SQUARE_FIGURE_TEXT)
                     .text_color(if level >= 3 {
                         ink_on_depth(level, p)
                     } else {

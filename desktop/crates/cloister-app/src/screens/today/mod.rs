@@ -32,14 +32,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{rating, sidebar, MainView};
-use crate::theme::{space, Palette, PaletteExt};
+use crate::theme::{space, today, Palette, PaletteExt};
 use crate::ui;
-
-/// Narrower than this, the bento is two columns and the page scrolls (doc 59, R6 Q3).
-const TWO_COLUMNS_BELOW: f32 = 900.;
-
-/// A row's height in the two-column form, where the page scrolls.
-const NARROW_ROW: Pixels = px(240.);
 
 /// Where each tile sits: (column, row, columns spanned, rows spanned), 1-based grid lines.
 struct Place(i16, i16, u16, u16);
@@ -95,7 +89,7 @@ pub fn render(
     cx: &mut Context<MainView>,
 ) -> Div {
     let p = cx.palette();
-    let narrow = f32::from(window.viewport_size().width) < TWO_COLUMNS_BELOW;
+    let narrow = f32::from(window.viewport_size().width) < today::TWO_COLUMNS_BELOW;
 
     // What changed since the last page starts moving; Today draws again until it's still.
     let now = Instant::now();
@@ -139,7 +133,7 @@ pub fn render(
         // Two columns scroll with the page: each row a tile's height.
         .when(narrow, |d| {
             d.flex_none()
-                .h(NARROW_ROW * layout.rows as f32 + space::S4 * (layout.rows - 1) as f32)
+                .h(today::NARROW_ROW * layout.rows as f32 + space::S4 * (layout.rows - 1) as f32)
         })
         .when(!narrow, |d| d.flex_1().min_h_0())
         .child(rise(

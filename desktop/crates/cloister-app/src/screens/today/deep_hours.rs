@@ -6,7 +6,7 @@ use cloister_app_model::{DeepHoursTile, FigureFrame};
 use gpui_kit::*;
 
 use super::{motion, tile};
-use crate::theme::{space, Palette, Type};
+use crate::theme::{space, today, Palette, Type};
 
 /// `figure` is the big figure as drawn now: counting up when it changes.
 pub fn render(t: &DeepHoursTile, figure: FigureFrame, p: &Palette) -> Div {
@@ -18,7 +18,7 @@ pub fn render(t: &DeepHoursTile, figure: FigureFrame, p: &Palette) -> Div {
                 .flex()
                 .flex_col()
                 .gap(space::S1)
-                .child(motion::figure(48., figure, p.ink, p))
+                .child(motion::figure(today::DEEP_HOURS_FIGURE, figure, p.ink, p))
                 .child(
                     Type::Label
                         .apply(div())

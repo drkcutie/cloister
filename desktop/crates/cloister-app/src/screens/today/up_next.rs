@@ -11,7 +11,7 @@ use gpui_kit::*;
 
 use super::super::{day_plan::Day, MainView};
 use super::tile;
-use crate::theme::{depth, radius, space, Palette, Type};
+use crate::theme::{depth, radius, space, today, Palette, Type};
 use crate::ui;
 
 pub fn render(view: &View, page: &TodayPage, p: &Palette, cx: &mut Context<MainView>) -> Div {
@@ -64,14 +64,13 @@ fn eyebrow(deep: bool, p: &Palette) -> Div {
         )
         .when(deep, |d| {
             d.child(
-                Type::Label
+                Type::Tag
                     .apply(div())
-                    .h(px(20.))
+                    .h(today::TAG)
                     .px(space::S2)
                     .rounded(radius::SMALL)
                     .bg(p.brass_on_deep)
                     .text_color(depth(5))
-                    .text_size(px(11.))
                     .child("Deep"),
             )
         })
@@ -79,10 +78,8 @@ fn eyebrow(deep: bool, p: &Palette) -> Div {
 
 /// The tile's main line, large, and under a deep Slot its time.
 fn what(next: &UpNext, p: &Palette) -> Div {
-    let line = Type::Title
+    let line = Type::Headline
         .apply(div())
-        .text_size(px(32.))
-        .line_height(px(36.))
         .text_color(p.on_deep)
         .line_clamp(2)
         .child(next.text().to_string());
@@ -93,7 +90,7 @@ fn what(next: &UpNext, p: &Palette) -> Div {
         .child(line)
         .children(match next {
             UpNext::DeepSlot { time, .. } => Some(
-                Type::Figure(14.)
+                Type::Figure(today::SLOT_TIME_FIGURE)
                     .apply(div())
                     .text_color(p.side.ink_2)
                     .child(time.clone()),
@@ -113,7 +110,7 @@ fn countdown(next: &UpNext, quiet: Hsla, p: &Palette) -> Option<Div> {
             .items_baseline()
             .gap(space::S2)
             .child(
-                Type::Figure(40.)
+                Type::Figure(today::COUNTDOWN_FIGURE)
                     .apply(div())
                     .text_color(p.brass_on_deep)
                     .child(countdown.clone()),

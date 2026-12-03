@@ -7,7 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{motion, tile};
-use crate::theme::{depth, radius, space, Palette, Type};
+use crate::theme::{depth, radius, space, today, Palette, Type};
 use crate::ui;
 
 pub fn render(page: &TodayPage, p: &Palette) -> Div {
@@ -55,7 +55,7 @@ fn day_line(page: &TodayPage, p: &Palette) -> Div {
                     .map(|info| tile::info("info-shutdown", info, p)),
             )
             .child(
-                Type::Figure(13.)
+                Type::Figure(today::SHUTDOWN_FIGURE)
                     .apply(div())
                     .text_color(p.ink)
                     .child(shutdown.at.clone()),
@@ -76,7 +76,7 @@ fn day_line(page: &TodayPage, p: &Palette) -> Div {
     div()
         .flex_1()
         .min_w_0()
-        .pt(px(18.))
+        .pt(today::DAY_LINE_DROP)
         .flex()
         .flex_col()
         .gap(space::S2)
@@ -115,15 +115,15 @@ fn band(plan: &PlanView, p: &Palette) -> Div {
     let now = plan.now_at.map(|at| {
         div()
             .absolute()
-            .top(px(-4.))
-            .h(px(16.))
-            .w(px(2.))
+            .top(-today::NOW_TICK_OVER)
+            .h(today::NOW_TICK_HEIGHT)
+            .w(today::NOW_TICK_WIDTH)
             .left(relative(at))
             .bg(depth(3))
     });
     div()
         .relative()
-        .h(px(8.))
+        .h(today::DAY_LINE)
         .w_full()
         .bg(p.sunk)
         .rounded(radius::NONE)
@@ -132,7 +132,7 @@ fn band(plan: &PlanView, p: &Palette) -> Div {
 }
 
 fn figure_label(text: &str, p: &Palette) -> Div {
-    Type::Figure(12.)
+    Type::Figure(today::SMALL_FIGURE)
         .apply(div())
         .text_color(p.ink_3)
         .child(text.to_string())

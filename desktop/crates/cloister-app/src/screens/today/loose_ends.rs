@@ -13,13 +13,9 @@ use gpui_kit::*;
 
 use super::tile;
 use crate::state::CloisterHandle;
-use crate::theme::{space, Palette, Type};
+use crate::theme::{space, today, Palette, Type};
 
 const PROMPT: &str = "+ Capture a Loose End";
-
-/// About a row's height, for one folding away to close up from. GPUI can't measure a row to
-/// animate its height, so a fold eases its max height down from this; it has faded by then.
-const ROW: f32 = 40.;
 
 /// `lines` are the open Loose Ends with any let go folding away, as `TodayMotion` says.
 pub fn render(t: &LooseEndsTile, lines: Vec<LooseEndLine>, p: &Palette) -> Div {
@@ -55,7 +51,7 @@ pub fn render(t: &LooseEndsTile, lines: Vec<LooseEndLine>, p: &Palette) -> Div {
                 .flex_none()
                 .overflow_hidden()
                 .opacity(fold.opacity)
-                .max_h(px(ROW * fold.height))
+                .max_h(px(today::LOOSE_END_ROW * fold.height))
                 .py(space::S2 * fold.height)
                 .child(check.checked(true)),
         }

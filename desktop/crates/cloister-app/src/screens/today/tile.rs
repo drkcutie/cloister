@@ -9,33 +9,11 @@ use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::*;
 
 use crate::icons::Phosphor;
-use crate::theme::{radius, space, Palette, Type};
+use crate::theme::{self, radius, space, Palette, Type};
 
 /// How long the pointer rests on an ⓘ before its meaning shows (doc 59, R5 Q3). Moving on to
 /// another ⓘ within gpui-base's grace period shows the next one at once.
 const INFO_DELAY: Duration = Duration::from_millis(300);
-
-/// The soft lift a tile stands on: a faint, wide shadow in the ink's hue, never hard or
-/// coloured (ADR 0009).
-pub fn lift() -> Vec<BoxShadow> {
-    let ink = |alpha| hsla(197. / 360., 0.93, 0.11, alpha);
-    vec![
-        BoxShadow {
-            color: ink(0.04),
-            offset: point(px(0.), px(1.)),
-            blur_radius: px(2.),
-            spread_radius: px(0.),
-            inset: false,
-        },
-        BoxShadow {
-            color: ink(0.06),
-            offset: point(px(0.), px(8.)),
-            blur_radius: px(24.),
-            spread_radius: px(0.),
-            inset: false,
-        },
-    ]
-}
 
 /// A tile: the surface tone on the soft lift, card corners, an even 24 px inside (ADR 0009). Its
 /// content never makes the page scroll: a list inside scrolls in the tile.
@@ -48,7 +26,7 @@ pub fn tile(p: &Palette) -> Div {
         .p(space::S6)
         .bg(p.surface)
         .rounded(radius::CARD)
-        .shadow(lift())
+        .shadow(theme::lift())
         .overflow_hidden()
 }
 

@@ -79,6 +79,32 @@ fn hex(c: u32) -> Hsla {
     rgb(c).into()
 }
 
+/// The Day ink: the logo's deep navy-teal outline. Also dark text on light depths, and the hue
+/// of the soft lift.
+const DAY_INK: u32 = 0x022634;
+
+/// The soft lift a tile stands on (ADR 0009): a faint, wide shadow in the Day ink's hue, never
+/// hard or coloured.
+pub fn lift() -> Vec<BoxShadow> {
+    let ink = |alpha| hex(DAY_INK).opacity(alpha);
+    vec![
+        BoxShadow {
+            color: ink(0.04),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(2.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+        BoxShadow {
+            color: ink(0.06),
+            offset: point(px(0.), px(8.)),
+            blur_radius: px(24.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+    ]
+}
+
 impl Palette {
     pub fn day() -> Self {
         Palette {
@@ -87,7 +113,7 @@ impl Palette {
             surface: hex(0xFCF9F4),
             sunk: hex(0xEADFCF),
             line: hex(0xDCCFBD),
-            ink: hex(0x022634),
+            ink: hex(DAY_INK),
             ink_2: hex(0x3B5961),
             ink_3: hex(0x4A646B),
             accent: depth(4),
@@ -245,7 +271,7 @@ pub fn depth(level: u8) -> Hsla {
 /// Ink on a depth swatch: dark on 1 and 2, light on 3 to 5 (WCAG AA either way).
 pub fn ink_on_depth(level: u8, palette: &Palette) -> Hsla {
     if level <= 2 {
-        hex(0x022634)
+        hex(DAY_INK)
     } else {
         palette.on_deep
     }
@@ -281,6 +307,61 @@ pub mod radius {
     pub const NAV: Pixels = px(8.);
     /// Cards, panels and list containers.
     pub const CARD: Pixels = px(16.);
+}
+
+/// Today's bento (doc 59): the fixed sizes of its pieces.
+pub mod today {
+    use gpui_kit::{px, Pixels};
+
+    /// Narrower than this (px), the bento is two columns and the page scrolls (R6 Q3).
+    pub const TWO_COLUMNS_BELOW: f32 = 900.;
+    /// A row's height in the two-column form, where the page scrolls.
+    pub const NARROW_ROW: Pixels = px(240.);
+
+    /// How far the day line sits below the header's top, so its band meets the date's middle.
+    pub const DAY_LINE_DROP: Pixels = px(18.);
+    /// The day line's band.
+    pub const DAY_LINE: Pixels = px(8.);
+    /// The now tick: standing over the band by [`NOW_TICK_OVER`] above and below.
+    pub const NOW_TICK_HEIGHT: Pixels = px(16.);
+    pub const NOW_TICK_WIDTH: Pixels = px(2.);
+    pub const NOW_TICK_OVER: Pixels = px(4.);
+
+    /// A plan row's padding above and below, and its time column.
+    pub const SLOT_ROW_PAD: Pixels = px(10.);
+    pub const SLOT_TIME: Pixels = px(104.);
+    /// The "Deep" tag's height.
+    pub const TAG: Pixels = px(20.);
+
+    /// A Friend's initial under the graph: a small square, and its letter.
+    pub const INITIAL: Pixels = px(20.);
+    pub const INITIAL_TEXT: Pixels = px(11.);
+    /// A graph square's height in the Week, the Month and the Year.
+    pub const SQUARE_WEEK: Pixels = px(28.);
+    pub const SQUARE_MONTH: Pixels = px(17.);
+    pub const SQUARE_YEAR: Pixels = px(26.);
+    /// The gap between a Month's squares (the others take `space::S1`).
+    pub const SQUARE_MONTH_GAP: Pixels = px(2.);
+    /// The weekday names over and under the squares, and the day or month inside one.
+    pub const SQUARE_NAME_TEXT: Pixels = px(10.);
+    pub const SQUARE_FIGURE_TEXT: Pixels = px(9.);
+
+    /// Biscuit's figure in their tile, px square.
+    pub const BISCUIT: f32 = 112.;
+    /// About a Loose End's row height (px), for one folding away to close up from. GPUI can't
+    /// measure a row to animate its height, so a fold eases its max height down from this.
+    pub const LOOSE_END_ROW: f32 = 40.;
+
+    /// Figure sizes (`Type::Figure`): Deep Hours today, Up next's countdown and its deep Slot's
+    /// time, the Streak, the graph's total, the Shutdown Time under the day line, and the day
+    /// line's other times and a plan row's time.
+    pub const DEEP_HOURS_FIGURE: f32 = 48.;
+    pub const COUNTDOWN_FIGURE: f32 = 40.;
+    pub const SLOT_TIME_FIGURE: f32 = 14.;
+    pub const STREAK_FIGURE: f32 = 28.;
+    pub const GRAPH_TOTAL_FIGURE: f32 = 22.;
+    pub const SHUTDOWN_FIGURE: f32 = 13.;
+    pub const SMALL_FIGURE: f32 = 12.;
 }
 
 /// Motion. Timers tick with no animation. Controls move only to answer the pointer (a press
@@ -345,12 +426,20 @@ pub enum Type {
     Title,
     /// EB Garamond 400 30/38. The Intent is the only serif input.
     Intent,
+    /// EB Garamond 500 32/36: Up next's main line.
+    Headline,
     /// Source Sans 3 600 20/28.
     Heading,
     /// Source Sans 3 400 16/24.
     Body,
+    /// Source Sans 3 400 14/20: a plan row's label.
+    BodySmall,
     /// Source Sans 3 500 13/20.
     Label,
+    /// Source Sans 3 400 12/16: a note under a row.
+    Caption,
+    /// Source Sans 3 500 11/20: a tag's word ("Deep").
+    Tag,
     /// Source Sans 3 600 12/16, capitals (the only capitals).
     Eyebrow,
     /// Source Code Pro 500 64/64.
@@ -365,9 +454,13 @@ impl Type {
             Type::Display => (SERIF, FontWeight::MEDIUM, 52., 56.),
             Type::Title => (SERIF, FontWeight::MEDIUM, 34., 38.),
             Type::Intent => (SERIF, FontWeight::NORMAL, 30., 38.),
+            Type::Headline => (SERIF, FontWeight::MEDIUM, 32., 36.),
             Type::Heading => (SANS, FontWeight::SEMIBOLD, 20., 28.),
             Type::Body => (SANS, FontWeight::NORMAL, 16., 24.),
+            Type::BodySmall => (SANS, FontWeight::NORMAL, 14., 20.),
             Type::Label => (SANS, FontWeight::MEDIUM, 13., 20.),
+            Type::Caption => (SANS, FontWeight::NORMAL, 12., 16.),
+            Type::Tag => (SANS, FontWeight::MEDIUM, 11., 20.),
             Type::Eyebrow => (SANS, FontWeight::SEMIBOLD, 12., 16.),
             Type::Timer => (MONO, FontWeight::MEDIUM, 64., 64.),
             Type::Figure(size) => (MONO, FontWeight::MEDIUM, size, size * 1.25),

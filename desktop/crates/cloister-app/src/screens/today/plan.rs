@@ -9,7 +9,7 @@ use gpui_kit::*;
 
 use super::super::{day_plan::Day, MainView};
 use super::tile;
-use crate::theme::{depth, ink_on_depth, radius, space, Palette, Type};
+use crate::theme::{depth, ink_on_depth, radius, space, today, Palette, Type};
 use crate::ui;
 
 pub fn render(plan: &PlanView, p: &Palette, cx: &mut Context<MainView>) -> Div {
@@ -74,15 +74,15 @@ fn slot_row(s: &SlotRow, p: &Palette) -> Div {
         .flex()
         .items_center()
         .gap(space::S3)
-        .py(px(10.))
+        .py(today::SLOT_ROW_PAD)
         .px(space::S2)
         .border_t_1()
         .border_color(p.line)
         .when(under_way, |d| d.bg(depth(1)).rounded(radius::CONTROL))
         .child(
-            Type::Figure(12.)
+            Type::Figure(today::SMALL_FIGURE)
                 .apply(div())
-                .w(px(104.))
+                .w(today::SLOT_TIME)
                 .flex_none()
                 .text_color(if done { p.ink_3 } else { p.ink_2 })
                 .child(s.time.clone()),
@@ -94,20 +94,15 @@ fn slot_row(s: &SlotRow, p: &Palette) -> Div {
                 .flex()
                 .flex_col()
                 .child(
-                    Type::Body
+                    Type::BodySmall
                         .apply(div())
-                        .text_size(px(14.))
-                        .line_height(px(20.))
                         .text_color(if done { p.ink_3 } else { p.ink })
                         .truncate()
                         .child(s.label.clone()),
                 )
                 .children(s.note.clone().map(|note| {
-                    Type::Label
+                    Type::Caption
                         .apply(div())
-                        .text_size(px(12.))
-                        .line_height(px(16.))
-                        .font_weight(FontWeight::NORMAL)
                         .text_color(p.ink_3)
                         .truncate()
                         .child(note)
@@ -117,15 +112,14 @@ fn slot_row(s: &SlotRow, p: &Palette) -> Div {
 }
 
 fn deep_tag(done: bool, p: &Palette) -> Div {
-    Type::Label
+    Type::Tag
         .apply(div())
         .flex_none()
-        .h(px(20.))
+        .h(today::TAG)
         .px(space::S2)
         .rounded(radius::SMALL)
         .bg(depth(4))
         .text_color(ink_on_depth(4, p))
-        .text_size(px(11.))
         .when(done, |d| d.opacity(0.5))
         .child("Deep")
 }

@@ -17,10 +17,7 @@ use gpui_kit::*;
 
 use super::super::MainView;
 use super::tile;
-use crate::theme::{space, Palette, Type};
-
-/// The figure's size in the tile, px square.
-const FIGURE: f32 = 112.;
+use crate::theme::{space, today, Palette, Type};
 
 /// What the tile keeps while the app runs: the line Biscuit last said, their clicks, and since
 /// when Begin is hovered (for the perk's ease-in).
@@ -74,7 +71,7 @@ pub fn render(
         .role(Role::Image)
         .aria_label(SharedString::from(format!("{}: {line}", tile.name)))
         .flex_none()
-        .size(px(FIGURE))
+        .size(px(today::BISCUIT))
         .overflow_hidden()
         .cursor_pointer()
         .on_click(cx.listener(|this, _, _, cx| {
@@ -89,7 +86,7 @@ pub fn render(
             p,
             frame,
             clicked,
-            FIGURE,
+            today::BISCUIT,
             "today-biscuit",
         ));
 
