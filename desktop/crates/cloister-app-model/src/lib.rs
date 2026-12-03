@@ -18,6 +18,7 @@ mod enforcer;
 pub mod format;
 mod garden;
 mod garden_sharing;
+mod graph_setting;
 mod hold;
 mod installed_apps;
 mod navigation;
@@ -61,6 +62,7 @@ pub use garden::{
     piece_kind, week_growth, GardenAccount, GardenPage, GardenScreen, PieceTile, WeekGrowth,
 };
 pub use garden_sharing::{CloisterSettings, FriendGarden, GardenSharingAccount};
+pub use graph_setting::GraphSetting;
 pub use hold::Hold;
 pub use installed_apps::{InstalledApp, InstalledApps, SystemApps};
 pub use navigation::{Icon, IconWeight, Navigation, Screen, SettingsTab, SidebarEntry};
@@ -86,8 +88,8 @@ pub use settings::{
 pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
-    AccountStatus, ActiveSession, DeepHoursTile, Info, PlanView, RatingPrompt, RitualLink,
-    ShutdownCountdown, SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning,
-    WarningKind, WorkdayEnded,
+    AccountStatus, ActiveSession, CloisterGlance, DeepHoursTile, GraphCell, GraphPeriod, GraphTile,
+    GraphView, Info, PlanView, RatingPrompt, RitualLink, Shade, ShutdownCountdown, SlotProgress,
+    SlotRow, StreakLine, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
 };
 pub use try_it::{TryIt, TryItPhase, TryItWords};

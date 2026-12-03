@@ -7,6 +7,9 @@
 pub enum Info {
     ShutdownTime,
     DeepHours,
+    /// The graph tile's squares.
+    Graph,
+    Streak,
 }
 
 impl Info {
@@ -21,6 +24,11 @@ impl Info {
                 "Time spent in Deep Sessions. Every one counts, however deep it felt. \
                  Your weekly target is set in the Weekly Review."
             }
+            Info::Graph => {
+                "Each square is a day. The darker it is, the more Deep Hours you did. \
+                 Outlined squares are Rest Days."
+            }
+            Info::Streak => "Workdays in a row you kept your own plan. Rest Days never break it.",
         }
     }
 }

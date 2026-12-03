@@ -1,6 +1,8 @@
+mod graph;
 mod info;
 mod page;
 
+pub use graph::{CloisterGlance, GraphCell, GraphPeriod, GraphTile, GraphView, Shade, StreakLine};
 pub use info::Info;
 pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,

@@ -240,8 +240,8 @@ impl Cloister {
     }
 
     /// The Today page now: the service's view with the account's Day Plans and settings (as
-    /// last synced), whether this Device is online, and your Streak once the cloister view
-    /// has said it.
+    /// last synced), whether this Device is online, and your Streak, your own Receipts and your
+    /// Friends' once the cloister view has said them.
     pub fn today_page(&self) -> TodayPage {
         let state = self
             .account
@@ -259,6 +259,7 @@ impl Cloister {
         let account = cloister_app_model::AccountStatus {
             online: self.sync_status().map(|s| s == SyncStatus::Online),
             streak,
+            cloister: self.cloister.as_ref().map(|(_, view)| view.clone()),
         };
         self.today.page(&state, Utc::now(), &account)
     }

@@ -12,10 +12,11 @@
 //! everything; this only draws.
 //!
 //! Each tile is its own part (`up_next`, `plan`, `deep_hours`, ...), so a ticket adds or fills a
-//! tile without touching the others. Loose Ends, Biscuit and the graph have their places laid
-//! out here and are filled by their own tickets.
+//! tile without touching the others. Loose Ends and Biscuit have their places laid out here and
+//! are filled by their own tickets.
 
 mod deep_hours;
+mod graph;
 mod header;
 mod plan;
 mod tile;
@@ -26,7 +27,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{rating, sidebar, MainView};
-use crate::theme::{space, Palette, PaletteExt, Type};
+use crate::theme::{space, Palette, PaletteExt};
 use crate::ui;
 
 /// Narrower than this, the bento is two columns and the page scrolls (doc 59, R6 Q3).
@@ -113,9 +114,10 @@ pub fn render(
             deep_hours::render(&page.deep_hours, &p),
             &layout.deep_hours,
         ))
-        // The Week · Month · Year graph: its own ticket fills this place. The Streak lives
-        // there, so it waits there meanwhile.
-        .child(place(graph(page, &p), &layout.graph));
+        .child(place(
+            graph::render(&page.graph, this.graph_period.period(), &p, cx),
+            &layout.graph,
+        ));
 
     let column = div()
         .w_full()
@@ -194,13 +196,4 @@ fn warnings(
         }
     }
     out
-}
-
-/// The graph's place, holding the Streak until the graph ticket fills it.
-fn graph(page: &TodayPage, p: &Palette) -> Div {
-    tile::reserved(p).justify_end().children(
-        page.streak
-            .clone()
-            .map(|streak| Type::Label.apply(div()).text_color(p.ink_3).child(streak)),
-    )
 }
