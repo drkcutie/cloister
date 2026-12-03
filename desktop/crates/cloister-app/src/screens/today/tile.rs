@@ -37,7 +37,7 @@ pub fn lift() -> Vec<BoxShadow> {
     ]
 }
 
-/// A tile: the surface tone on the soft lift, card corners, an even 20 px inside. Its
+/// A tile: the surface tone on the soft lift, card corners, an even 24 px inside (ADR 0009). Its
 /// content never makes the page scroll: a list inside scrolls in the tile.
 pub fn tile(p: &Palette) -> Div {
     div()
@@ -45,7 +45,7 @@ pub fn tile(p: &Palette) -> Div {
         .min_h_0()
         .flex()
         .flex_col()
-        .p(px(20.))
+        .p(space::S6)
         .bg(p.surface)
         .rounded(radius::CARD)
         .shadow(lift())
