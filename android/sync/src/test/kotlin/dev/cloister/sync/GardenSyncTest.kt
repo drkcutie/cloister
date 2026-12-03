@@ -2,6 +2,7 @@ package dev.cloister.sync
 
 import dev.cloister.core.CatPose
 import dev.cloister.core.Command
+import dev.cloister.core.Length
 import io.github.jan.supabase.postgrest.postgrest
 import java.io.File
 import java.nio.file.Files
@@ -50,6 +51,7 @@ class GardenSyncTest {
         assertEquals(0, fresh.deepMinutes)
         assertTrue(fresh.pieces.isEmpty())
         assertNull(fresh.cat.name)
+        assertEquals("the Dachshund starts at 30 cm", Length(mm = 300, todayMm = 0), fresh.length)
 
         assertEquals(CommandOutcome.Accepted, ada.setCatName("  Pumpkin "))
         assertEquals("Pumpkin", ada.garden().cat.name)

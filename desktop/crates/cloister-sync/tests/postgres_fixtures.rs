@@ -3,7 +3,8 @@
 //! every scoreboard scenario in `fixtures/review` through `public.week_summary()`, every
 //! Receipt scenario in `fixtures/receipts` through `public.cloister_view()`, and every Garden
 //! scenario in `fixtures/garden` through `public.garden()` (a Friend's, through
-//! `public.friend_garden()`).
+//! `public.friend_garden()`), and every Dachshund length scenario in `fixtures/length` through
+//! `public.garden()`'s `length`.
 //!
 //! Needs a running local Supabase with the migrations applied (`backend/scripts/test.sh` does
 //! everything). The database URL comes from `CLOISTER_DB_URL`, defaulting to the local stack.
@@ -466,6 +467,55 @@ fn every_review_scenario_passes_against_postgres() {
     assert!(
         failures.is_empty(),
         "{} review scenario(s) failed against Postgres:\n{}",
+        failures.len(),
+        failures.join("\n\n")
+    );
+}
+
+/// A Dachshund length scenario (`fixtures/length`): the review form, asked of
+/// `public.garden()`'s `length`.
+fn run_length(client: &mut Client, path: &Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let scenario: ReviewScenario =
+        serde_json::from_str(&text).map_err(|e| format!("parse: {e}"))?;
+    let mut tx = client.transaction().map_err(|e| e.to_string())?;
+    sign_in_with_state(&mut tx, &scenario.name, &scenario.state);
+    tx.execute(
+        "select set_config('cloister.server_time', $1, true)",
+        &[&scenario.at],
+    )
+    .unwrap();
+    let got = tx
+        .query_one("select public.garden()->'length'", &[])
+        .map_err(|e| format!("{}: {}", scenario.name, db_message(e)))?
+        .get::<_, Value>(0);
+    if got != scenario.expect {
+        return Err(format!(
+            "{}:\n want {}\n  got {got}",
+            scenario.name, scenario.expect
+        ));
+    }
+    tx.rollback().map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn every_length_scenario_passes_against_postgres() {
+    let mut paths: Vec<_> = std::fs::read_dir(repo_root().join("fixtures/length"))
+        .expect("fixtures/length exists")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no length fixtures found");
+    let mut client = connect();
+    let failures: Vec<String> = paths
+        .iter()
+        .filter_map(|p| run_length(&mut client, p).err())
+        .collect();
+    assert!(
+        failures.is_empty(),
+        "{} length scenario(s) failed against Postgres:\n{}",
         failures.len(),
         failures.join("\n\n")
     );

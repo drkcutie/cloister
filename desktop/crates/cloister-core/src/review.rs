@@ -278,3 +278,58 @@ fn is_missed(state: &State, date: NaiveDate, now: DateTime<Utc>) -> bool {
     }
     ritual::lapses_at(state, due).is_some_and(|l| l <= now)
 }
+
+/// The Dachshund's length before any Deep Hour, in millimetres (30 cm).
+pub const START_LENGTH_MM: i64 = 300;
+
+/// The Dachshund's length (ADR 0007): 30 cm, plus 1 cm for every Deep Hour ever, whatever the
+/// Depth Rating. Nothing takes it away. Pinned by the shared scenarios in `fixtures/length`;
+/// the backend works out the one the apps show (`public.garden()`'s `length`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Length {
+    /// The whole length, in millimetres: 338 is 33.8 cm.
+    pub mm: i64,
+    /// What today's (local) deep minutes added, in millimetres.
+    pub today_mm: i64,
+}
+
+impl Default for Length {
+    /// Before any Deep Hour: 30 cm, nothing today.
+    fn default() -> Self {
+        Length {
+            mm: START_LENGTH_MM,
+            today_mm: 0,
+        }
+    }
+}
+
+/// The length for `deep_minutes` ever: 10 mm a Deep Hour, one for every whole 6 minutes.
+fn length_mm(deep_minutes: i64) -> i64 {
+    START_LENGTH_MM + deep_minutes / 6
+}
+
+/// The Dachshund's length at `now`: every deep minute ever up to `now`, counted as the
+/// scoreboard counts them, from the account's first Block, Day Plan or settings.
+pub fn length(state: &State, now: DateTime<Utc>) -> Length {
+    let since = state
+        .blocks
+        .iter()
+        .map(|b| b.starts_at)
+        .chain(state.day_plans.iter().map(|p| p.starts_at))
+        .chain(state.settings_since)
+        .min();
+    let today = local_date(state, now);
+    let by_day = match since {
+        Some(since) if since < now => {
+            deep_minutes_by_day(state, local_date(state, since).min(today), today, now)
+        }
+        _ => vec![0],
+    };
+    let total: i64 = by_day.iter().sum();
+    let today_minutes = by_day.last().copied().unwrap_or(0);
+    let mm = length_mm(total);
+    Length {
+        mm,
+        today_mm: mm - length_mm(total - today_minutes),
+    }
+}

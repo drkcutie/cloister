@@ -59,6 +59,8 @@ fn the_cat_is_named_through_the_command_entry_point_and_kept_with_the_account() 
     db.at("2026-03-02T12:00:00Z");
     db.act_as(&ada);
     assert_eq!(db.garden()["cat"], json!({"name": null, "pose": "idle"}));
+    // Before any Deep Hour the Dachshund is 30 cm.
+    assert_eq!(db.garden()["length"], json!({"mm": 300, "today_mm": 0}));
 
     db.expect(json!({"type": "set_cat_name", "name": "  Pumpkin "}), None);
     // Read back as any of Ada's Devices would: the name is the account's.

@@ -8,7 +8,7 @@
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use cloister_core::{
-    day_plan, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan,
+    day_plan, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan, Length,
     RitualScreen, State, Workday,
 };
 
@@ -36,6 +36,8 @@ pub struct AccountStatus {
     pub streak: Option<u32>,
     pub cloister: Option<CloisterView>,
     pub cat: Cat,
+    /// Your Dachshund's length as the Garden last said (30 cm until it has).
+    pub length: Length,
 }
 
 /// The Today page.
@@ -266,6 +268,7 @@ impl<E: Enforcer> Today<E> {
             warnings: warnings(&view, account, &zone),
             biscuit: biscuit(BiscuitDay {
                 name: account.cat.name.clone(),
+                length: account.length,
                 // The backend's pose is Away while your latest Receipt is Fell Off; the next
                 // Begin ends it.
                 missing_you: account.cat.pose == Pose::Away

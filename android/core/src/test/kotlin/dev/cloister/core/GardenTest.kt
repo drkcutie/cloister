@@ -41,6 +41,14 @@ class GardenTest {
     }
 
     @Test
+    fun theDachshundsLengthIsReadFromTheBackendsAnswer() {
+        val garden = parse("""{"deep_minutes": 228, "pieces": [], "milestones": [], "this_week": [], "length": {"mm": 338, "today_mm": 15}}""")
+        assertEquals(Length(mm = 338, todayMm = 15), garden.length)
+        val older = parse("""{"deep_minutes": 0, "pieces": [], "milestones": [], "this_week": []}""")
+        assertEquals("no length key: 30 cm, nothing today", Length(mm = 300, todayMm = 0), older.length)
+    }
+
+    @Test
     fun aHiddenGardenReadsAsNull() {
         assertNull(Garden.fromJsonOrNull(Json.parseToJsonElement("null")))
     }

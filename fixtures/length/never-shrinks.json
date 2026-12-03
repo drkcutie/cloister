@@ -1,0 +1,16 @@
+{
+  "name": "never-shrinks",
+  "description": "A Fell Off day (a Missed Ritual) and a Breach take nothing away: the length is still every Deep Hour ever, and a day with no deep minutes yet grows by nothing.",
+  "state": {
+    "blocks": [
+      { "id": "b1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T10:00:00Z", "blocklists": ["social"], "deep": true, "depth_rating": 1 },
+      { "id": "b2", "starts_at": "2026-01-06T09:00:00Z", "ends_at": "2026-01-06T09:30:00Z", "blocklists": ["social"], "deep": true }
+    ],
+    "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+    "settings_since": "2026-01-05T00:00:00Z",
+    "rituals": [{ "date": "2026-01-05", "completed_at": "2026-01-05T17:10:00Z" }],
+    "breaches": [{ "id": "p1", "kind": "vpn_turned_off", "occurred_at": "2026-01-06T09:10:00Z" }]
+  },
+  "at": "2026-01-07T12:00:00Z",
+  "expect": { "mm": 315, "today_mm": 0 }
+}

@@ -390,6 +390,31 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 | Kotlin (Android) | `android/core/src/test/.../ReviewFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
 | Postgres (Supabase) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker): server time pinned to `at`, the account signed in with `state`; it also checks each day of `deep_minutes_by_day` against `cloister.deep_minutes_on`, the per-day count a Receipt uses. |
 
+## Dachshund length scenarios (`fixtures/length`)
+
+`fixtures/length/*.json` pin the Dachshund's length (ADR 0007, GLOSSARY "Dachshund"), in the scoreboard's form
+`{name, description, state, at, expect}`. `expect` is compared as JSON exactly:
+
+```json
+{ "mm": 338, "today_mm": 15 }
+```
+
+- `mm`: 300 (30 cm to start) plus 10 for every Deep Hour ever, one for every whole 6 deep minutes. The deep minutes
+  are every one up to `at`, counted as `fixtures/review` counts them (deep Blocks and deep Slots of saved or
+  Schedule-filled plans, never plain Blocks, a session over midnight split by local day, whatever the Depth Rating),
+  from the account's first Block, Day Plan or settings.
+- `today_mm`: what today's (local) deep minutes added: `mm` less the length without them.
+- Nothing takes length away: a Fell Off day or a Breach changes nothing.
+
+The backend's figure is the one the apps show (ADR 0004): `public.garden()` carries it as `length` (a shared Garden
+through `public.friend_garden()` too). The engines work it out the same way so the rule has one definition.
+
+| Implementation | Runner |
+| --- | --- |
+| Rust (`desktop/crates/cloister-core`, `length`) | `desktop/crates/cloister-core/tests/length.rs` (`cargo test -p cloister-core`) |
+| Kotlin (Android, `Review.length`) | `android/core/src/test/.../LengthFixturesTest.kt` (`cd android && ./gradlew :core:test`) |
+| Postgres (Supabase, `cloister.dachshund_length`) | `desktop/crates/cloister-sync/tests/postgres_fixtures.rs` (`backend/scripts/test.sh`, needs Docker): server time pinned to `at`, the account signed in with `state`, asked of `public.garden()->'length'`. |
+
 ## Receipt scenarios (`fixtures/receipts`)
 
 `fixtures/receipts/*.json` pin what a cloister shows of each Friend's days (GLOSSARY "Accountability"):

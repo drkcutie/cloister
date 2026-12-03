@@ -751,7 +751,8 @@ impl Render for MainView {
             )),
             (Screen::Today, None) => {
                 let dog = self.garden_screen.garden().cat.clone();
-                let page = self.cloister.read(cx).today_page(dog);
+                let length = self.garden_screen.garden().length;
+                let page = self.cloister.read(cx).today_page(dog, length);
                 let key = if page.ended.is_some() {
                     "ended"
                 } else {

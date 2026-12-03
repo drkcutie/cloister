@@ -1,0 +1,14 @@
+{
+  "name": "grows-with-deep-hours",
+  "description": "Biscuit is 30 cm to start and grows 1 cm (10 mm) for every Deep Hour ever, whatever the Depth Rating; a plain Block adds nothing, and today's growth is what today's deep minutes added.",
+  "state": {
+    "blocks": [
+      { "id": "b1", "starts_at": "2026-03-02T09:00:00Z", "ends_at": "2026-03-02T11:00:00Z", "blocklists": ["social"], "deep": true, "depth_rating": 1 },
+      { "id": "b2", "starts_at": "2026-03-03T09:00:00Z", "ends_at": "2026-03-03T09:18:00Z", "blocklists": ["social"], "deep": true },
+      { "id": "b3", "starts_at": "2026-03-03T10:00:00Z", "ends_at": "2026-03-03T12:00:00Z", "blocklists": ["social"], "deep": false },
+      { "id": "b4", "starts_at": "2026-03-04T09:00:00Z", "ends_at": "2026-03-04T10:30:00Z", "blocklists": ["social"], "deep": true, "depth_rating": 5 }
+    ]
+  },
+  "at": "2026-03-04T12:00:00Z",
+  "expect": { "mm": 338, "today_mm": 15 }
+}

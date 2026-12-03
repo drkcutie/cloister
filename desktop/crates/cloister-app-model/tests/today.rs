@@ -1203,3 +1203,31 @@ fn the_graph_and_streak_explain_themselves_and_the_period_is_remembered_per_devi
     std::fs::write(&path, "not json").unwrap();
     assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Week);
 }
+
+// Biscuit's length (#63): the backend works it out; the tile only says it.
+
+#[test]
+fn biscuits_tile_says_how_long_they_are_and_what_today_added() {
+    let grown = Day::at("2026-01-05T12:00:00Z").page_with(AccountStatus {
+        length: cloister_core::Length {
+            mm: 338,
+            today_mm: 15,
+        },
+        ..Default::default()
+    });
+    assert_eq!(grown.biscuit.length, "33.8 cm long · +1.5 today");
+
+    // Whole centimetres today drop the ".0"; the length keeps it, so it doesn't jump in width.
+    let hour = Day::at("2026-01-05T12:00:00Z").page_with(AccountStatus {
+        length: cloister_core::Length {
+            mm: 410,
+            today_mm: 10,
+        },
+        ..Default::default()
+    });
+    assert_eq!(hour.biscuit.length, "41.0 cm long · +1 today");
+
+    // Before the backend has said anything: 30 cm, nothing today.
+    let fresh = Day::at("2026-01-05T08:00:00Z").page();
+    assert_eq!(fresh.biscuit.length, "30.0 cm long · +0 today");
+}

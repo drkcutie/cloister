@@ -9,6 +9,8 @@ use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use cloister_core::Length;
+
 use crate::{CommandOutcome, Device, Error, Pose, Result};
 
 /// What `public.garden` returns.
@@ -25,6 +27,10 @@ pub struct Garden {
     /// The account's Cat: its name and the pose the backend works out for it now.
     #[serde(default)]
     pub cat: Cat,
+    /// The Dachshund's length, as the backend works it out from your Deep Sessions
+    /// (`fixtures/length`).
+    #[serde(default)]
+    pub length: Length,
 }
 
 /// The account's Cat (GLOSSARY "Reward").
@@ -172,6 +178,34 @@ mod tests {
         .unwrap();
         assert_eq!(garden.cat.name.as_deref(), Some("Pumpkin"));
         assert_eq!(garden.cat.pose, Pose::Away);
+    }
+
+    #[test]
+    fn the_dachshunds_length_is_read_from_the_backends_answer() {
+        let garden: Garden = serde_json::from_value(json!({
+            "deep_minutes": 228, "pieces": [], "milestones": [], "this_week": [],
+            "length": {"mm": 338, "today_mm": 15}
+        }))
+        .unwrap();
+        assert_eq!(
+            garden.length,
+            Length {
+                mm: 338,
+                today_mm: 15
+            }
+        );
+        let older: Garden = serde_json::from_value(json!({
+            "deep_minutes": 0, "pieces": [], "milestones": [], "this_week": []
+        }))
+        .unwrap();
+        assert_eq!(
+            older.length,
+            Length {
+                mm: 300,
+                today_mm: 0
+            },
+            "no length key: 30 cm, nothing today"
+        );
     }
 
     #[test]

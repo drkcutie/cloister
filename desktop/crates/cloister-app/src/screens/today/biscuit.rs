@@ -12,6 +12,7 @@ use cloister_app_model::{
     idle_motion, BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, CatFrame,
     CatMoment, Glance,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::MainView;
@@ -101,6 +102,22 @@ pub fn render(
                 .flex()
                 .flex_col()
                 .gap(space::S1)
-                .child(Type::Body.apply(div()).text_color(p.ink_2).child(line)),
+                .child(Type::Body.apply(div()).text_color(p.ink_2).child(line))
+                .child(length(&tile.length, p)),
         )
+}
+
+/// "33.8 cm long · +1.5 today", today's growth in brass (doc 59's prototype).
+fn length(words: &str, p: &Palette) -> Div {
+    let (long, today) = words.split_once(" · ").unwrap_or((words, ""));
+    Type::Label
+        .apply(div())
+        .flex()
+        .gap(space::S1)
+        .text_color(p.ink_2)
+        .child(long.to_string())
+        .when(!today.is_empty(), |d| {
+            d.child("·")
+                .child(div().text_color(p.brass).child(today.to_string()))
+        })
 }

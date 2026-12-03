@@ -1,0 +1,22 @@
+{
+  "name": "todays-growth",
+  "description": "Today's growth counts only today's deep minutes up to now: a session over midnight splits by local day, a running Deep Session counts the time already done, and a deep Slot of a saved Day Plan counts like a deep Block.",
+  "state": {
+    "blocks": [
+      { "id": "b1", "starts_at": "2026-01-05T23:00:00Z", "ends_at": "2026-01-06T01:00:00Z", "blocklists": ["social"], "deep": true },
+      { "id": "b2", "starts_at": "2026-01-06T09:00:00Z", "ends_at": "2026-01-06T11:00:00Z", "blocklists": ["social"], "deep": true }
+    ],
+    "day_plans": [{
+      "date": "2026-01-05", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T17:00:00Z",
+      "planned_deep_minutes": 90,
+      "slots": [
+        { "id": "s1", "starts_at": "2026-01-05T09:00:00Z", "ends_at": "2026-01-05T10:30:00Z", "label": "Write", "deep": true, "depth_rating": 2 },
+        { "id": "s2", "starts_at": "2026-01-05T10:30:00Z", "ends_at": "2026-01-05T17:00:00Z", "label": "Admin", "deep": false }
+      ]
+    }],
+    "settings": { "workdays": [1, 2, 3, 4, 5], "workday_start": "09:00", "shutdown_time": "17:00" },
+    "settings_since": "2026-01-05T00:00:00Z"
+  },
+  "at": "2026-01-06T10:15:00Z",
+  "expect": { "mm": 347, "today_mm": 22 }
+}

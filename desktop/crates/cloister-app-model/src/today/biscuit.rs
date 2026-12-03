@@ -6,6 +6,7 @@
 //! draws ([`CatArt`]).
 
 use chrono::Duration;
+use cloister_core::Length;
 
 use crate::cat::CatArt;
 use crate::format::hours;
@@ -38,6 +39,9 @@ pub struct BiscuitTile {
     pub art: CatArt,
     /// One line in their voice.
     pub line: String,
+    /// How long they are and what today added, as the backend works it out (ADR 0007):
+    /// "33.8 cm long · +1.5 today".
+    pub length: String,
     after_shutdown: bool,
     /// What the line is about within the mood (which Slot, say), so a new subject is a change.
     about: Option<String>,
@@ -62,6 +66,8 @@ impl BiscuitTile {
 pub(super) struct BiscuitDay {
     /// The name you gave them, if any.
     pub name: Option<String>,
+    /// Their length as the Garden last said.
+    pub length: Length,
     /// Your latest Receipt is Fell Off and nothing has begun since.
     pub missing_you: bool,
     pub rest_day: bool,
@@ -123,9 +129,19 @@ pub(super) fn biscuit(day: BiscuitDay) -> BiscuitTile {
         mood,
         art,
         line,
+        length: length_words(day.length),
         after_shutdown: day.after_shutdown,
         about,
     }
+}
+
+/// "33.8 cm long · +1.5 today". The length always has its tenth, so the figure doesn't change
+/// width as it grows; today's growth drops a ".0" ("+1 today", "+0 today").
+fn length_words(length: Length) -> String {
+    let cm = |mm: i64| format!("{}.{}", mm / 10, mm % 10);
+    let today = cm(length.today_mm);
+    let today = today.strip_suffix(".0").unwrap_or(&today);
+    format!("{} cm long · +{today} today", cm(length.mm))
 }
 
 /// Biscuit's voice on Today: it keeps the line it said until Biscuit's state changes, so a

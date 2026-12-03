@@ -62,6 +62,11 @@ data class WeekSummary(
     )
 }
 
+/** The Dachshund's length in millimetres (338 is 33.8 cm), and what today's deep minutes added. */
+data class Length(val mm: Long, val todayMm: Long) {
+    fun toJson() = obj("mm" to JsonPrimitive(mm), "today_mm" to JsonPrimitive(todayMm))
+}
+
 /**
  * The weekly Deep Hours target, the Weekly Review and the scoreboard (the Kotlin twin of
  * `cloister-core/src/review.rs`). Raising the target applies now; lowering waits for the next
@@ -158,6 +163,37 @@ object Review {
             shutdownDelays = state.shutdownDelays.filter { it.date in days }.map { it.date },
             breaches = state.breaches.filter { !it.occurredAt.isBefore(bounds[0]) && it.occurredAt.isBefore(bounds[7]) },
         )
+    }
+
+    /** The Dachshund's length before any Deep Hour, in millimetres (30 cm). */
+    const val START_LENGTH_MM = 300L
+
+    private fun lengthMm(deepMinutes: Long) = START_LENGTH_MM + deepMinutes / 6
+
+    /**
+     * The Dachshund's length at [now] (ADR 0007): 30 cm plus 1 cm for every Deep Hour ever, counted
+     * as the scoreboard counts them from the account's first Block, Day Plan or settings, whatever
+     * the Depth Rating. The backend works out the one the app shows (`public.garden()`'s `length`).
+     */
+    fun length(state: State, now: Instant): Length {
+        val since = (state.blocks.map { it.startsAt } + state.dayPlans.map { it.startsAt } + listOfNotNull(state.settingsSince))
+            .minOrNull()
+        val today = localDate(state, now)
+        val byDay = if (since != null && since.isBefore(now)) {
+            val first = minOf(localDate(state, since), today)
+            val days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(today) }.toList()
+            val bounds = days.map { dayStart(state, it) } + dayStart(state, today.plusDays(1))
+            val sessions = deepSessions(state, bounds.first(), bounds.last())
+            days.indices.map { i ->
+                val to = minOf(bounds[i + 1], now)
+                sessions.sumOf { s -> Duration.between(maxOf(s.start, bounds[i]), minOf(s.end, to)).toMinutes().coerceAtLeast(0) }
+            }
+        } else {
+            listOf(0L)
+        }
+        val total = byDay.sum()
+        val mm = lengthMm(total)
+        return Length(mm = mm, todayMm = mm - lengthMm(total - byDay.last()))
     }
 
     /** Whether the ritual of [date] lapsed, by [now], with no completion. */

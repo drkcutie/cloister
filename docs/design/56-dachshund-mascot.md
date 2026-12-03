@@ -74,8 +74,9 @@ a glint becomes a plain fade. The dog is drawn at one fixed length until length 
 
 - Rename Cat → Dachshund across the model, the backend's `cloister.pose()` and the copy
   (`GLOSSARY.md` done).
-- Length: compute it on the server from Deep Hours, replacing Garden pieces (`garden_growth`),
-  then the body drawn at that length and the live stretch.
+- Length: the body drawn at that length, the live stretch, and replacing Garden pieces
+  (`garden_growth`). The server already works the length out (#63: `fixtures/length`,
+  `public.garden()`'s `length`) and Today's tile says it ("33.8 cm long · +1.5 today").
 - New states and copy for "misses you", the nudges and the Streak Freeze (backend rules
   included, ADR 0004).
 - Features 1–8.

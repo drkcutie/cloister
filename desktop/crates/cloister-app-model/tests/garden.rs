@@ -54,6 +54,7 @@ fn grown() -> Garden {
             name: Some("Pumpkin".into()),
             pose: Pose::Calm,
         },
+        ..Default::default()
     }
 }
 

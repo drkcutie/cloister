@@ -26,6 +26,8 @@ data class Garden(
     val thisWeek: List<String> = emptyList(),
     /** The account's Cat: its name and the pose the backend works out for it now. */
     val cat: Cat = Cat(),
+    /** The Dachshund's length as the backend works it out (`fixtures/length`). */
+    val length: Length = Length(Review.START_LENGTH_MM, 0),
 ) {
     fun isMilestone(id: String) = milestones.any { it.piece == id }
 
@@ -51,6 +53,9 @@ data class Garden(
                     cat = obj("cat") { c ->
                         Fields(c, "cat").run { Cat(stringOrNull("name"), CatPose.of(stringOrNull("pose"))) }
                     } ?: Cat(),
+                    length = obj("length") { l ->
+                        Fields(l, "length").run { Length(long("mm"), long("today_mm")) }
+                    } ?: Length(Review.START_LENGTH_MM, 0),
                 )
             }
         }

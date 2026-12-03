@@ -242,8 +242,8 @@ impl Cloister {
     /// The Today page now: the service's view with the account's Day Plans and settings (as
     /// last synced), whether this Device is online, your Streak, your own Receipts and your
     /// Friends' once the cloister view has said them, and your Dachshund (`cat`) as the Garden
-    /// last said.
-    pub fn today_page(&self, cat: cloister_sync::Cat) -> TodayPage {
+    /// last said, with their length.
+    pub fn today_page(&self, cat: cloister_sync::Cat, length: cloister_core::Length) -> TodayPage {
         let state = self
             .account
             .as_ref()
@@ -262,6 +262,7 @@ impl Cloister {
             streak,
             cloister: self.cloister.as_ref().map(|(_, view)| view.clone()),
             cat,
+            length,
         };
         self.today.page(&state, Utc::now(), &account)
     }
