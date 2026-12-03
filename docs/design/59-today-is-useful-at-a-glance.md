@@ -54,6 +54,21 @@ wording and motion (not GPUI code).
 - gpui-base 0.10 has a `Tooltip`; the app's Phosphor icon set includes `info`.
 - The code still says "Cat" (`cat_watches`, `sidebar.rs`); the glossary says Dachshund.
 
+## Hand-drawn
+
+CLAUDE.md: gpui-kit components first; hand-draw only what no component covers. Every other piece of
+Today is a gpui-kit component (buttons, the Week · Month · Year `ButtonGroup`, the ⓘ `Button` with its
+tooltip, square `Tooltip`s, the Loose Ends `Input` and `Checkbox`). These are drawn by hand, in
+`desktop/crates/cloister-app/src/screens/today/`, with their sizes in `theme::today`:
+
+| Piece | Where | Why no gpui-kit component covers it |
+| --- | --- | --- |
+| The day line and the now tick | `header.rs` (`band`) | `Progress` is one value filling from the left. The day line is many Slots at their own spans (deep ones in depth, others in the line colour, done ones quieter) on one band, each drawing in on arrival, with a tick standing over the band at now. `Slider` is a control; this is read-only. |
+| The graph's squares | `graph.rs` (`square`, `squares`) | gpui-component's charts (area, bar, line, pie, radar, sankey, candlestick) have no calendar heatmap, and `Calendar` is a date picker. The squares are shaded on the depth ramp by fixed steps, Rest Days outlined, today ringed in brass, each with its own hover text and fill-in order. |
+| Friends' initials | `graph.rs` (the cloister glance) | `Avatar` is always a circle (ADR 0009: no circles) and colours each initial by a hash of the name, outside the palette. The initial here is a `radius::SMALL` square in the sunk tone. |
+| Tags ("Deep", "Rest Day", "Evening Lockdown") | `plan.rs` (`deep_tag`), `up_next.rs` (`eyebrow`), `ui::tag` | `Tag` comes nearest, but sets its own text size (rem-based), line height, padding and corner from its `Size`, all of which would be overridden to sit on the type scale (`Type::Tag`, `Type::Label`) at the row's 20 px height. Candidate to move onto `Tag` with those overrides once a screen can be checked side by side. |
+| Biscuit | `biscuit.rs`, `cat_rig.rs` | An illustrated surface (ADR 0006): the Dachshund's layered SVG parts placed and moved by the app's own rig (poses, idle loops, click reactions). No component draws a character. |
+
 ## Open questions
 
 None.
