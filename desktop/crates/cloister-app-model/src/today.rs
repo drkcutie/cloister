@@ -1,6 +1,7 @@
 mod info;
 mod loose_ends;
 mod page;
+mod up_next;
 
 pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
@@ -8,6 +9,7 @@ pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
     TodayPage, Warning, WarningKind,
 };
+pub use up_next::UpNext;
 
 use chrono::{DateTime, Duration, Utc};
 use cloister_core::{Block, Command, Lockdown};
