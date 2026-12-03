@@ -707,6 +707,11 @@ pub fn new_block_id() -> String {
     crate::new_uuid()
 }
 
+/// A fresh id (a random UUID) for anything else made on this Device: a Loose End, a Slot.
+pub fn new_id() -> String {
+    crate::new_uuid()
+}
+
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }

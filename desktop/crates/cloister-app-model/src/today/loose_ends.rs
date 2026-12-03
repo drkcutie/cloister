@@ -48,7 +48,7 @@ impl LooseEndsTile {
         send(
             backend,
             &Command::CaptureLooseEnd {
-                loose_end_id: cloister_sync::new_block_id(),
+                loose_end_id: cloister_sync::new_id(),
                 text: text.into(),
             },
         )

@@ -22,8 +22,8 @@ pub use cloister::{
     PreviewFriend, Receipt, ReceiptRitual, Verdict, WeekFigures,
 };
 pub use device::{
-    new_block_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary, Platform,
-    SyncEvent, SyncHandle, SyncOptions, SyncStatus, STALE_AFTER,
+    new_block_id, new_id, CommandOutcome, Device, DeviceInfo, DeviceStatus, DeviceSummary,
+    Platform, SyncEvent, SyncHandle, SyncOptions, SyncStatus, STALE_AFTER,
 };
 pub use garden::{Cat, Garden, GardenCommand, GardenPiece, GardenSharing, Milestone, SetCatName};
 pub use loopback::LoopbackRedirect;

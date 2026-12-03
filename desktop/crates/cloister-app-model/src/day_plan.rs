@@ -213,7 +213,7 @@ impl DayPlanEditor {
         let (starts_at, ends_at) =
             place.unwrap_or((self.ends_at - Duration::hours(1), self.ends_at));
         self.slots.push(EditorSlot {
-            id: cloister_sync::new_block_id(),
+            id: cloister_sync::new_id(),
             starts_at,
             ends_at,
             label: String::new(),

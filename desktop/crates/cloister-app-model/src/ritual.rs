@@ -189,7 +189,7 @@ impl RitualFlow {
     /// Capture a Loose End. `None` when recorded, else what is so.
     pub fn capture(&mut self, backend: &impl PlanBackend, text: &str) -> Option<Notice> {
         let command = Command::CaptureLooseEnd {
-            loose_end_id: cloister_sync::new_block_id(),
+            loose_end_id: cloister_sync::new_id(),
             text: text.into(),
         };
         self.send(backend, &command)
