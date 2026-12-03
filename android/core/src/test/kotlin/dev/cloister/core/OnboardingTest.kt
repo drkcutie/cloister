@@ -45,7 +45,7 @@ class OnboardingTest {
     fun theSameSettingsAsTheDesktopWithTheSameChecks() {
         val form = WorkdaysForm(timeZone = "Europe/Amsterdam")
         assertEquals(Command.ChangeSettings(listOf(1, 2, 3, 4, 5), "09:00", "17:00", "Europe/Amsterdam"), form.command().getOrThrow())
-        assertEquals("Mon to Fri, 09:00 to 17:00. Evening Lockdown starts at 17:00.", form.summary())
+        assertEquals("Mon to Fri, 9:00 AM to 5:00 PM. Evening Lockdown starts at 5:00 PM.", form.summary())
         val odd = form.toggle(5).toggle(6).copy(workdayStart = "8:30", shutdownTime = "16:15")
         assertEquals(Command.ChangeSettings(listOf(1, 2, 3, 4, 6), "08:30", "16:15", "Europe/Amsterdam"), odd.command().getOrThrow())
         assertEquals("Times are written like 09:00 or 17:30.", form.copy(shutdownTime = "25:00").command().exceptionOrNull()?.message)

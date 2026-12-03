@@ -1,5 +1,6 @@
 package dev.cloister.app.cloister
 
+import dev.cloister.core.Clock
 import dev.cloister.sync.Bell
 import dev.cloister.sync.CloisterCommand
 import dev.cloister.sync.CloisterView
@@ -68,13 +69,12 @@ fun parseInvite(input: String): String? {
 fun inviteLink(token: String) = "cloister://join/$token"
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 /** "Fri 9 Jan" */
 fun shortDate(d: LocalDate): String = dayFormat.format(d)
 
 private fun day(t: Instant, zone: ZoneId) = dayFormat.format(t.atZone(zone))
-private fun at(t: Instant, zone: ZoneId) = "${day(t, zone)} at ${clockFormat.format(t.atZone(zone))}"
+private fun at(t: Instant, zone: ZoneId) = "${day(t, zone)} at ${Clock.clock(t, zone)}"
 
 // --- Cats ---------------------------------------------------------------------------------
 

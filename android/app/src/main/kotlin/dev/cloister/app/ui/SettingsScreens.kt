@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dev.cloister.app.CloisterApp
 import dev.cloister.app.Rewards
 import dev.cloister.app.enforce.EnforcementNow
 import dev.cloister.app.installedApps
@@ -37,6 +38,7 @@ import dev.cloister.core.BlocklistsPage
 import dev.cloister.core.CatName
 import dev.cloister.core.Command
 import dev.cloister.core.EntryKind
+import dev.cloister.core.HourCycle
 import dev.cloister.core.InstalledApp
 import dev.cloister.core.ListView
 import dev.cloister.core.Review
@@ -119,6 +121,23 @@ private fun Note(text: String?) {
 
 // --- Workday ---------------------------------------------------------------------------------
 
+/** 12-hour ("1:00 PM", the default) or 24-hour time, on this phone only. Applies at once. */
+@Composable
+private fun ClockField() {
+    val c = LocalColors.current
+    val setting = CloisterApp.instance.clock
+    var twentyFour by remember { mutableStateOf(setting.cycle == HourCycle.TwentyFour) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Clock", style = Type.heading, color = c.ink)
+        SquareCheck("Use 24-hour time", twentyFour) {
+            setting.set(if (it) HourCycle.TwentyFour else HourCycle.Twelve)
+            setting.apply()
+            twentyFour = it
+        }
+        Text("This phone only. Applies at once.", style = Type.detail, color = c.ink2)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkdayPage(device: Device, state: State, now: Instant) {
@@ -154,6 +173,7 @@ private fun WorkdayPage(device: Device, state: State, now: Instant) {
         LineField(target, { target = it.filter(Char::isDigit).take(3) }, "Weekly Deep Hours target", Type.figure, KeyboardOptions(keyboardType = KeyboardType.Number))
         Note(note(SettingsField.DeepHoursTarget))
     }
+    ClockField()
     val pending = SettingsNotes.pending(state, now, zone)
     if (pending.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

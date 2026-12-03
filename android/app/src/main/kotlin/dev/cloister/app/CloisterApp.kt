@@ -6,6 +6,7 @@ import dev.cloister.app.cloister.CloisterFeed
 import dev.cloister.app.cloister.InviteHold
 import dev.cloister.app.enforce.AndroidClock
 import dev.cloister.app.enforce.Enforcer
+import dev.cloister.core.ClockSetting
 import dev.cloister.sync.Device
 import dev.cloister.sync.Mirror
 import java.io.File
@@ -29,6 +30,9 @@ class CloisterApp : Application() {
     /** An invite opened before signing in (or before the cloister screen), until it is looked up. */
     lateinit var inviteHold: InviteHold
         private set
+    /** 12- or 24-hour time on this phone (the switch on the Workday page). */
+    lateinit var clock: ClockSetting
+        private set
     /** Set when an invite link or a Bell notification opened the app: show the cloister. */
     val openCloister = MutableStateFlow(false)
 
@@ -38,6 +42,8 @@ class CloisterApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Every time the app writes follows this phone's 12/24-hour choice (12-hour by default).
+        clock = ClockSetting(File(filesDir, "clock.json")).also { it.apply() }
         val mirror = Mirror(File(filesDir, "mirror.json"), AndroidClock(contentResolver))
         val url = BuildConfig.API_URL
         val key = BuildConfig.ANON_KEY.ifEmpty { "not-configured" }

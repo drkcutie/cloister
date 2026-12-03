@@ -23,7 +23,7 @@ class SettingsSectionsTest {
     fun settingsComeInSectionsEachWithAHeadingALineAndItsOwnFields() {
         assertEquals(
             listOf(
-                "Workday" to listOf(SettingsField.Workdays, SettingsField.WorkdayStart, SettingsField.ShutdownTime, SettingsField.TimeZone, SettingsField.DeepHoursTarget),
+                "Workday" to listOf(SettingsField.Workdays, SettingsField.WorkdayStart, SettingsField.ShutdownTime, SettingsField.TimeZone, SettingsField.DeepHoursTarget, SettingsField.Clock),
                 "Blocking" to listOf(SettingsField.Blocklists, SettingsField.QuitSocialBlock),
                 "Cloister" to listOf(SettingsField.Friends, SettingsField.GardenSharing),
                 "Cat & Garden" to listOf(SettingsField.CatName, SettingsField.Sound),
@@ -32,7 +32,7 @@ class SettingsSectionsTest {
             SettingsSection.entries.map { it.title to it.fields },
         )
         assertEquals(
-            "The shape of your day: your Workdays, when they start and end, and your weekly Deep Hours.",
+            "The shape of your day: your Workdays, when they start and end, your weekly Deep Hours, and how this Device writes the time.",
             SettingsSection.Workday.line,
         )
         for (s in SettingsSection.entries) assertTrue("one sentence: ${s.line}", s.line.endsWith('.') && ". " !in s.line)
@@ -49,12 +49,12 @@ class SettingsSectionsTest {
         state = decide(state, Command.ChangeSettings(listOf(1, 2, 3, 4, 5), "09:00", "17:00", "UTC"), now)
         state = decide(state, Command.SetWeeklyTarget(20), now)
         fun note(f: SettingsField) = SettingsNotes.loosening(f, state, t(now), utc)
-        assertEquals("More Workdays take effect tomorrow at 00:00.", note(SettingsField.Workdays))
-        assertEquals("An earlier Workday Start takes effect tomorrow at 00:00.", note(SettingsField.WorkdayStart))
-        assertEquals("A later Shutdown Time takes effect tomorrow at 00:00.", note(SettingsField.ShutdownTime))
-        assertEquals("A lower target takes effect on Mon 12 Jan at 00:00.", note(SettingsField.DeepHoursTarget))
-        assertEquals("Removals and switching a category off take effect tomorrow at 00:00.", note(SettingsField.Blocklists))
-        for (f in listOf(SettingsField.TimeZone, SettingsField.QuitSocialBlock, SettingsField.Devices, SettingsField.SignIn)) {
+        assertEquals("More Workdays take effect tomorrow at 12:00 AM.", note(SettingsField.Workdays))
+        assertEquals("An earlier Workday Start takes effect tomorrow at 12:00 AM.", note(SettingsField.WorkdayStart))
+        assertEquals("A later Shutdown Time takes effect tomorrow at 12:00 AM.", note(SettingsField.ShutdownTime))
+        assertEquals("A lower target takes effect on Mon 12 Jan at 12:00 AM.", note(SettingsField.DeepHoursTarget))
+        assertEquals("Removals and switching a category off take effect tomorrow at 12:00 AM.", note(SettingsField.Blocklists))
+        for (f in listOf(SettingsField.TimeZone, SettingsField.Clock, SettingsField.QuitSocialBlock, SettingsField.Devices, SettingsField.SignIn)) {
             assertNull(f.name, note(f))
         }
     }
@@ -70,8 +70,8 @@ class SettingsSectionsTest {
         assertEquals(
             listOf(
                 "Workdays Mon, Tue, Wed, Thu, Fri, Sat take effect Thu 8 Jan.",
-                "Workday Start 08:00 takes effect Thu 8 Jan.",
-                "Shutdown Time 18:00 takes effect Thu 8 Jan.",
+                "Workday Start 8:00 AM takes effect Thu 8 Jan.",
+                "Shutdown Time 6:00 PM takes effect Thu 8 Jan.",
                 "A weekly target of 15 Deep Hours takes effect Mon 12 Jan.",
             ),
             SettingsNotes.pending(state, t(now), utc),

@@ -2,6 +2,7 @@ package dev.cloister.app.ui
 
 import android.util.Log
 import dev.cloister.app.CloisterApp
+import dev.cloister.core.Clock
 import dev.cloister.core.Reason
 import dev.cloister.core.WorkdaySettings
 import java.time.Duration
@@ -11,9 +12,8 @@ import java.time.format.DateTimeFormatter
 
 /** Voice: say less, name the time, never "error", "sorry" or "not allowed". */
 object Copy {
-    private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
-
-    fun clock(t: Instant): String = hhmm.format(t.atZone(ZoneId.systemDefault()))
+    /** "1:00 PM" (or "13:00"): [t] in local time, as this phone writes times (the Workday page's switch). */
+    fun clock(t: Instant): String = Clock.clock(t, ZoneId.systemDefault())
 
     /** "today", "tomorrow" or a weekday and date, relative to [now] in local time. */
     fun day(t: Instant, now: Instant): String {

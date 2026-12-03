@@ -119,7 +119,8 @@ data class WorkdaysForm(
         else days.joinToString(", ") { dayName(it) }
         val s = parse(workdayStart) ?: return dayText
         val e = parse(shutdownTime) ?: return dayText
-        return "$dayText, ${hhmm(s)} to ${hhmm(e)}. Evening Lockdown starts at ${hhmm(e)}."
+        fun shown(m: Int) = Clock.timeOfDay(m, Clock.hourCycle)
+        return "$dayText, ${shown(s)} to ${shown(e)}. Evening Lockdown starts at ${shown(e)}."
     }
 
     /** Whether this differs from what [open] would show now (the latest request). */

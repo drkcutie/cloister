@@ -59,9 +59,9 @@ class BlocklistsPageTest {
         val e = engine()
         val remove = BlocklistsPage.remove("forums", EntryKind.Domain, "https://www.reddit.com/r/all")
         assertEquals(null, e.send(remove))
-        assertEquals("reddit.com leaves Forums. Takes effect tomorrow at 00:00.", BlocklistsPage.removed(e.state, e.now, utc, remove))
+        assertEquals("reddit.com leaves Forums. Takes effect tomorrow at 12:00 AM.", BlocklistsPage.removed(e.state, e.now, utc, remove))
         assertEquals(null, e.send(Command.OptOutOfBlocklist("news")))
-        assertEquals("News is switched off. Takes effect tomorrow at 00:00.", BlocklistsPage.optedOut(e.state, e.now, utc, "news"))
+        assertEquals("News is switched off. Takes effect tomorrow at 12:00 AM.", BlocklistsPage.optedOut(e.state, e.now, utc, "news"))
 
         val view = BlocklistsPage.view(e.state, e.now, utc)
         val midnight = Instant.parse("2026-01-06T00:00:00Z")
@@ -72,7 +72,7 @@ class BlocklistsPageTest {
         assertEquals("Off from tomorrow", BlocklistsPage.SWITCHING_OFF)
         assertEquals(null, view.list("social").switchingOff)
         assertEquals(
-            listOf("News is switched off." to "Takes effect tomorrow at 00:00.", "reddit.com leaves Forums." to "Takes effect tomorrow at 00:00."),
+            listOf("News is switched off." to "Takes effect tomorrow at 12:00 AM.", "reddit.com leaves Forums." to "Takes effect tomorrow at 12:00 AM."),
             view.pending.map { it.what to it.whenText },
         )
 
@@ -98,13 +98,13 @@ class BlocklistsPageTest {
         )
         assertEquals(null, e.sendAll(move))
         assertEquals(
-            "espn.com is in Work List from now. It leaves Social tomorrow at 00:00.",
+            "espn.com is in Work List from now. It leaves Social tomorrow at 12:00 AM.",
             BlocklistsPage.moved(e.state, e.now, utc, "social", "work", EntryKind.Domain, "espn.com"),
         )
         val view = BlocklistsPage.view(e.state, e.now, utc)
         assertTrue(view.work.entries().contains("espn.com" to null))
         assertTrue(view.list("social").entries().contains("espn.com" to Pending(Instant.parse("2026-01-06T00:00:00Z"))))
-        assertEquals(listOf("espn.com leaves Social." to "Takes effect tomorrow at 00:00."), view.pending.map { it.what to it.whenText })
+        assertEquals(listOf("espn.com leaves Social." to "Takes effect tomorrow at 12:00 AM."), view.pending.map { it.what to it.whenText })
         // Onto the list it is on: nothing to send.
         assertEquals(emptyList<Command>(), BlocklistsPage.move("work", "work", EntryKind.Domain, "espn.com"))
         assertEquals("espn.com is already in Work List.", BlocklistsPage.alreadyIn("work", "espn.com"))
