@@ -77,6 +77,11 @@ a glint becomes a plain fade. The dog is drawn at one fixed length until length 
 - Length: the body drawn at that length, the live stretch, and replacing Garden pieces
   (`garden_growth`). The server already works the length out (#63: `fixtures/length`,
   `public.garden()`'s `length`) and Today's tile says it ("33.8 cm long · +1.5 today").
+  It never shrinks, even when a Schedule edit lowers past deep minutes (a past day with no
+  saved Day Plan counts its Schedule's deep Slots): the backend keeps a per-account
+  high-water mark (`public.dachshund_length_marks`, raised on every read and before every
+  Schedule change) and shows the greater of it and the length worked out now. The engines
+  and `fixtures/length` work out only the latter.
 - New states and copy for "misses you", the nudges and the Streak Freeze (backend rules
   included, ADR 0004).
 - Features 1–8.

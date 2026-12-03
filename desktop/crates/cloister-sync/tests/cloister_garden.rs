@@ -320,3 +320,29 @@ fn a_former_friend_cant_see_a_shared_garden() {
     assert_eq!(db.friend_garden(&ben), None);
     assert_eq!(db.visible_rows("garden_shares"), 1, "only her own");
 }
+
+#[test]
+#[ignore = "needs a local Supabase; run backend/scripts/test.sh"]
+fn a_schedule_edit_never_shrinks_the_dachshund() {
+    let mut client = connect();
+    let mut db = Accounts::begin(&mut client);
+    let ada = db.new_account("ada");
+    // An hour of deep work every Workday by the Schedule: Monday's and Tuesday's are worked.
+    db.workdays(&ada);
+
+    // Before Wednesday's Workday Start, the Schedule loses its deep Slot. Counted afresh, the
+    // past days' Schedule-filled plans would hold no deep minutes: 30 cm. Nothing takes length
+    // away (ADR 0007), so it stays 32 cm.
+    db.at("2026-01-07T08:00:00Z");
+    db.expect(
+        json!({
+            "type": "put_schedule", "schedule_id": "weekdays", "time_zone": "UTC",
+            "days": [1, 2, 3, 4, 5], "starts": "09:00", "ends": "17:00",
+            "slots": [{"starts": "09:00", "ends": "17:00", "label": "Shallow work"}]
+        }),
+        None,
+    );
+    assert_eq!(db.garden()["length"], json!({"mm": 320, "today_mm": 0}));
+    db.at("2026-01-08T08:00:00Z");
+    assert_eq!(db.garden()["length"]["mm"], 320, "nor on a later day");
+}

@@ -409,6 +409,15 @@ summary for the ISO week (local) holding `at`, compared as JSON exactly:
 The backend's figure is the one the apps show (ADR 0004): `public.garden()` carries it as `length` (a shared Garden
 through `public.friend_garden()` too). The engines work it out the same way so the rule has one definition.
 
+**High-water mark (backend only).** A Schedule edit can lower past deep minutes (a past day with no saved Day Plan
+counts its Schedule's deep Slots), and the length must still never shrink (ADR 0007). So the backend keeps the
+longest length each account has had (`public.dachshund_length_marks`, raised every time the length is worked out and
+just before any change to the account's Schedules) and `mm` is the greater of that mark and the length worked out
+from the state; `today_mm` is still what today's deep minutes added to the latter. These scenarios pin only the length
+worked out from a state (each runs on a fresh account, so the mark never differs from it); the engines stay as they
+are. The mark is tested in `desktop/crates/cloister-sync/tests/cloister_garden.rs`
+(`a_schedule_edit_never_shrinks_the_dachshund`).
+
 | Implementation | Runner |
 | --- | --- |
 | Rust (`desktop/crates/cloister-core`, `length`) | `desktop/crates/cloister-core/tests/length.rs` (`cargo test -p cloister-core`) |
