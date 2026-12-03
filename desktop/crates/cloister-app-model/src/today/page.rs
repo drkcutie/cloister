@@ -8,8 +8,8 @@
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use cloister_core::{
-    day_plan, deep_minutes_by_day, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan, Length,
-    RitualScreen, State, Workday,
+    day_plan, deep_minutes_by_day, lockdown, next_workday_start, ritual_due_at, ritual_screen,
+    workday, Block, DayPlan, Length, RitualScreen, State, Workday,
 };
 
 use super::graph::graph_tile;
@@ -58,7 +58,8 @@ pub struct TodayPage {
     pub deep_hours: DeepHoursTile,
     /// Under the day line's end, until then, on a Workday: "Shutdown Time ⓘ 17:00 · in 2h 15m".
     pub shutdown: Option<ShutdownCountdown>,
-    /// Set during Evening Lockdown and on Rest Days (as the service sees it).
+    /// Set during Evening Lockdown and on Rest Days: as the service sees it, else as the rules
+    /// engine does when the service can't be reached.
     pub ended: Option<WorkdayEnded>,
     /// After Shutdown Time: the way into the Shutdown Ritual, or that it's done.
     pub ritual: Option<RitualLink>,
@@ -198,10 +199,16 @@ impl<E: Enforcer> Today<E> {
         let zone = self.zone();
         let date = zone.date(now);
         let due_today = ritual_due_at(state, date, now);
-        let after_shutdown = view.ended.is_some() || due_today.is_some_and(|due| due <= now);
+        // The service's view of the day, else the rules engine's own: Rest Days and Evening
+        // Lockdown show on Today even when the service can't be reached.
+        let ended = view.ended.clone().or_else(|| {
+            lockdown(state, now)
+                .map(|l| WorkdayEnded::new(l, next_workday_start(state, now), &zone))
+        });
+        let after_shutdown = ended.is_some() || due_today.is_some_and(|due| due <= now);
 
-        let next_start = next_workday_start(state, now)
-            .or(view.ended.as_ref().and_then(|e| e.next_workday_start));
+        let next_start =
+            next_workday_start(state, now).or(ended.as_ref().and_then(|e| e.next_workday_start));
         let plan = if after_shutdown {
             let next = next_start
                 .map(|t| zone.date(t))
@@ -254,7 +261,7 @@ impl<E: Enforcer> Today<E> {
             date,
             title: date.format("%A %-d %B").to_string(),
             plan,
-            tag: view.ended.as_ref().map(|ended| {
+            tag: ended.as_ref().map(|ended| {
                 if ended.rest_day {
                     "Rest Day"
                 } else {
@@ -289,18 +296,18 @@ impl<E: Enforcer> Today<E> {
                 // Begin ends it.
                 missing_you: account.cat.pose == Pose::Away
                     && !self.begun_since(zone.day_start(now)),
-                rest_day: view.ended.as_ref().is_some_and(|e| e.rest_day)
+                rest_day: ended.as_ref().is_some_and(|e| e.rest_day)
                     || workday(state, date, now) == Workday::RestDay,
                 after_shutdown,
                 ritual_done: ritual == Some(RitualLink::Completed),
                 next_start: next_workday_start(state, now)
-                    .or(view.ended.as_ref().and_then(|e| e.next_workday_start))
+                    .or(ended.as_ref().and_then(|e| e.next_workday_start))
                     .map(|t| clock(t, &zone)),
                 next_deep: (!after_shutdown)
                     .then(|| next_deep_slot(state, date, now))
                     .flatten(),
             }),
-            ended: view.ended,
+            ended,
             loose_ends: LooseEndsTile::of(state),
         }
     }
@@ -452,7 +459,7 @@ fn plan_view(
         date,
         heading,
         // Before Workday Start the day hasn't begun: its plan is only read until then.
-        editable: editable && cloister_core::lockdown(state, now).is_none(),
+        editable: editable && lockdown(state, now).is_none(),
         slots,
         empty,
         starts: clock(starts_at, zone),

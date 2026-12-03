@@ -1641,3 +1641,43 @@ fn deep_hours_today_count_deep_slots_of_the_saved_plan() {
     );
     assert_eq!(day.page().deep_hours.figure, "1.5");
 }
+
+#[test]
+fn a_rest_day_is_a_rest_day_on_today_even_with_the_service_unreachable() {
+    let saturday = Day::at("2026-01-10T12:00:00Z").without_service().page();
+    assert_eq!(saturday.tag, Some("Rest Day"));
+    assert!(saturday.ended.as_ref().is_some_and(|e| e.rest_day));
+    assert_eq!(saturday.plan.heading, "Monday's plan");
+    assert!(!saturday.plan.editable);
+    assert_eq!(saturday.up_next, UpNext::Ritual);
+    assert!(!saturday.up_next.offers_begin());
+    assert!(saturday
+        .warnings
+        .iter()
+        .any(|w| w.kind == WarningKind::ServiceNotRunning));
+}
+
+#[test]
+fn evening_lockdown_is_shown_on_today_even_with_the_service_unreachable() {
+    let day = Day::at("2026-01-05T18:00:00Z").plan(
+        "2026-01-05T12:00:00Z",
+        "2026-01-06",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
+    );
+    let page = ritual_completed(day, "2026-01-05", None)
+        .without_service()
+        .page();
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+    assert_eq!(
+        page.up_next,
+        UpNext::WorkdayStart {
+            line: "Tomorrow at 9:00 AM".into()
+        }
+    );
+    assert!(!page.up_next.offers_begin());
+}

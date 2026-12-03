@@ -78,6 +78,25 @@ pub struct WorkdayEnded {
     pub next_start_text: String,
 }
 
+impl WorkdayEnded {
+    /// The workday has ended for `lockdown`; work starts again at `next_workday_start`.
+    pub(crate) fn new(
+        lockdown: Lockdown,
+        next_workday_start: Option<DateTime<Utc>>,
+        zone: &Zone,
+    ) -> Self {
+        WorkdayEnded {
+            headline: "The workday has ended.",
+            rest_day: lockdown == Lockdown::RestDay,
+            next_workday_start,
+            next_start_text: match next_workday_start {
+                Some(t) => format!("Workday Start {}, {}.", day(t, zone), clock(t, zone)),
+                None => "No Workday is set.".into(),
+            },
+        }
+    }
+}
+
 /// The running Block (a Deep Session unless `deep` is false).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveSession {
@@ -211,19 +230,11 @@ impl<E: Enforcer> Today<E> {
         if self.next_workday_start.is_some_and(|start| start <= now) {
             return None;
         }
-        Some(WorkdayEnded {
-            headline: "The workday has ended.",
-            rest_day: lockdown == Lockdown::RestDay,
-            next_workday_start: self.next_workday_start,
-            next_start_text: match self.next_workday_start {
-                Some(t) => format!(
-                    "Workday Start {}, {}.",
-                    day(t, &self.zone),
-                    clock(t, &self.zone)
-                ),
-                None => "No Workday is set.".into(),
-            },
-        })
+        Some(WorkdayEnded::new(
+            lockdown,
+            self.next_workday_start,
+            &self.zone,
+        ))
     }
 
     /// Whether a Block was begun since `since` (a Quit-Social Block isn't a Begin).
