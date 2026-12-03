@@ -94,7 +94,7 @@ pub(super) fn biscuit(day: BiscuitDay) -> BiscuitTile {
         (
             BiscuitMood::RestDay,
             CatArt::Asleep,
-            "Day off. Enjoy it.".to_string(),
+            "Rest Day. Enjoy it.".to_string(),
         )
     } else if day.after_shutdown && day.ritual_done {
         let line = match day.next_start {

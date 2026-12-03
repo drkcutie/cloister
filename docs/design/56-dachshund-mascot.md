@@ -53,7 +53,7 @@ segment; a state whose segment isn't made yet shows the still first frame of `id
 | 9 | `streak-freeze` | "I covered for you" | First open after a covered Workday | Garden notice card | Garden notice card | once → idle |
 | 10 | `walk` | "Time to wind down" | Shutdown Ritual steps | Ritual window | Ritual overlay | loop |
 | 11 | `curled-up` | "Goodnight" | Ritual done, and through Evening Lockdown | Ritual celebration, Sidebar all evening | Ritual overlay, Garden all evening | once, then a breathing hold |
-| 12 | `rest-day` | "Day off, enjoy it" | A Rest Day | Sidebar, Garden | Garden | loop |
+| 12 | `rest-day` | "Rest Day, enjoy it" | A Rest Day | Sidebar, Garden | Garden | loop |
 | 13 | `away` | "Nobody's home yet", neutral | Signed out, or no data | Onboarding sign-in, Settings | Onboarding sign-in, Settings | still |
 
 Animation details per segment (hood, clasp, ear) are in the motion language above and in

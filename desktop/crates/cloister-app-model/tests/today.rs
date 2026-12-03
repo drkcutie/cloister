@@ -659,12 +659,12 @@ fn after_the_shutdown_ritual_biscuit_curls_up_until_workday_start() {
 }
 
 #[test]
-fn on_a_rest_day_biscuit_has_the_day_off_too() {
+fn on_a_rest_day_biscuit_rests_too() {
     let biscuit = Day::at("2026-01-10T12:00:00Z")
         .page_with(with_dog(None, cloister_sync::Pose::Away))
         .biscuit;
     assert_eq!(biscuit.mood, BiscuitMood::RestDay);
-    assert_eq!(biscuit.line, "Day off. Enjoy it.");
+    assert_eq!(biscuit.line, "Rest Day. Enjoy it.");
 }
 
 #[test]
