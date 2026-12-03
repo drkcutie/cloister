@@ -2,6 +2,7 @@ mod biscuit;
 mod graph;
 mod info;
 mod loose_ends;
+mod motion;
 mod page;
 mod up_next;
 
@@ -11,6 +12,7 @@ pub use biscuit::{
 pub use graph::{CloisterGlance, GraphCell, GraphPeriod, GraphTile, GraphView, Shade, StreakLine};
 pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
+pub use motion::{Arrive, Figure, FigureFrame, Fold, LooseEndLine, TodayMotion};
 pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
     TodayPage, Warning, WarningKind,

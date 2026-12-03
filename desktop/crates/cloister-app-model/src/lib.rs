@@ -94,5 +94,7 @@ pub use today::{
     StreakLine, Summary, Today, TodayPage, UpNext, View, Warning, WarningKind, WorkdayEnded,
     BISCUIT_CALMS_WITHIN,
 };
-pub use today::{LooseEndRow, LooseEndsTile};
+pub use today::{
+    Arrive, Figure, FigureFrame, Fold, LooseEndLine, LooseEndRow, LooseEndsTile, TodayMotion,
+};
 pub use try_it::{TryIt, TryItPhase, TryItWords};
