@@ -7,8 +7,8 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, PlanBackend, RitualLink, SlotProgress, Today, TodayPage, WarningKind,
-    Zone,
+    AccountStatus, Enforcer, Info, PlanBackend, RitualLink, SlotProgress, Today, TodayPage,
+    WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};
@@ -351,22 +351,33 @@ fn friday_evening_shows_mondays_plan_or_says_it_isnt_written_yet() {
 
 #[test]
 fn time_until_shutdown_time_counts_down_and_follows_a_shutdown_delay() {
+    // Under the day line's end: "Shutdown Time ⓘ 17:00 · in 2h 15m".
     let day = Day::at("2026-01-05T14:45:00Z");
+    let shutdown = day.page().shutdown.expect("before Shutdown Time");
+    assert_eq!(shutdown.term, "Shutdown Time");
+    assert_eq!(shutdown.at, "5:00 PM");
+    assert_eq!(shutdown.left, "in 2h 15m");
+    assert_eq!(shutdown.note, None);
     assert_eq!(
-        day.page().shutdown.as_deref(),
-        Some("Shutdown Time in 2h 15m, at 5:00 PM.")
+        shutdown.info.map(Info::text),
+        Some(
+            "When the workday ends. Work tools are blocked until tomorrow's Workday Start, \
+             after the Shutdown Ritual."
+        )
     );
 
+    // After a Shutdown Delay it's the Ritual that counts down, and says why.
     let delayed =
         Day::at("2026-01-05T16:50:00Z").sent("2026-01-05T16:45:00Z", Command::UseShutdownDelay {});
-    assert_eq!(
-        delayed.page().shutdown.as_deref(),
-        Some("Shutdown Ritual in 40m, at 5:30 PM, after today's Shutdown Delay.")
-    );
+    let shutdown = delayed.page().shutdown.expect("before the delayed Ritual");
+    assert_eq!(shutdown.term, "Shutdown Ritual");
+    assert_eq!(shutdown.at, "5:30 PM");
+    assert_eq!(shutdown.left, "in 40m");
+    assert_eq!(shutdown.note, Some("after today's Shutdown Delay"));
 }
 
 #[test]
-fn deep_hours_today_and_this_week_are_set_against_planned_deep_minutes() {
+fn the_deep_hours_tile_shows_today_only_against_todays_planned_deep_minutes() {
     let day = Day::at("2026-01-06T15:00:00Z")
         .plan(
             "2026-01-04T20:00:00Z",
@@ -383,17 +394,20 @@ fn deep_hours_today_and_this_week_are_set_against_planned_deep_minutes() {
         )
         .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z", true)
         .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:30:00Z", true);
-    let page = day.page();
-    assert_eq!(page.today.figure, "1.5");
-    assert_eq!(page.today.against, "of 3 Deep Hours planned today");
-    assert_eq!(page.week.figure, "4.5");
-    // Monday 3 + Tuesday 3, and nothing planned yet for the rest of the week.
-    assert_eq!(page.week.against, "of 6 planned this week");
+    let tile = day.page().deep_hours;
+    assert_eq!(tile.title, "Deep Hours today");
+    // Tuesday's 1.5, not the week's 4.5: the week's total lives in the graph tile.
+    assert_eq!(tile.figure, "1.5");
+    assert_eq!(tile.against, "of 3 planned");
+    assert_eq!(
+        tile.info.text(),
+        "Time spent in Deep Sessions. Every one counts, however deep it felt. \
+         Your weekly target is set in the Weekly Review."
+    );
 
-    let none = Day::at("2026-01-05T10:00:00Z").page();
-    assert_eq!(none.today.figure, "0");
-    assert_eq!(none.today.against, "Deep Hours today, none planned");
-    assert_eq!(none.week.against, "Deep Hours this week, none planned");
+    let none = Day::at("2026-01-05T10:00:00Z").page().deep_hours;
+    assert_eq!(none.figure, "0");
+    assert_eq!(none.against, "none planned");
 }
 
 #[test]

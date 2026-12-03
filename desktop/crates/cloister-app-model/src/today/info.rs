@@ -1,0 +1,26 @@
+//! The ⓘ beside a term on Today: a plain, short version of its glossary entry, shown on hover
+//! (doc 59, R5 and R6). Each tile titled with a glossary term carries one; Up next, Today's
+//! plan and the Dachshund get none.
+
+/// A term Today explains on hover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Info {
+    ShutdownTime,
+    DeepHours,
+}
+
+impl Info {
+    /// What the ⓘ says.
+    pub fn text(self) -> &'static str {
+        match self {
+            Info::ShutdownTime => {
+                "When the workday ends. Work tools are blocked until tomorrow's Workday Start, \
+                 after the Shutdown Ritual."
+            }
+            Info::DeepHours => {
+                "Time spent in Deep Sessions. Every one counts, however deep it felt. \
+                 Your weekly target is set in the Weekly Review."
+            }
+        }
+    }
+}
