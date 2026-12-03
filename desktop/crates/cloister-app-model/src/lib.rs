@@ -13,6 +13,7 @@ mod celebrations;
 mod clock_setting;
 mod cloister;
 mod day_plan;
+mod device_setting;
 mod devices;
 mod enforcer;
 pub mod format;
