@@ -5,11 +5,9 @@
 //! The Lottie segments don't exist yet, so each state names the closest pose the rig already
 //! draws ([`CatArt`]).
 
-use chrono::Duration;
 use cloister_core::Length;
 
 use crate::cat::CatArt;
-use crate::format::hours;
 
 /// Their name until you give them one.
 pub const DEFAULT_NAME: &str = "Biscuit";
@@ -86,8 +84,6 @@ pub(super) struct NextDeep {
     pub slot_id: String,
     /// Its label, or "Deep work".
     pub label: String,
-    /// How long until it starts.
-    pub until: Duration,
 }
 
 /// Biscuit on Today.
@@ -118,7 +114,7 @@ pub(super) fn biscuit(day: BiscuitDay) -> BiscuitTile {
             _ if day.after_shutdown => "Time to wind down.".into(),
             Some(next) => {
                 about = Some(next.slot_id);
-                format!("{} in {}.", next.label, hours(next.until))
+                format!("{} is next.", next.label)
             }
             None => "Ready when you are.".into(),
         };
@@ -144,8 +140,8 @@ fn length_words(length: Length) -> String {
     format!("{} cm long · +{today} today", cm(length.mm))
 }
 
-/// Biscuit's voice on Today: it keeps the line it said until Biscuit's state changes, so a
-/// countdown in it is never rewritten on a timer (doc 59 R7). Keep one for as long as Today is
+/// Biscuit's voice on Today: it keeps the line it said until Biscuit's state changes, so it is
+/// never rewritten on a timer (doc 59 R7). Keep one for as long as Today is
 /// shown.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BiscuitVoice {

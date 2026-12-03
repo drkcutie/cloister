@@ -552,7 +552,7 @@ fn on_a_quiet_workday_biscuit_is_idle_and_ready_when_you_are() {
 }
 
 #[test]
-fn biscuit_names_the_next_deep_slot_and_how_long_until_it() {
+fn biscuit_names_the_next_deep_slot_without_a_countdown() {
     let day = Day::at("2026-01-05T10:00:00Z").plan(
         "2026-01-04T20:00:00Z",
         "2026-01-05",
@@ -563,7 +563,7 @@ fn biscuit_names_the_next_deep_slot_and_how_long_until_it() {
     );
     let biscuit = day.page().biscuit;
     assert_eq!(biscuit.mood, BiscuitMood::Idle);
-    assert_eq!(biscuit.line, "Methods section in 1h 42m.");
+    assert_eq!(biscuit.line, "Methods section is next.");
 }
 
 #[test]
@@ -685,12 +685,12 @@ fn biscuits_line_is_rewritten_only_when_their_state_changes_never_on_a_timer() {
     let mut voice = BiscuitVoice::default();
     assert_eq!(
         voice.say(&at("2026-01-05T10:00:00Z")),
-        "Methods section in 1h 42m."
+        "Methods section is next."
     );
     // Half an hour on, the same state: the same line.
     assert_eq!(
         voice.say(&at("2026-01-05T10:30:00Z")),
-        "Methods section in 1h 42m."
+        "Methods section is next."
     );
     // Hovering Begin is a change of state, and so is leaving it.
     assert_eq!(
@@ -699,10 +699,10 @@ fn biscuits_line_is_rewritten_only_when_their_state_changes_never_on_a_timer() {
     );
     assert_eq!(
         voice.say(&at("2026-01-05T10:32:00Z")),
-        "Methods section in 1h 10m."
+        "Methods section is next."
     );
     // The next deep Slot is another one: a new line.
-    assert_eq!(voice.say(&at("2026-01-05T12:00:00Z")), "Figures in 2h 00m.");
+    assert_eq!(voice.say(&at("2026-01-05T12:00:00Z")), "Figures is next.");
 }
 
 #[test]

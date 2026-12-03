@@ -370,7 +370,6 @@ fn next_deep_slot(state: &State, date: NaiveDate, now: DateTime<Utc>) -> Option<
         label => label.to_string(),
     };
     Some(NextDeep {
-        until: slot.starts_at - now,
         slot_id: slot.id,
         label,
     })
