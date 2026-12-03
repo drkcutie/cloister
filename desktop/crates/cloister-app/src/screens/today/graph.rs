@@ -2,9 +2,10 @@
 //! period's total, the squares (shaded on the depth ramp, Rest Days outlined, today ringed in
 //! brass, each with its hover text), then the Streak with its ⓘ and the cloister glance. The
 //! model's `GraphTile` decides all of it; the period shown is this Device's remembered choice.
-//! The squares' draw-in is #68.
+//! On arrival the squares fill in one after another (#68); the total and the Streak count up
+//! when they change.
 
-use cloister_app_model::{GraphCell, GraphPeriod, GraphTile, GraphView, Info};
+use cloister_app_model::{Arrive, FigureFrame, GraphCell, GraphPeriod, GraphTile, GraphView, Info};
 use gpui_kit::component::button::{Button, ButtonGroup};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Selectable as _, Sizable as _};
@@ -12,12 +13,14 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::MainView;
-use super::tile;
+use super::{motion, tile};
 use crate::theme::{depth, ink_on_depth, radius, space, Palette, Type};
 
 pub fn render(
     graph: &GraphTile,
     period: GraphPeriod,
+    total_figure: FigureFrame,
+    streak_figure: Option<FigureFrame>,
     p: &Palette,
     cx: &mut Context<MainView>,
 ) -> Div {
@@ -32,20 +35,15 @@ pub fn render(
                 .child(switch(period, cx))
                 .child(tile::info("info-graph", graph.info, p)),
         )
-        .child(total(view, p))
+        .child(total(view, total_figure, p))
         .child(squares(view, p))
         .child(div().flex_1())
-        .children(graph.streak.as_ref().map(|s| {
+        .children(graph.streak.as_ref().zip(streak_figure).map(|(s, figure)| {
             div()
                 .flex()
                 .items_baseline()
                 .gap(space::S2)
-                .child(
-                    Type::Figure(28.)
-                        .apply(div())
-                        .text_color(p.brass)
-                        .child(s.figure.clone()),
-                )
+                .child(motion::figure(28., figure, p.brass, p))
                 .child(
                     div()
                         .flex()
@@ -106,12 +104,12 @@ fn switch(period: GraphPeriod, cx: &mut Context<MainView>) -> ButtonGroup {
 }
 
 /// "6 of 15 Deep Hours this week": the figure large, its words after it.
-fn total(view: &GraphView, p: &Palette) -> Div {
+fn total(view: &GraphView, figure: FigureFrame, p: &Palette) -> Div {
     div()
         .flex()
         .items_baseline()
         .gap(space::S2)
-        .child(Type::Figure(22.).apply(div()).child(view.figure.clone()))
+        .child(motion::figure(22., figure, p.ink, p))
         .child(
             Type::Label
                 .apply(div())
@@ -138,8 +136,8 @@ fn squares(view: &GraphView, p: &Palette) -> Div {
             .text_color(p.ink_3)
             .child(text.to_string())
     };
-    let mut places: Vec<Option<&GraphCell>> = vec![None; view.lead];
-    places.extend(view.cells.iter().map(Some));
+    let mut places: Vec<Option<(usize, &GraphCell)>> = vec![None; view.lead];
+    places.extend(view.cells.iter().enumerate().map(Some));
     let height = square_height(view.period);
     let gap = if view.period == GraphPeriod::Month {
         px(2.)
@@ -150,7 +148,7 @@ fn squares(view: &GraphView, p: &Palette) -> Div {
         let mut row: Vec<Div> = row
             .iter()
             .map(|place| match place {
-                Some(cell) => square(cell, view.period, height, p),
+                Some((i, cell)) => square(*i, cell, view.period, height, p),
                 None => div().flex_1().h(height),
             })
             .collect();
@@ -184,7 +182,8 @@ fn squares(view: &GraphView, p: &Palette) -> Div {
 
 /// One square: its shade on the depth ramp (the sunk tone for none), outlined on a Rest Day,
 /// ringed in brass today, empty while still to come; its hover text after a short rest.
-fn square(cell: &GraphCell, period: GraphPeriod, height: Pixels, p: &Palette) -> Div {
+/// On arrival (and when the period changes) it fills in, `i`th in reading order.
+fn square(i: usize, cell: &GraphCell, period: GraphPeriod, height: Pixels, p: &Palette) -> Div {
     let level = cell.shade.level();
     let fill = if cell.future || (cell.rest_day && level == 0) {
         transparent_black()
@@ -223,5 +222,11 @@ fn square(cell: &GraphCell, period: GraphPeriod, height: Pixels, p: &Palette) ->
         .when_some(cell.hover.clone(), |d, text| {
             d.tooltip(move |window, cx| Tooltip::new(text.clone()).build(window, cx))
         });
-    div().flex_1().min_w_0().h(height).child(inner)
+    let fill = SharedString::from(format!("graph-fill-{}-{}", period.label(), cell.date));
+    div().flex_1().min_w_0().h(height).child(motion::arrive(
+        fill,
+        Arrive::Square(i),
+        div().size_full().child(inner),
+        |el, t| el.opacity(t),
+    ))
 }

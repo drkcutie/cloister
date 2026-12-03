@@ -2,11 +2,11 @@
 //! the line's end "Shutdown Time ⓘ 17:00 · in 2h 15m". After Shutdown Time and on Rest Days a
 //! tag after the date names the day.
 
-use cloister_app_model::{PlanView, SlotProgress, TodayPage};
+use cloister_app_model::{Arrive, PlanView, SlotProgress, TodayPage};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::tile;
+use super::{motion, tile};
 use crate::theme::{depth, radius, space, Palette, Type};
 use crate::ui;
 
@@ -91,17 +91,26 @@ fn day_line(page: &TodayPage, p: &Palette) -> Div {
         )
 }
 
+/// On arrival each Slot draws from its start to its end, left to right (#68); the now tick is
+/// where the app model says, gliding after a jump.
 fn band(plan: &PlanView, p: &Palette) -> Div {
-    let segments = plan.slots.iter().map(|s| {
+    let segments = plan.slots.iter().enumerate().map(|(k, s)| {
         let (from, to) = s.span;
-        div()
+        let width = (to - from).max(0.0);
+        let segment = div()
             .absolute()
             .top_0()
             .bottom_0()
             .left(relative(from))
-            .w(relative((to - from).max(0.0)))
+            .w(relative(width))
             .bg(if s.deep { depth(4) } else { p.line })
-            .when(s.progress == SlotProgress::Done, |d| d.opacity(0.55))
+            .when(s.progress == SlotProgress::Done, |d| d.opacity(0.55));
+        motion::arrive(
+            SharedString::from(format!("day-line-{k}")),
+            Arrive::Segment(k),
+            segment,
+            move |el, t| el.w(relative(width * t)),
+        )
     });
     let now = plan.now_at.map(|at| {
         div()
