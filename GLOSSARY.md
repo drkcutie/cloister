@@ -116,6 +116,10 @@ _Avoid_: Weekly report, stats, retro
 The total length of **Deep Sessions** over a period, planned or unplanned and whatever their **Depth Rating**, tracked against a weekly target.
 _Avoid_: Focus time, productive hours
 
+**Daily Target**:
+The **Deep Hours** you aim for in one day, 4 to 8 whole hours. Today's graph measures the day against it and marks the days that met it. A display preference kept on each **Device**, never a rule and never synced.
+_Avoid_: Daily goal (a goal is what an **Intent** is not), quota, minimum
+
 ### Accountability
 
 **cloister**:

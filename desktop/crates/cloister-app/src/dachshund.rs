@@ -44,6 +44,58 @@ pub const CURIOUS: Clip = Clip {
     },
 };
 
+static GOAL_MET_ANIM: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    Arc::new(Image::from_bytes(
+        ImageFormat::Webp,
+        include_bytes!("../assets/dachshund/goal-met.webp").to_vec(),
+    ))
+});
+static GOAL_MET_STILL: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    Arc::new(Image::from_bytes(
+        ImageFormat::Png,
+        include_bytes!("../assets/dachshund/goal-met-still.png").to_vec(),
+    ))
+});
+
+/// `goal-met`: sitting in the cloak with the hood down, the dog crouches, hops with a happy
+/// squint while the clasp glints and two stars pop, lands, and holds a proud pose (60 frames,
+/// 2.5 s). For the Daily Target met (#69). 212 × 212 at 2x.
+pub const GOAL_MET: Clip = Clip {
+    anim: &GOAL_MET_ANIM,
+    still: &GOAL_MET_STILL,
+    canvas: Size {
+        width: px(106.),
+        height: px(106.),
+    },
+};
+
+/// How long `goal-met` plays before it holds its still.
+pub const GOAL_MET_LENGTH: Duration = Duration::from_millis(2500);
+
+/// `clip`, filling its parent, driven by someone else's clock: its animation while `playing` says how far along a
+/// play is (`started` tells one play from the next, so each begins at frame 0), else its still.
+/// Under reduce motion, only the still.
+pub fn played(
+    clip: &'static Clip,
+    playing: Option<(u64, Duration)>,
+    length: Duration,
+) -> AnyElement {
+    // It fills the room it is given; the files are square at 2x.
+    let frame = div().size_full();
+    match playing.filter(|(_, at)| *at < length && !crate::cat::reduce_motion()) {
+        Some((play, _)) => frame
+            .child(
+                img((*clip.anim).clone())
+                    .id(ElementId::NamedInteger("clip-play".into(), play))
+                    .size_full(),
+            )
+            .into_any_element(),
+        None => frame
+            .child(img((*clip.still).clone()).size_full())
+            .into_any_element(),
+    }
+}
+
 /// When the clip last started (none until its frames are decoded), and how many times it
 /// has, so each play starts from its first frame.
 struct Play {

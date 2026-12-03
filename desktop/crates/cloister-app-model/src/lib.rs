@@ -12,6 +12,7 @@ mod cat_reactions;
 mod celebrations;
 mod clock_setting;
 mod cloister;
+mod daily_target;
 mod day_plan;
 mod device_setting;
 mod devices;
@@ -55,6 +56,7 @@ pub use cloister::{
     cloister_refusal, parse_invite, BellLog, CloisterAccount, CloisterPage, CloisterScreen,
     FriendRow, InviteHold, InviteRow, CLOISTER_SIZE, FRIENDS_SEE, NEVER_SHARED,
 };
+pub use daily_target::{DailyTarget, DAILY_TARGET_HOURS};
 pub use day_plan::{DayPlanEditor, EditorSlot, PlanBackend, DEFAULT_WORKDAY, STEP_MINUTES};
 pub use devices::{data_dir, devices_view, open_account, AccountRules, DeviceRow, DevicesView};
 pub use enforcer::{Enforcer, SocketEnforcer};
@@ -90,10 +92,10 @@ pub use single_instance::SingleInstance;
 pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile,
-    BiscuitVoice, CloisterGlance, DeepHoursTile, EmptyPlan, GraphCell, GraphPeriod, GraphTile,
-    GraphView, Info, PlanView, RatingPrompt, RitualLink, Shade, ShutdownCountdown, SlotProgress,
-    SlotRow, StreakLine, Summary, Today, TodayPage, UpNext, View, Warning, WarningKind,
-    WorkdayEnded, BISCUIT_CALMS_WITHIN,
+    BiscuitVoice, CloisterGlance, DeepHoursTile, EmptyPlan, GraphCell, GraphPeriod, GraphRow,
+    GraphTile, GraphView, HourMark, HourSegment, Info, PlanView, RatingPrompt, RitualLink, Shade,
+    ShutdownCountdown, SlotProgress, SlotRow, StreakLine, Summary, Today, TodayGraph, TodayPage,
+    UpNext, View, Warning, WarningKind, WorkdayEnded, BISCUIT_CALMS_WITHIN,
 };
 pub use today::{
     Arrive, Figure, FigureFrame, Fold, LooseEndLine, LooseEndRow, LooseEndsTile, TodayMotion,

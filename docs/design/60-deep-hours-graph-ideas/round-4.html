@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Hours graph: round 4, Today against your own goal</title>
+<style>
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Semibold.ttf"); font-weight: 600; }
+@font-face { font-family: "Source Code Pro"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceCodePro-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Source Code Pro"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceCodePro-Medium.ttf"); font-weight: 500; }
+
+:root {
+  --ground: #F4EEE4; --surface: #FCF9F4; --sunk: #EADFCF; --line: #DCCFBD;
+  --ink: #022634; --ink-2: #3B5961; --ink-3: #4A646B;
+  --brass: #8C5222; --brass-tint: #F1E2CC;
+  --d1: #CFE6E0; --d2: #5AAA95; --d3: #087F8C; --d4: #095256; --d5: #063B3E;
+  --serif: "EB Garamond", Georgia, serif;
+  --sans: "Source Sans 3", system-ui, sans-serif;
+  --mono: "Source Code Pro", ui-monospace, monospace;
+  --lift: 0 1px 2px rgb(2 38 52 / .04), 0 8px 24px rgb(2 38 52 / .06);
+  --out-expo: cubic-bezier(.16, 1, .3, 1);
+}
+:root.night {
+  --ground: #071A1B; --surface: #0C2426; --sunk: #113032; --line: #1C4346;
+  --ink: #E4EFEC; --ink-2: #A7C2BC; --ink-3: #A7C2BC;
+  --brass: #E8C66A; --brass-tint: #2A3A2E;
+  --d1: #16393B; --d2: #2F7F70; --d3: #3FA3A8; --d4: #7CC6BA; --d5: #BFE3DA;
+  --lift: 0 1px 2px rgb(0 0 0 / .2), 0 8px 24px rgb(0 0 0 / .25);
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); font: 400 16px/24px var(--sans); }
+::selection { background: var(--d1); color: var(--ink); }
+body { margin: 0; padding: 40px 48px 80px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--d3); outline-offset: 3px; border-radius: 4px; }
+
+header.page { display: flex; align-items: end; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; max-width: 1840px; margin: 0 auto 32px; }
+header.page h1 { font: 500 34px/38px var(--serif); margin: 0 0 6px; }
+header.page p { margin: 0; color: var(--ink-2); max-width: 72ch; }
+header.page a { color: var(--ink-2); text-underline-offset: 3px; }
+.controls { display: flex; flex-direction: column; gap: 12px; align-items: flex-end; font-size: 14px; color: var(--ink-2); }
+.controls .row { display: flex; gap: 16px; align-items: center; }
+.controls button { padding: 4px 0; border-bottom: 1px solid transparent; }
+.controls button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.controls .goal button { font: 500 13px/20px var(--mono); min-width: 22px; }
+.scrub { display: flex; align-items: center; gap: 12px; }
+.scrub output { font: 500 13px/20px var(--mono); color: var(--ink); min-width: 56px; }
+input[type=range] { accent-color: var(--d4); width: 220px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 32px; max-width: 1840px; margin: 0 auto; align-items: start; }
+.concept > h2 { font: 600 14px/20px var(--sans); margin: 0 0 2px; }
+.concept > p { font-size: 14px; line-height: 20px; color: var(--ink-2); margin: 0 0 12px; max-width: 52ch; min-height: 80px; }
+.tile { background: var(--surface); border-radius: 20px; box-shadow: var(--lift); padding: 24px 28px 20px; height: 760px; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---- Tabs ---- */
+.tabs { display: flex; gap: 22px; align-items: baseline; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+.tabs button { padding: 0 0 9px; font: 500 15px/20px var(--sans); color: var(--ink-3); position: relative; }
+.tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--d4); border-radius: 2px; }
+.tabs button:hover { color: var(--ink); }
+.tabs .info { margin-left: auto; width: 18px; height: 18px; color: var(--ink-3); align-self: center; margin-top: -8px; }
+
+/* ---- Today, shared ---- */
+.today { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.fig { display: flex; align-items: baseline; gap: 10px; font-variant-numeric: tabular-nums; }
+.fig .now { font: 500 48px/52px var(--mono); letter-spacing: -.02em; }
+.fig .of { font: 400 22px/28px var(--mono); color: var(--ink-3); }
+.status { font-size: 14px; line-height: 20px; color: var(--ink-2); margin-top: 4px; display: flex; gap: 8px; align-items: center; min-height: 20px; }
+.status .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--d3); flex: none; }
+.status.met { color: var(--brass); }
+.status.met .dot { background: var(--brass); }
+.met-mark { color: var(--brass); }
+.readout { margin-top: auto; padding-top: 10px; font-size: 13px; line-height: 20px; color: var(--ink-3); min-height: 30px; }
+.readout b { color: var(--ink); font-weight: 500; }
+.nib { animation: nib 1.6s ease-in-out infinite; }
+@keyframes nib { 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .nib, .arrive * { animation: none !important; } }
+
+/* A · ruler + ledger */
+.ruler { margin: 22px 0 6px; }
+.ledger { margin-top: 18px; border-top: 1px solid var(--line); overflow: auto; }
+.ledger .r { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.ledger .t { font: 500 13px/20px var(--mono); color: var(--ink-3); }
+.ledger .i { font: 500 15px/20px var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ledger .c { font-size: 12px; line-height: 16px; color: var(--ink-3); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.ledger .d { font: 500 13px/20px var(--mono); color: var(--ink-2); text-align: right; }
+.ledger .r.live .t, .ledger .r.live .d { color: var(--d3); }
+.pips { display: inline-flex; gap: 2px; }
+.pips i { width: 6px; height: 6px; border-radius: 1.5px; background: var(--sunk); }
+.ledger .met-row { padding: 9px 0; font-size: 13px; color: var(--brass); display: flex; gap: 12px; border-bottom: 1px solid var(--line); }
+.ledger .met-row span:first-child { font: 500 13px/20px var(--mono); width: 52px; }
+
+/* C · day column */
+.col { position: relative; flex: 1; margin-top: 20px; min-height: 0; }
+.col .hr { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.col .hr span { position: absolute; left: 0; top: -9px; font: 400 11px/16px var(--mono); color: var(--ink-3); background: var(--surface); padding-right: 6px; }
+.col .blk { position: absolute; left: 54px; right: 0; border-radius: 8px; background: var(--d1); padding: 4px 10px; overflow: hidden; display: flex; justify-content: space-between; gap: 8px; }
+.col .blk .i { font: 500 13px/18px var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.col .blk .d { font: 500 12px/18px var(--mono); color: var(--ink-2); flex: none; }
+.col .blk.live { background: var(--d3); }
+.col .blk.live .i, .col .blk.live .d { color: #FCF9F4; }
+.col .nowline { position: absolute; left: 44px; right: -6px; border-top: 2px solid var(--brass); }
+.col .nowline::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--brass); }
+.col .goalpin { position: absolute; right: 0; font: 500 11px/16px var(--sans); color: var(--brass); background: var(--brass-tint); padding: 1px 8px; border-radius: 6px; transform: translateY(-50%); }
+
+/* D · quiet */
+.quiet { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.quiet .big { font: 500 104px/1 var(--mono); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.quiet .big small { font-size: .42em; letter-spacing: -.02em; color: var(--ink-3); margin-left: .1em; }
+.quiet .line { font: 400 22px/30px var(--serif); color: var(--ink-2); margin: 14px 0 0; text-wrap: balance; }
+.quiet .line b { font-weight: 500; color: var(--ink); }
+.quiet .line .met-mark { font-style: italic; }
+
+/* ---- Week / Month / Year ---- */
+.period { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.period .total { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
+.period .total .figure { font: 500 40px/44px var(--mono); }
+.period .total .unit { font: 600 18px/26px var(--sans); color: var(--ink-2); }
+.t-row { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 12px; }
+.t-row .k { font: 500 12px/16px var(--mono); color: var(--ink-3); }
+.t-row .v { font: 500 12px/16px var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; min-width: 34px; }
+.t-row.today .k { color: var(--brass); }
+.t-row.future { opacity: .45; }
+.t-row svg { display: block; overflow: visible; }
+.t-row .m { display: flex; align-items: center; }
+.slot { display: inline-flex; width: 42px; align-items: center; }
+</style>
+</head>
+<body>
+<header class="page">
+  <div>
+    <h1>Today, round 4</h1>
+    <p>No metaphors this time: Today shows what you actually did, measured against <em>your</em> daily goal. Pick a goal from 4 to 8 hours and every tile rescales. The full-day dots in Week and Month follow the same goal. <a href="round-1.html">Round 1</a> · <a href="round-2.html">Round 2</a> · <a href="round-3.html">Round 3</a> · <a href="round-5.html">Round 5</a> · <a href="index.html">Round 6</a></p>
+  </div>
+  <div class="controls">
+    <div class="row goal" role="group" aria-label="Daily goal"><span>Daily goal</span></div>
+    <div class="scrub"><label for="today-min">Today so far</label><input id="today-min" type="range" min="0" max="570" step="15" value="165"><output id="today-out"></output></div>
+    <div class="row" role="group" aria-label="Preview">
+      <button id="btn-sample" aria-pressed="true">Sample hours</button>
+      <button id="btn-empty" aria-pressed="false">No hours yet</button>
+      <button id="btn-night" aria-pressed="false">Night</button>
+    </div>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<script>
+// ---------- Data ----------
+const TODAY = new Date(2026, 11, 3);
+const params = new URLSearchParams(location.search);
+let GOAL = (+params.get("goal") || 6) * 60;
+let EMPTY = params.has("empty");
+let TODAY_MIN = params.has("t") ? +params.get("t") : 165;
+const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAY_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const isRest = d => d.getDay() === 0 || d.getDay() === 6;
+const minutesByDay = new Map();
+(() => {
+  const r = rng(11);
+  for (let d = new Date(2026, 0, 1); d.getFullYear() === 2026; d = addDays(d, 1)) {
+    let m = 0;
+    if (d <= TODAY) {
+      if (isRest(d)) m = r() < 0.15 ? Math.round(r() * 4) * 15 + 30 : 0;
+      else if (r() < 0.08) m = 0;
+      else m = Math.round((120 + r() * 330) / 15) * 15;
+    }
+    minutesByDay.set(d.toDateString(), m);
+  }
+  minutesByDay.set(new Date(2026, 10, 30).toDateString(), 285);
+  minutesByDay.set(new Date(2026, 11, 1).toDateString(), 390);
+  minutesByDay.set(new Date(2026, 11, 2).toDateString(), 0);
+})();
+const todayMin = () => EMPTY ? 0 : TODAY_MIN;
+const minutes = d => sameDay(d, TODAY) ? todayMin() : EMPTY ? 0 : (minutesByDay.get(d.toDateString()) || 0);
+const isFuture = d => d > TODAY && !sameDay(d, TODAY);
+function fig(min) { const t = Math.round(min / 6); return t % 10 === 0 ? String(t / 10) : (t / 10).toFixed(1); }
+function hm(min) { const h = Math.floor(min / 60), m = min % 60; return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`; }
+const clock = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
+const dayText = d => `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function dayHover(d) {
+  if (isFuture(d)) return `${dayText(d)} · still to come`;
+  const m = minutes(d);
+  if (isRest(d) && !m) return `${dayText(d)} · Rest Day`;
+  return `${dayText(d)} · <b>${fig(m)} Deep Hours</b>${m >= GOAL ? " · goal met" : ""}${isRest(d) ? " · Rest Day" : ""}`;
+}
+
+// Today's Deep Sessions: laid out on the clock from the total; the last one runs now.
+const PLAN = [
+  [8 * 60 + 30, 90, "Draft chapter 3 introduction", 4],
+  [10 * 60 + 15, 75, "Refactor the sync engine", 5],
+  [12 * 60 + 45, 60, "Read: on attention residue", 3],
+  [13 * 60 + 55, 90, "Grant proposal, budget section", 4],
+  [15 * 60 + 40, 75, "Review chapter 2 edits", 3],
+  [17 * 60 + 5, 90, "Plan next week's experiments", 4],
+  [18 * 60 + 45, 120, "Write up results", 4],
+];
+function sessions(total) {
+  const out = []; let left = total;
+  for (const [start, len, intent, depth] of PLAN) { if (left <= 0) break; const l = Math.min(len, left); out.push({ start, len: l, intent, depth, live: false }); left -= l; }
+  if (out.length) out[out.length - 1].live = true;
+  return out;
+}
+// The clock time the goal was reached, if it was.
+function metAt(ss) { let acc = 0; for (const s of ss) { if (acc + s.len >= GOAL) return s.start + (GOAL - acc); acc += s.len; } return null; }
+
+// ---------- Helpers ----------
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const esc = s => s.replace(/"/g, "&quot;");
+const jit = k => (((k * 37 + 11) % 9) - 4) / 4;
+const INFO = '<svg class="info" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-label="About Deep Hours"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5" stroke-linecap="round"/><circle cx="10" cy="6.4" r=".6" fill="currentColor" stroke="none"/></svg>';
+const depthColor = d => ["var(--d1)", "var(--d1)", "var(--d2)", "var(--d3)", "var(--d4)", "var(--d5)"][d];
+const pips = d => `<span class="pips" aria-label="Depth ${d} of 5">${[1,2,3,4,5].map(i => `<i style="${i <= d ? `background:${depthColor(d)}` : ""}"></i>`).join("")}</span>`;
+function figure(m) { return `<div class="fig"><span class="now">${m ? hm(m) : "0h"}</span><span class="of">of ${hm(GOAL)}</span></div>`; }
+function status(m, ss) {
+  if (!m) return `<div class="status">No Deep Sessions yet today.</div>`;
+  const at = metAt(ss), live = ss[ss.length - 1];
+  if (at !== null) return `<div class="status met"><span class="dot"></span>Goal met at ${clock(at)}${m > GOAL ? `, ${hm(m - GOAL)} past it` : ""}</div>`;
+  return `<div class="status"><span class="dot nib"></span>In a Deep Session since ${clock(live.start)} · ${hm(GOAL - m)} to go</div>`;
+}
+
+/** The goal ruler: one segment per hour of the goal, filled as far as today has come. */
+function ruler(m, W, H, opts = {}) {
+  const end = Math.max(GOAL, m), X = v => v / end * W, hours = GOAL / 60;
+  const svg = svgEl("svg", { width: "100%", viewBox: `0 0 ${W} ${H + 22}`, class: "ruler" });
+  const ss = sessions(m);
+  const rx = Math.min(H / 2, 8);
+  svgEl("rect", { x: 0, y: 0, width: X(GOAL), height: H, rx, fill: "var(--sunk)" }, svg);
+  const cp = svgEl("clipPath", { id: `rc${opts.id}` }, svgEl("defs", {}, svg));
+  svgEl("rect", { x: 0, y: 0, width: X(end), height: H, rx }, cp);
+  const g = svgEl("g", { "clip-path": `url(#rc${opts.id})` }, svg);
+  let acc = 0;
+  ss.forEach((s, i) => {
+    const fill = opts.depth ? (s.live ? "var(--d3)" : depthColor(s.depth)) : (acc + s.len > GOAL && acc >= GOAL ? "var(--brass)" : s.live ? "var(--d3)" : "var(--d4)");
+    const r = svgEl("rect", { x: X(acc), y: 0, width: X(s.len), height: H, fill, "data-hover": `${clock(s.start)}–${clock(s.start + s.len)} · <b>${s.intent}</b> · ${hm(s.len)}${s.live ? " so far" : ` · Depth ${s.depth}`}` }, g);
+    if (opts.depth && i) svgEl("rect", { x: X(acc) - 1, y: 0, width: 2, height: H, fill: "var(--surface)" }, g);
+    if (!opts.depth && acc < GOAL && acc + s.len > GOAL) svgEl("rect", { x: X(GOAL), y: 0, width: X(acc + s.len) - X(GOAL), height: H, fill: "var(--brass)" }, g);
+    acc += s.len;
+  });
+  // hour separators across the goal
+  for (let k = 1; k < hours; k++) svgEl("rect", { x: X(k * 60) - 1, y: 0, width: 2, height: H, fill: "var(--surface)", opacity: opts.depth ? .55 : 1 }, svg);
+  for (let k = 0; k <= Math.floor(end / 60); k++) {
+    const isGoal = k * 60 === GOAL;
+    const t = svgEl("text", { x: Math.min(W, Math.max(0, X(k * 60))), y: H + 17, "font-size": 11, "text-anchor": k === 0 ? "start" : X(k * 60) >= W - 2 ? "end" : "middle", fill: isGoal ? "var(--brass)" : "var(--ink-3)", style: `font-family:var(--mono);${isGoal ? "font-weight:500" : ""}` }, svg);
+    t.textContent = isGoal ? `${k}h goal` : `${k}`;
+  }
+  if (m > GOAL) svgEl("rect", { x: X(GOAL) - 1, y: -5, width: 2, height: H + 10, rx: 1, fill: "var(--brass)" }, svg);
+  return svg;
+}
+
+// ---------- Today ideas ----------
+const IDEAS = [
+{ id: "ledger", title: "A · The day's ledger", blurb: "Your number against your goal, a ruler with one segment per hour of it, and the Deep Sessions that made the day: when, what you were working on, how long, how deep.",
+  today(el, m) {
+    const ss = sessions(m);
+    el.append(h(figure(m)), h(status(m, ss)));
+    el.append(ruler(m, 372, 14, { id: "a" }));
+    const list = h(`<div class="ledger"></div>`);
+    const at = metAt(ss); let acc = 0, metShown = false;
+    ss.forEach(s => {
+      list.append(h(`<div class="r${s.live ? " live" : ""}"><span class="t">${clock(s.start)}</span><div><div class="i">${s.intent}</div><div class="c">${s.live ? `<span class="dot nib" style="width:6px;height:6px;border-radius:50%;background:var(--d3)"></span>Running now` : `${pips(s.depth)} Depth ${s.depth}`}</div></div><span class="d">${hm(s.len)}</span></div>`));
+      acc += s.len;
+      if (at !== null && !metShown && acc >= GOAL && !s.live) { metShown = true; list.append(h(`<div class="met-row"><span>${clock(at)}</span><span>Daily goal of ${hm(GOAL)} met</span></div>`)); }
+    });
+    if (at !== null && !metShown) list.append(h(`<div class="met-row"><span>${clock(at)}</span><span>Daily goal of ${hm(GOAL)} met</span></div>`));
+    if (!m) list.append(h(`<div class="r"><span class="t">—</span><div><div class="i" style="color:var(--ink-3);font-weight:400">Your Deep Sessions will be listed here as you finish them.</div></div><span></span></div>`));
+    el.append(list);
+  }},
+{ id: "stack", title: "B · Depth stack", blurb: "One wide bar is your whole goal. Each Deep Session is a block in it, as long as it ran and shaded by its Depth Rating, so you see how much of the day was really deep. Hover a block for what it was.",
+  today(el, m) {
+    const ss = sessions(m);
+    el.append(h(figure(m)), h(status(m, ss)));
+    const box = h(`<div style="flex:1;display:flex;flex-direction:column;justify-content:center"></div>`);
+    box.append(ruler(m, 372, 120, { id: "b", depth: true }));
+    const legend = h(`<div style="display:flex;gap:14px;align-items:center;margin-top:14px;font-size:12px;color:var(--ink-3)"><span>Depth</span>${[1,2,3,4,5].map(d => `<span style="display:inline-flex;gap:5px;align-items:center"><i style="width:10px;height:10px;border-radius:3px;background:${depthColor(d)}"></i>${d}</span>`).join("")}<span style="display:inline-flex;gap:5px;align-items:center"><i style="width:10px;height:10px;border-radius:3px;background:var(--d3);opacity:.6"></i>running</span></div>`);
+    box.append(legend);
+    if (ss.length) {
+      const deep = ss.filter(s => !s.live && s.depth >= 4).reduce((a, s) => a + s.len, 0);
+      box.append(h(`<p style="font:400 18px/26px var(--serif);color:var(--ink-2);margin:24px 0 0">${deep ? `<b style="font-weight:500;color:var(--ink)">${hm(deep)}</b> of it rated 4 or 5.` : "Nothing rated yet today."} ${ss.length} Deep Session${ss.length > 1 ? "s" : ""} so far.</p>`));
+    }
+    el.append(box);
+  }},
+{ id: "column", title: "C · Day column", blurb: "Today as a calendar column: every Deep Session where it sat in the day, labelled with what you worked on, and a brass line at now. A pin marks the moment you met your goal.",
+  today(el, m) {
+    const ss = sessions(m);
+    el.append(h(figure(m)), h(status(m, ss)));
+    const t0 = 8 * 60, t1 = Math.max(19 * 60, ss.length ? ss[ss.length - 1].start + ss[ss.length - 1].len + 30 : 0);
+    const col = h(`<div class="col"></div>`);
+    el.append(col);
+    requestAnimationFrame(() => {
+      const H = col.clientHeight, Y = t => (t - t0) / (t1 - t0) * H;
+      for (let t = t0; t <= t1; t += 60) col.append(h(`<div class="hr" style="top:${Y(t)}px"><span>${clock(t)}</span></div>`));
+      ss.forEach(s => col.append(h(`<div class="blk${s.live ? " live" : ""}" style="top:${Y(s.start) + 1}px;height:${Math.max(18, Y(s.start + s.len) - Y(s.start) - 2)}px" data-hover="${esc(`${clock(s.start)}–${clock(s.start + s.len)} · <b>${s.intent}</b> · ${hm(s.len)}`)}"><span class="i">${s.intent}</span><span class="d">${hm(s.len)}</span></div>`)));
+      if (ss.length) { const last = ss[ss.length - 1]; col.append(h(`<div class="nowline nib" style="top:${Y(last.start + last.len)}px"></div>`)); }
+      const at = metAt(ss);
+      if (at !== null) col.append(h(`<div class="goalpin" style="top:${Y(at)}px">${hm(GOAL)} goal met · ${clock(at)}</div>`));
+    });
+  }},
+{ id: "quiet", title: "D · Just the number", blurb: "Nothing but the day's figure, set large, and one sentence that knows your goal. The ruler underneath has one tick per hour of the goal. Calm on purpose.",
+  today(el, m) {
+    const ss = sessions(m), at = metAt(ss), hh = Math.floor(m / 60), mm = m % 60;
+    const box = h(`<div class="quiet"></div>`);
+    box.append(h(`<div class="big">${hh}<small>h</small>&thinsp;${String(mm).padStart(2, "0")}<small>m</small></div>`));
+    let line;
+    if (!m) line = `Nothing deep yet. Your goal today is <b>${hm(GOAL)}</b>.`;
+    else if (at !== null) line = `<span class="met-mark">Your ${hm(GOAL)} goal, met at ${clock(at)}.</span>${m > GOAL ? ` And <b>${hm(m - GOAL)}</b> more since.` : ""}`;
+    else line = `<b>${hm(GOAL - m)}</b> to your ${hm(GOAL)} goal. In a Deep Session since ${clock(ss[ss.length - 1].start)}.`;
+    box.append(h(`<p class="line">${line}</p>`));
+    const r = ruler(m, 372, 6, { id: "d" }); r.style.marginTop = "36px";
+    box.append(r);
+    el.append(box);
+  }},
+];
+
+// ---------- Week / Month / Year tally (from rounds 2 and 3) ----------
+function tally(svg, o) {
+  const whole = Math.floor(o.mins / 60), rem = o.mins % 60, groupW = 4 * o.gap + o.groupGap;
+  const pos = k => ({ j: k % 5, x0: o.x + Math.floor(k / 5) * groupW });
+  for (let k = 0; k < whole; k++) {
+    const { j, x0 } = pos(k);
+    if (j < 4) { const x = x0 + j * o.gap, a = jit(k) * o.h * .03; svgEl("path", { d: `M${x + a} ${o.y} L${x - a * .6} ${o.y + o.h}`, stroke: "var(--d4)", "stroke-width": o.sw, "stroke-linecap": "round" }, svg); }
+    else svgEl("path", { d: `M${x0 - o.gap * .5} ${o.y + o.h * .78} L${x0 + 3.5 * o.gap} ${o.y + o.h * .2}`, stroke: "var(--brass)", "stroke-width": o.sw, "stroke-linecap": "round" }, svg);
+  }
+  if (rem >= 30) { const { j, x0 } = pos(whole); if (j < 4) svgEl("path", { d: `M${x0 + j * o.gap} ${o.y + o.h * .5} L${x0 + j * o.gap} ${o.y + o.h}`, stroke: "var(--d4)", "stroke-width": o.sw, "stroke-linecap": "round" }, svg); }
+  if (o.full && o.mins >= GOAL) { const last = Math.max(0, whole - 1); svgEl("circle", { cx: o.x + Math.floor(last / 5) * groupW + Math.min(4, (last % 5) + 1) * o.gap + 3, cy: o.y + o.h * .12, r: 3.4, fill: "var(--brass)" }, svg); }
+}
+function periodView(period) {
+  if (period === "week") {
+    const monday = addDays(TODAY, -((TODAY.getDay() + 6) % 7));
+    const rows = [...Array(7)].map((_, i) => { const d = addDays(monday, i); return { label: DAY_NAMES[d.getDay()], mins: isFuture(d) ? 0 : minutes(d), future: isFuture(d), today: sameDay(d, TODAY), rest: isRest(d), perDay: true, hover: dayHover(d) }; });
+    return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: "Deep Hours this week", rowH: 40 };
+  }
+  if (period === "month") {
+    const first = new Date(2026, 11, 1), lead = (first.getDay() + 6) % 7, days = [];
+    for (let i = 0; i < lead; i++) days.push(null);
+    for (let d = first; d.getMonth() === 11; d = addDays(d, 1)) days.push(d);
+    const rows = [];
+    for (let i = 0; i < days.length; i += 7) {
+      const wk = days.slice(i, i + 7); while (wk.length < 7) wk.push(null);
+      const real = wk.filter(Boolean), mins = real.reduce((s, d) => s + (isFuture(d) ? 0 : minutes(d)), 0);
+      rows.push({ label: String(real[0].getDate()), days: wk, mins, future: real.every(isFuture), today: real.some(d => sameDay(d, TODAY)) });
+    }
+    return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: "Deep Hours in December", rowH: 44, heading: true };
+  }
+  const rows = MONTHS.map((n, mi) => {
+    let mins = 0, met = 0;
+    for (let d = new Date(2026, mi, 1); d.getMonth() === mi; d = addDays(d, 1)) if (!isFuture(d)) { const m = minutes(d); mins += m; if (m >= GOAL) met++; }
+    const future = mi > TODAY.getMonth();
+    return { label: n, mins, future, today: mi === TODAY.getMonth(), perDay: false,
+      hover: future ? `${MONTHS_LONG[mi]} · still to come` : `${MONTHS_LONG[mi]} · <b>${fig(mins)} Deep Hours</b> · goal met on ${met} day${met === 1 ? "" : "s"}` };
+  });
+  return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: "Deep Hours in 2026", rowH: 30 };
+}
+function renderPeriod(period) {
+  const v = periodView(period);
+  const box = h(`<section class="period"><div class="total"><span class="figure">${fig(v.total)}</span><span class="unit">${v.label}</span></div></section>`);
+  const big = period !== "year";
+  const maxGroups = Math.max(1, ...v.rows.map(x => Math.ceil(x.mins / 300)));
+  const base = big ? { gap: 6.5, groupGap: 9, h: 22, sw: 2.2 } : { gap: 4.6, groupGap: 7, h: 16, sw: 1.7 };
+  const unit = Math.min(1, 250 / (maxGroups * (4 * base.gap + base.groupGap)));
+  const o = { y: 0, h: base.h, gap: base.gap * unit, groupGap: base.groupGap * unit, sw: base.sw };
+  const list = h(`<div style="display:grid;grid-auto-rows:${v.rowH}px"></div>`);
+  if (v.heading) list.append(h(`<div class="t-row"><span></span><span class="m">${["M","T","W","T","F","S","S"].map(d => `<span class="slot" style="font:500 11px/16px var(--mono);color:var(--ink-3)">${d}</span>`).join("")}</span><span></span></div>`));
+  v.rows.forEach(r => {
+    const row = h(`<div class="t-row${r.today ? " today" : ""}${r.future ? " future" : ""}" ${r.hover ? `data-hover="${esc(r.hover)}"` : ""}><span class="k">${r.label}</span><span class="m"></span><span class="v">${r.future ? "" : fig(r.mins)}</span></div>`);
+    const cell = row.querySelector(".m");
+    if (r.days) {
+      r.days.forEach(d => {
+        const slot = h(`<span class="slot" data-hover="${d ? esc(dayHover(d)) : ""}"></span>`);
+        if (d) {
+          const s = svgEl("svg", { width: 40, height: 26 }); const mm = isFuture(d) ? 0 : minutes(d);
+          if (isFuture(d)) svgEl("circle", { cx: 3, cy: 11, r: 1.2, fill: "var(--line)" }, s);
+          else if (!mm) svgEl("circle", { cx: 3, cy: 11, r: 1.6, fill: isRest(d) ? "var(--d2)" : "var(--line)" }, s);
+          else tally(s, { x: 3, y: 2, h: 18, gap: 3.4, groupGap: 4, sw: 1.6, mins: mm, full: true });
+          if (sameDay(d, TODAY)) svgEl("line", { x1: 0, x2: 30, y1: 25, y2: 25, stroke: "var(--brass)", "stroke-width": 1.5, "stroke-linecap": "round" }, s);
+          slot.append(s);
+        }
+        cell.append(slot);
+      });
+    } else {
+      const s = svgEl("svg", { width: 260, height: o.h + 4 });
+      if (r.future) svgEl("line", { x1: 0, y1: o.h / 2, x2: 16, y2: o.h / 2, stroke: "var(--line)", "stroke-width": 1.5, "stroke-linecap": "round" }, s);
+      else if (!r.mins) svgEl("circle", { cx: 3, cy: o.h / 2, r: 1.6, fill: r.rest ? "var(--d2)" : "var(--line)" }, s);
+      else tally(s, Object.assign({ x: 3, mins: r.mins, full: r.perDay }, o));
+      cell.append(s);
+    }
+    list.append(row);
+  });
+  box.append(list);
+  return box;
+}
+
+// ---------- Tile ----------
+const TABS = ["today", "week", "month", "year"];
+function renderTile(tile, idea, st) {
+  tile.innerHTML = "";
+  const tabs = h(`<div class="tabs" role="tablist">${TABS.map(p => `<button role="tab" data-p="${p}" aria-selected="${p === st.period}">${cap(p)}</button>`).join("")}${INFO}</div>`);
+  tabs.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { st.period = b.dataset.p; renderTile(tile, idea, st); });
+  tile.append(tabs);
+  let body;
+  if (st.period === "today") { body = h(`<section class="today"></section>`); idea.today(body, todayMin()); }
+  else body = renderPeriod(st.period);
+  tile.append(body);
+  const ro = h(`<div class="readout" aria-live="polite">Hover ${st.period === "year" ? "a month" : st.period === "today" ? "a Deep Session" : "a day"} to read it.</div>`);
+  tile.append(ro);
+  tile.onmouseover = e => { const t = e.target.closest("[data-hover]"); if (t && t.dataset.hover) ro.innerHTML = t.dataset.hover; };
+}
+const grid = document.getElementById("grid");
+const tiles = IDEAS.map(idea => {
+  const sec = h(`<section class="concept"><h2>${idea.title}</h2><p>${idea.blurb}</p><div class="tile"></div></section>`);
+  grid.append(sec);
+  const st = { period: params.get("p") || "today" }, tile = sec.querySelector(".tile");
+  renderTile(tile, idea, st);
+  return () => renderTile(tile, idea, st);
+});
+const redraw = () => tiles.forEach(f => f());
+
+const goalRow = document.querySelector(".goal");
+[4, 5, 6, 7, 8].forEach(g => { const b = h(`<button aria-pressed="${g * 60 === GOAL}">${g}h</button>`); b.onclick = () => { GOAL = g * 60; goalRow.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); redraw(); }; goalRow.append(b); });
+const slider = document.getElementById("today-min"), out = document.getElementById("today-out");
+slider.value = TODAY_MIN; out.textContent = TODAY_MIN ? hm(TODAY_MIN) : "0m";
+slider.oninput = () => { TODAY_MIN = +slider.value; out.textContent = TODAY_MIN ? hm(TODAY_MIN) : "0m"; redraw(); };
+const bs = document.getElementById("btn-sample"), be = document.getElementById("btn-empty"), bn = document.getElementById("btn-night");
+const setEmpty = on => { EMPTY = on; be.setAttribute("aria-pressed", String(on)); bs.setAttribute("aria-pressed", String(!on)); slider.disabled = on; };
+setEmpty(EMPTY);
+bs.onclick = () => { setEmpty(false); redraw(); };
+be.onclick = () => { setEmpty(true); redraw(); };
+bn.onclick = () => { const on = document.documentElement.classList.toggle("night"); bn.setAttribute("aria-pressed", String(on)); };
+</script>
+</body>
+</html>

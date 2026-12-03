@@ -336,16 +336,6 @@ pub mod today {
     /// A Friend's initial under the graph: a small square, and its letter.
     pub const INITIAL: Pixels = px(20.);
     pub const INITIAL_TEXT: Pixels = px(11.);
-    /// A graph square's height in the Week, the Month and the Year.
-    pub const SQUARE_WEEK: Pixels = px(28.);
-    pub const SQUARE_MONTH: Pixels = px(17.);
-    pub const SQUARE_YEAR: Pixels = px(26.);
-    /// The gap between a Month's squares (the others take `space::S1`).
-    pub const SQUARE_MONTH_GAP: Pixels = px(2.);
-    /// The weekday names over and under the squares, and the day or month inside one.
-    pub const SQUARE_NAME_TEXT: Pixels = px(10.);
-    pub const SQUARE_FIGURE_TEXT: Pixels = px(9.);
-
     /// Biscuit's figure in their tile, px square.
     pub const BISCUIT: f32 = 112.;
     /// About a Loose End's row height (px), for one folding away to close up from. GPUI can't

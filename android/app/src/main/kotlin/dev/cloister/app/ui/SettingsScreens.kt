@@ -38,6 +38,7 @@ import dev.cloister.core.BlocklistsPage
 import dev.cloister.core.CatName
 import dev.cloister.core.Command
 import dev.cloister.core.EntryKind
+import dev.cloister.core.DailyTarget
 import dev.cloister.core.HourCycle
 import dev.cloister.core.InstalledApp
 import dev.cloister.core.ListView
@@ -138,6 +139,22 @@ private fun ClockField() {
     }
 }
 
+/** The Deep Hours a day aims for, 4 to 8 hours, on this phone only (ADR 0012). Applies at once. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyTargetField() {
+    val c = LocalColors.current
+    val app = CloisterApp.instance
+    val hours by app.dailyTargetHours.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Daily Deep Hours target", style = Type.heading, color = c.ink)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (h in DailyTarget.HOURS) Choice("$h h", h == hours) { app.setDailyTarget(h) }
+        }
+        Text("What the Today graph measures your day against. This phone only. Applies at once.", style = Type.detail, color = c.ink2)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkdayPage(device: Device, state: State, now: Instant) {
@@ -173,6 +190,7 @@ private fun WorkdayPage(device: Device, state: State, now: Instant) {
         LineField(target, { target = it.filter(Char::isDigit).take(3) }, "Weekly Deep Hours target", Type.figure, KeyboardOptions(keyboardType = KeyboardType.Number))
         Note(note(SettingsField.DeepHoursTarget))
     }
+    DailyTargetField()
     ClockField()
     val pending = SettingsNotes.pending(state, now, zone)
     if (pending.isNotEmpty()) {

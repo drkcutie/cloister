@@ -1,16 +1,20 @@
 //! The Settings screen's frame ([`tabbed`]: the heading and the tabs) and its Workday tab:
 //! Workdays, Workday Start, Shutdown Time, the time zone (chosen once, with the first
-//! settings), the weekly Deep Hours target, and 12- or 24-hour time on this Device. Stricter
+//! settings), the weekly Deep Hours target, and the Daily Target and 12- or 24-hour time on
+//! this Device. Stricter
 //! changes apply now; looser ones wait.
 //! Next to each field it says exactly when a looser value would take effect, and waiting
 //! changes are listed with when.
 
 use cloister_app_model::format::{hhmm_text, HourCycle};
-use cloister_app_model::{loosening_note, pending_changes, Notice, SettingsField, SettingsForm};
+use cloister_app_model::{
+    loosening_note, pending_changes, Notice, SettingsField, SettingsForm, DAILY_TARGET_HOURS,
+};
+use gpui_kit::component::button::{Button, ButtonGroup};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::Sizable as _;
+use gpui_kit::component::{Selectable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -31,7 +35,8 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                     "This Device isn't signed in. Sign in with cloister-device sign-in, then reopen Cloister.",
                 ),
             ))
-            .child(clock_field(this, cx));
+            .child(clock_field(this, cx))
+            .child(daily_target_field(this, cx));
     };
     let form = this
         .settings
@@ -126,6 +131,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             }),
             note(SettingsField::DeepHoursTarget),
         ))
+        .child(daily_target_field(this, cx))
         .child(clock_field(this, cx))
         .child(
             Type::Label
@@ -262,6 +268,40 @@ fn clock_field(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 })),
         ),
         Some("On this Device only. Applies at once.".into()),
+    )
+}
+
+/// The Daily Target (ADR 0012): the Deep Hours a day Today's graph measures against, 4 to 8,
+/// on this Device only. Applies at once, signed in or not: it decides what the graph draws,
+/// never a rule.
+fn daily_target_field(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
+    let p = cx.palette();
+    let hours = this.cloister.read(cx).today().daily_target();
+    let choices: Vec<u8> = DAILY_TARGET_HOURS.collect();
+    let picked = choices.clone();
+    field(
+        &p,
+        "Daily Deep Hours target",
+        div().child(
+            ButtonGroup::new("daily-target")
+                .outline()
+                .children(choices.iter().map(|h| {
+                    Button::new(SharedString::from(format!("daily-target-{h}")))
+                        .cursor_pointer()
+                        .label(format!("{h} h"))
+                        .selected(*h == hours)
+                }))
+                .on_click(cx.listener(move |this, clicked: &Vec<usize>, _, cx| {
+                    if let Some(h) = clicked.first().and_then(|i| picked.get(*i)) {
+                        let h = *h;
+                        this.cloister.update(cx, |c, cx| c.set_daily_target(h, cx));
+                    }
+                })),
+        ),
+        Some(
+            "What Today's graph measures your day against. On this Device only. Applies at once."
+                .into(),
+        ),
     )
 }
 

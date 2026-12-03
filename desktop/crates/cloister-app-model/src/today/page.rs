@@ -302,6 +302,8 @@ impl<E: Enforcer> Today<E> {
                 &counted,
                 date,
                 now,
+                i64::from(self.daily_target) * 60,
+                &zone,
                 account.streak,
                 account.cloister.as_ref(),
             ),

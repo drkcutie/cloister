@@ -102,7 +102,13 @@ pub fn render(
     let period = this.graph_period.period();
     let drawn = Drawn {
         deep_hours: changing.figure(Figure::DeepHours, &page.deep_hours.figure, now),
-        graph_total: changing.figure(Figure::Graph(period), &page.graph.view(period).figure, now),
+        graph_total: page
+            .graph
+            .view(period)
+            .map(|v| changing.figure(Figure::Graph(period), &v.figure, now)),
+        ignition: changing
+            .ignition(now)
+            .map(|at| (graph::play_of(now, at), at)),
         streak: page
             .graph
             .streak
@@ -168,7 +174,15 @@ pub fn render(
         .child(rise(
             6,
             place(
-                graph::render(&page.graph, period, drawn.graph_total, drawn.streak, &p, cx),
+                graph::render(
+                    &page.graph,
+                    period,
+                    drawn.graph_total,
+                    drawn.streak,
+                    drawn.ignition,
+                    &p,
+                    cx,
+                ),
                 &layout.graph,
             ),
         ));
@@ -200,8 +214,11 @@ pub fn render(
 /// What `TodayMotion` says to draw now, taken before the tiles borrow the view.
 struct Drawn {
     deep_hours: FigureFrame,
-    graph_total: FigureFrame,
+    /// The Week's, Month's or Year's total; Today has none.
+    graph_total: Option<FigureFrame>,
     streak: Option<FigureFrame>,
+    /// Today's Daily Target met while Today is open: which play, and how far along.
+    ignition: Option<(u64, std::time::Duration)>,
     loose_ends: Vec<LooseEndLine>,
 }
 

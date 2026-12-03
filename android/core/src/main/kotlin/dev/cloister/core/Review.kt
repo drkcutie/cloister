@@ -136,6 +136,23 @@ object Review {
         return found.sortedWith(compareBy({ it.start }, { it.id })).distinctBy { it.id }
     }
 
+    /**
+     * Deep minutes per local day from [first] to [last] (both included), counted as the scoreboard
+     * counts them: deep Blocks and deep Slots, each id once, only time already worked by [now].
+     * The twin of `cloister-core`'s `deep_minutes_by_day`.
+     */
+    fun deepMinutesByDay(state: State, first: LocalDate, last: LocalDate, now: Instant): List<Long> {
+        val days = generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
+        val bounds = (0..days.size).map { dayStart(state, first.plusDays(it.toLong())) }
+        val sessions = deepSessions(state, bounds.first(), bounds.last())
+        return days.indices.map { i ->
+            val to = minOf(bounds[i + 1], now)
+            sessions.sumOf { s ->
+                Duration.between(maxOf(s.start, bounds[i]), minOf(s.end, to)).toMinutes().coerceAtLeast(0)
+            }
+        }
+    }
+
     /** The scoreboard for the ISO week (local) holding [now], counting time up to [now]. */
     fun weekSummary(state: State, now: Instant): WeekSummary {
         val monday = weekStart(localDate(state, now))

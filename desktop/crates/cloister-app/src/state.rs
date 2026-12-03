@@ -84,7 +84,8 @@ impl Global for CloisterHandle {}
 
 impl Cloister {
     pub fn new(cx: &mut Context<Self>) -> Self {
-        let mut today = Today::new(SocketEnforcer::from_env());
+        let mut today = Today::new(SocketEnforcer::from_env())
+            .with_daily_target(cloister_app_model::DailyTarget::from_env().hours());
         today.refresh(Utc::now());
         // Opened at night: already Night, no settle.
         let night = today.view(Utc::now()).night() || night_forced();
@@ -274,6 +275,14 @@ impl Cloister {
 
     pub fn today(&self) -> &Today<SocketEnforcer> {
         &self.today
+    }
+
+    /// Settings ▸ Workday: aim for `hours` a day on this Device (ADR 0012), at once.
+    pub fn set_daily_target(&mut self, hours: u8, cx: &mut Context<Self>) {
+        let mut target = cloister_app_model::DailyTarget::from_env();
+        target.set(hours);
+        self.today.set_daily_target(target.hours());
+        cx.notify();
     }
 
     pub fn begin(&mut self, form: &BeginForm, cx: &mut Context<Self>) -> bool {

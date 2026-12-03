@@ -9,7 +9,10 @@ mod up_next;
 pub use biscuit::{
     BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, BISCUIT_CALMS_WITHIN,
 };
-pub use graph::{CloisterGlance, GraphCell, GraphPeriod, GraphTile, GraphView, Shade, StreakLine};
+pub use graph::{
+    CloisterGlance, GraphCell, GraphPeriod, GraphRow, GraphTile, GraphView, HourMark, HourSegment,
+    Shade, StreakLine, TodayGraph,
+};
 pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
 pub use motion::{Arrive, Figure, FigureFrame, Fold, LooseEndLine, TodayMotion};
@@ -41,6 +44,8 @@ pub struct Today<E> {
     /// Evening Lockdown or a Rest Day, as the service saw it at the last refresh.
     lockdown: Option<Lockdown>,
     next_workday_start: Option<DateTime<Utc>>,
+    /// This Device's Daily Target, in hours (ADR 0012).
+    daily_target: u8,
 }
 
 /// What the screen should show now.
@@ -144,7 +149,27 @@ impl<E: Enforcer> Today<E> {
             offset: Duration::zero(),
             lockdown: None,
             next_workday_start: None,
+            daily_target: *crate::DAILY_TARGET_HOURS.start(),
         }
+    }
+
+    /// Measure today against `hours` (this Device's [`crate::DailyTarget`]), brought into 4 to 8.
+    pub fn with_daily_target(mut self, hours: u8) -> Self {
+        self.set_daily_target(hours);
+        self
+    }
+
+    /// The Daily Target changed in Settings: measure today against `hours` from now on.
+    pub fn set_daily_target(&mut self, hours: u8) {
+        self.daily_target = hours.clamp(
+            *crate::DAILY_TARGET_HOURS.start(),
+            *crate::DAILY_TARGET_HOURS.end(),
+        );
+    }
+
+    /// The Daily Target today is measured against, in hours.
+    pub fn daily_target(&self) -> u8 {
+        self.daily_target
     }
 
     /// Show times in `zone` instead of this Device's local time.

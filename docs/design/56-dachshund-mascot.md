@@ -55,6 +55,7 @@ segment; a state whose segment isn't made yet shows the still first frame of `id
 | 11 | `curled-up` | "Goodnight" | Ritual done, and through Evening Lockdown | Ritual celebration, Sidebar all evening | Ritual overlay, Garden all evening | once, then a breathing hold |
 | 12 | `rest-day` | "Rest Day, enjoy it" | A Rest Day | Sidebar, Garden | Garden | loop |
 | 13 | `away` | "Nobody's home yet", neutral | Signed out, or no data | Onboarding sign-in, Settings | Onboarding sign-in, Settings | still |
+| 14 | `goal-met` | "We did it: today's target is lit" | The Daily Target is met while Today's graph is on screen | Deep Hours tile, Today tab | Scoreboard's Deep Hours tile, Today tab | once → holds its last frame |
 
 Animation details per segment (hood, clasp, ear) are in the motion language above and in
 [57](57-dachshund-frame-prompts.md). Under reduce-motion each state shows one still frame, and
@@ -69,6 +70,15 @@ a glint becomes a plain fade. The dog is drawn at one fixed length until length 
 - Lottie (ADR 0008): the logo traced into vector layers (`assets/dachshund/parts.svg`) and
   `dachshund.json` with `idle` and `idle-calm`, the Blender idle's motion ported; `just
   dachshund` rebuilds, tests and copies it into both apps. Neither app plays it yet.
+
+- `goal-met` (#69), the first animated WebP (ADR 0011): `assets/dachshund/goal-met.webp`
+  (2.5 s, 24 fps, plays once) and `goal-met-still.png` (its last frame, for reduce-motion and
+  Android 8), copied into both apps. Profile, facing right, hood down. It crouches (0.25–0.5 s),
+  hops about 6 % of its height with the head lifting nose-up 12° and the ear trailing then
+  flaring (0.5–0.83 s), squints happily at the peak while the clasp's star glints and spins
+  away (to 1.17 s), lands with a 5 % squash and the ear overshooting (to 1.5 s), settles to a
+  proud 6° nose-up (to 2 s) and holds. Made with the `dachshund-animate` skill; its rig file
+  and layers were scratch and are gone, so a change starts from a new take.
 
 ## Still to do (in rough order)
 

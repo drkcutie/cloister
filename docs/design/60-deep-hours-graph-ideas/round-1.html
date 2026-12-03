@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Hours graph: ideas</title>
+<style>
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Semibold.ttf"); font-weight: 600; }
+@font-face { font-family: "Source Code Pro"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceCodePro-Medium.ttf"); font-weight: 500; }
+
+:root {
+  --ground: #F4EEE4; --surface: #FCF9F4; --sunk: #EADFCF; --line: #DCCFBD;
+  --ink: #022634; --ink-2: #3B5961; --ink-3: #4A646B;
+  --brass: #8C5222; --brass-tint: #F1E2CC;
+  --d1: #CFE6E0; --d2: #5AAA95; --d3: #087F8C; --d4: #095256; --d5: #063B3E;
+  --serif: "EB Garamond", Georgia, serif;
+  --sans: "Source Sans 3", system-ui, sans-serif;
+  --mono: "Source Code Pro", ui-monospace, monospace;
+  --lift: 0 1px 2px rgb(2 38 52 / .04), 0 8px 24px rgb(2 38 52 / .06);
+}
+:root.night {
+  --ground: #071A1B; --surface: #0C2426; --sunk: #113032; --line: #1C4346;
+  --ink: #E4EFEC; --ink-2: #A7C2BC; --ink-3: #A7C2BC;
+  --brass: #E8C66A; --brass-tint: #1C4346;
+  --d1: #16393B; --d2: #2F7F70; --d3: #3FA3A8; --d4: #7CC6BA; --d5: #BFE3DA;
+  --lift: 0 1px 2px rgb(0 0 0 / .2), 0 8px 24px rgb(0 0 0 / .25);
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); font: 400 16px/24px var(--sans); }
+::selection { background: var(--d1); color: var(--ink); }
+body { margin: 0; padding: 40px 48px 80px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--d3); outline-offset: 3px; border-radius: 4px; }
+
+header.page { display: flex; align-items: end; justify-content: space-between; gap: 24px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto 32px; }
+header.page h1 { font: 500 34px/38px var(--serif); margin: 0 0 6px; }
+header.page p { margin: 0; color: var(--ink-2); max-width: 62ch; }
+.controls { display: flex; gap: 20px; font-size: 14px; color: var(--ink-2); }
+.controls button { padding: 4px 0; border-bottom: 1px solid transparent; }
+.controls button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 32px; max-width: 1400px; margin: 0 auto; align-items: start; }
+.concept > h2 { font: 600 14px/20px var(--sans); margin: 0 0 2px; color: var(--ink); }
+.concept > p { font-size: 14px; line-height: 20px; color: var(--ink-2); margin: 0 0 12px; max-width: 52ch; min-height: 60px; }
+.tile { background: var(--surface); border-radius: 20px; box-shadow: var(--lift); padding: 28px 28px 22px; min-height: 420px; display: flex; flex-direction: column; }
+.figure { font: 500 40px/44px var(--mono); font-variant-numeric: tabular-nums; }
+.label { font: 600 18px/26px var(--sans); color: var(--ink-2); }
+.readout { margin-top: auto; padding-top: 16px; font-size: 13px; line-height: 20px; color: var(--ink-3); min-height: 36px; }
+.readout b { color: var(--ink); font-weight: 500; }
+.empty-note { font: 400 15px/22px var(--serif); font-style: italic; color: var(--ink-2); margin: 6px 0 0; }
+svg text { font-family: var(--mono); }
+
+/* Switch A: underline tabs */
+.tabs { display: flex; gap: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.tabs button { padding: 0 0 8px; font: 500 14px/20px var(--sans); color: var(--ink-3); position: relative; }
+.tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--d4); border-radius: 2px; }
+.tabs button:hover { color: var(--ink); }
+
+/* Switch B: serif words with dots */
+.words { font: 400 19px/26px var(--serif); color: var(--ink-3); margin-bottom: 18px; }
+.words button { font: inherit; color: inherit; }
+.words button[aria-selected="true"] { color: var(--ink); text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 5px; text-decoration-thickness: 1.5px; }
+.words button:hover { color: var(--ink); }
+.words .dot { margin: 0 10px; color: var(--line); }
+
+/* Switch C: the period word in the sentence */
+.sentence { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; position: relative; }
+.period-btn { font: 600 18px/26px var(--sans); color: var(--d4); border-bottom: 1.5px dotted var(--d3); display: inline-flex; align-items: center; gap: 4px; }
+.period-btn svg { width: 12px; height: 12px; }
+.menu { position: absolute; top: 100%; right: 0; margin-top: 6px; background: var(--surface); border-radius: 12px; box-shadow: 0 1px 2px rgb(2 38 52 / .08), 0 12px 32px rgb(2 38 52 / .14); padding: 6px; z-index: 5; min-width: 150px; }
+.menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+.menu button:hover, .menu button[aria-selected="true"] { background: var(--d1); }
+
+/* Switch D: vertical list with marker */
+.side-list { display: flex; flex-direction: column; gap: 6px; }
+.side-list button { font: 500 14px/20px var(--sans); color: var(--ink-3); text-align: left; display: flex; align-items: center; gap: 8px; }
+.side-list button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: transparent; border: 1px solid var(--line); }
+.side-list button[aria-selected="true"] { color: var(--ink); }
+.side-list button[aria-selected="true"]::before { background: var(--brass); border-color: var(--brass); }
+
+/* Switch E: stepper heading */
+.stepper { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.stepper .now { font: 500 22px/28px var(--serif); }
+.stepper .arrows { display: flex; gap: 4px; }
+.stepper .arrows button { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--ink-2); }
+.stepper .arrows button:hover { background: var(--sunk); color: var(--ink); }
+.stepper .arrows svg { width: 16px; height: 16px; }
+.stepper .dots { display: flex; gap: 5px; justify-content: center; margin-top: 4px; }
+
+/* Switch F: links in prose */
+.prose-switch { font: 400 14px/20px var(--sans); color: var(--ink-3); margin-top: 6px; }
+.prose-switch button { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.prose-switch button[aria-selected="true"] { color: var(--ink); font-weight: 600; text-decoration: none; }
+.prose-switch button:hover { text-decoration-color: var(--ink-2); }
+
+/* Tally */
+.tally-row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; min-height: 26px; }
+.tally-row .k { font: 500 12px/16px var(--mono); color: var(--ink-3); }
+.tally-row .v { font: 500 12px/16px var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tally-row.today .k { color: var(--brass); }
+.tally-row.future { opacity: .45; }
+.tally-row svg { display: block; overflow: visible; }
+
+/* Ledger */
+.ledger-row { display: grid; grid-template-columns: 30px 1fr 44px; align-items: center; gap: 10px; }
+.ledger-row .k { font: 500 11px/14px var(--mono); color: var(--ink-3); }
+.ledger-row .v { font: 500 11px/14px var(--mono); color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+.ledger-row .track { height: 100%; border-bottom: 1px solid var(--line); position: relative; }
+.ledger-row .bar { position: absolute; left: 0; bottom: 3px; top: 3px; background: var(--d4); border-radius: 0 3px 3px 0; }
+.ledger-row.rest .bar { background: var(--d2); }
+.ledger-row.today .k { color: var(--brass); }
+.ledger-row.future .k, .ledger-row.future .v { opacity: .4; }
+.ledger-row:hover .track { background: var(--d1); }
+
+.rose-wrap { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
+.measure-cmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+.measure-cmp div { font-size: 12px; line-height: 16px; color: var(--ink-3); }
+.measure-cmp b { display: block; font: 500 18px/24px var(--mono); color: var(--ink); margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <div>
+    <h1>Deep Hours graph, six ways</h1>
+    <p>No pill, no GitHub grid. Each tile pairs a different period switch with a different way of drawing the hours, so you can pick them separately. Sample data runs to Thu 3 Dec 2026 with a 15-hour weekly target. Hover anything to read it.</p>
+  </div>
+  <div class="controls" role="group" aria-label="Preview">
+    <button id="btn-sample" aria-pressed="true">Sample hours</button>
+    <button id="btn-empty" aria-pressed="false">No hours yet</button>
+    <button id="btn-night" aria-pressed="false">Night</button>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<script>
+// ---------- Data ----------
+const TODAY = new Date(2026, 11, 3);
+const TARGET = 15;
+const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const INITIALS = ["M","T","W","T","F","S","S"];
+let EMPTY = new URLSearchParams(location.search).has("empty");
+
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const isRest = d => d.getDay() === 0 || d.getDay() === 6;
+
+const minutesByDay = new Map();
+(() => {
+  const r = rng(7);
+  for (let d = new Date(2026, 0, 1); d.getFullYear() === 2026; d = addDays(d, 1)) {
+    let m = 0;
+    if (d <= TODAY) {
+      if (isRest(d)) m = r() < 0.18 ? Math.round(r() * 4) * 15 + 30 : 0;
+      else if (r() < 0.1) m = 0;
+      else m = Math.round((60 + r() * 190) / 15) * 15;
+      if (sameDay(d, TODAY)) m = 105;
+    }
+    minutesByDay.set(d.toDateString(), m);
+  }
+})();
+const minutes = d => EMPTY ? 0 : (minutesByDay.get(d.toDateString()) || 0);
+
+function fig(min) { const t = Math.round(min / 6); return t % 10 === 0 ? String(t / 10) : (t / 10).toFixed(1); }
+function dayText(d) { return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; }
+
+function dayItem(d, name) {
+  const future = d > TODAY && !sameDay(d, TODAY);
+  const m = future ? 0 : minutes(d);
+  const rest = isRest(d);
+  return { name, minutes: m, future, rest, today: sameDay(d, TODAY), step: 60,
+    hover: future ? `${dayText(d)} · still to come` : rest && m === 0 ? `${dayText(d)} · Rest Day` : `${dayText(d)} · <b>${fig(m)} Deep Hours</b>${rest ? " · Rest Day" : ""}` };
+}
+
+function view(period) {
+  if (period === "week") {
+    const monday = addDays(TODAY, -((TODAY.getDay() + 6) % 7));
+    const items = INITIALS.map((n, i) => dayItem(addDays(monday, i), n));
+    items.forEach((it, i) => it.long = DAY_NAMES[addDays(monday, i).getDay()]);
+    const total = items.reduce((s, x) => s + x.minutes, 0);
+    return { period, items, total, target: TARGET * 60, word: "week", label: `of ${TARGET} Deep Hours this week`, plain: "Deep Hours this week" };
+  }
+  if (period === "month") {
+    const items = [];
+    for (let d = new Date(2026, 11, 1); d.getMonth() === 11; d = addDays(d, 1)) { const it = dayItem(d, String(d.getDate())); it.long = String(d.getDate()); items.push(it); }
+    const total = items.reduce((s, x) => s + x.minutes, 0);
+    return { period, items, total, target: Math.round(TARGET * 31 / 7) * 60, word: "month", label: "Deep Hours in December", plain: "Deep Hours this month", lead: (new Date(2026, 11, 1).getDay() + 6) % 7 };
+  }
+  const items = MONTHS.map((n, mi) => {
+    let m = 0; for (let d = new Date(2026, mi, 1); d.getMonth() === mi; d = addDays(d, 1)) if (d <= TODAY) m += minutes(d);
+    const future = mi > TODAY.getMonth();
+    return { name: n[0], long: n, minutes: m, future, rest: false, today: mi === TODAY.getMonth(), step: 1200,
+      hover: future ? `${MONTHS_LONG[mi]} · still to come` : `${MONTHS_LONG[mi]} · <b>${fig(m)} Deep Hours</b>${mi === TODAY.getMonth() ? " so far" : ""}` };
+  });
+  const total = items.reduce((s, x) => s + x.minutes, 0);
+  return { period, items, total, target: TARGET * 52 * 60, word: "year", label: "Deep Hours in 2026", plain: "Deep Hours this year" };
+}
+const shade = it => it.minutes <= 0 ? 0 : Math.min(4, 1 + Math.floor(it.minutes / it.step));
+const depthVar = l => ["var(--sunk)", "var(--d1)", "var(--d2)", "var(--d3)", "var(--d4)"][l];
+const PERIODS = ["week", "month", "year"];
+const CAP = { week: "Week", month: "Month", year: "Year" };
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const CHEV_DOWN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>';
+const CHEV_L = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4L6 8l4 4"/></svg>';
+const CHEV_R = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>';
+const emptyLine = v => `Nothing yet ${v.period === "year" ? "this year" : "this " + v.word}. Your first Deep Session will show up here.`;
+
+// ---------- Concepts ----------
+const concepts = [];
+
+// 1. Tally
+concepts.push({ id: "tally", title: "1 · Tally marks", blurb: "One stroke per Deep Hour, gathered in fives, the way a scribe counts. Half a stroke for a half hour. Underline tabs.",
+  render(tile, v, set) {
+    tile.append(h(`<div class="tabs" role="tablist">${PERIODS.map(p => `<button role="tab" data-p="${p}" aria-selected="${p === v.period}">${CAP[p]}</button>`).join("")}</div>`));
+    tile.append(h(`<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:16px"><span class="figure">${fig(v.total)}</span><span class="label">${v.period === "week" ? v.label : v.label}</span></div>`));
+    if (v.total === 0) tile.append(h(`<p class="empty-note" style="margin:0 0 12px">${emptyLine(v)}</p>`));
+    let rows = v.items;
+    if (v.period === "month") { // group by week
+      rows = []; let i = 0, wk = 1; const lead = v.lead;
+      let chunk = v.items.slice(0, 7 - lead);
+      while (chunk.length) { const m = chunk.reduce((s, x) => s + x.minutes, 0); const fut = chunk.every(x => x.future);
+        rows.push({ long: `W${wk}`, minutes: m, future: fut, today: chunk.some(x => x.today), hover: `${chunk[0].hover.split(" · ")[0]} to ${chunk[chunk.length-1].hover.split(" · ")[0]} · <b>${fig(m)} Deep Hours</b>` });
+        i += chunk.length; wk++; chunk = v.items.slice(i, i + 7); }
+    }
+    const list = h(`<div></div>`);
+    rows.forEach(r => {
+      const row = h(`<div class="tally-row${r.today ? " today" : ""}${r.future ? " future" : ""}" data-hover="${r.hover.replace(/"/g, "&quot;")}"><span class="k">${r.long}</span><span class="m"></span><span class="v">${r.future ? "" : fig(r.minutes)}</span></div>`);
+      const whole = Math.floor(r.minutes / 60), half = r.minutes % 60 >= 30;
+      const groups = Math.ceil((whole + (half ? 1 : 0)) / 5);
+      const gw = 26, sh = 16, w = Math.max(1, groups) * gw;
+      const s = svgEl("svg", { width: w, height: 20, viewBox: `0 0 ${w} 20` });
+      s.style.maxWidth = "100%";
+      if (r.future) svgEl("line", { x1: 0, y1: 10, x2: 14, y2: 10, stroke: "var(--line)", "stroke-width": 1.5, "stroke-linecap": "round" }, s);
+      else if (whole === 0 && !half) svgEl("circle", { cx: 2, cy: 10, r: 1.5, fill: "var(--line)" }, s);
+      for (let k = 0; k < whole; k++) {
+        const g = Math.floor(k / 5), j = k % 5, x0 = g * gw;
+        const jit = ((k * 37) % 7 - 3) * 0.25;
+        if (j < 4) svgEl("line", { x1: x0 + 3 + j * 4.5 + jit, y1: 2 + Math.abs(jit), x2: x0 + 3 + j * 4.5 - jit, y2: 2 + sh, stroke: "var(--d4)", "stroke-width": 1.75, "stroke-linecap": "round" }, s);
+        else svgEl("line", { x1: x0, y1: 15, x2: x0 + 19, y2: 5, stroke: "var(--brass)", "stroke-width": 1.75, "stroke-linecap": "round" }, s);
+      }
+      if (half) { const k = whole, g = Math.floor(k / 5), j = k % 5, x0 = g * gw; svgEl("line", { x1: x0 + 3 + j * 4.5, y1: 10, x2: x0 + 3 + j * 4.5, y2: 18, stroke: "var(--d4)", "stroke-width": 1.75, "stroke-linecap": "round" }, s); }
+      row.querySelector(".m").append(s);
+      list.append(row);
+    });
+    tile.append(list);
+    tile.querySelectorAll("[data-p]").forEach(b => b.onclick = () => set(b.dataset.p));
+  }});
+
+// 2. Ledger
+concepts.push({ id: "ledger", title: "2 · Ledger lines", blurb: "A ruled page: one line per day or month, ink to the right as far as the hours go. Serif words for the switch, brass underline on the chosen one.",
+  render(tile, v, set) {
+    tile.append(h(`<div class="words" role="tablist">${PERIODS.map((p, i) => `${i ? '<span class="dot">·</span>' : ""}<button role="tab" data-p="${p}" aria-selected="${p === v.period}">${CAP[p]}</button>`).join("")}</div>`));
+    tile.append(h(`<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:14px"><span class="figure">${fig(v.total)}</span><span class="label">${v.label}</span></div>`));
+    if (v.total === 0) tile.append(h(`<p class="empty-note" style="margin:0 0 12px">${emptyLine(v)}</p>`));
+    const max = Math.max(...v.items.map(x => x.minutes), v.period === "year" ? 4800 : 240);
+    const rowH = v.period === "month" ? 10 : v.period === "week" ? 30 : 22;
+    const list = h(`<div style="display:grid;grid-auto-rows:${rowH}px"></div>`);
+    v.items.forEach((it, i) => {
+      const label = v.period === "month" ? (it.today || (i % 7 === 0) ? it.long : "") : it.long;
+      const r = h(`<div class="ledger-row${it.rest ? " rest" : ""}${it.today ? " today" : ""}${it.future ? " future" : ""}" data-hover="${it.hover.replace(/"/g, "&quot;")}"><span class="k" style="font-size:${v.period === "month" ? 9 : 11}px">${label}</span><span class="track"><span class="bar" style="width:${(it.minutes / max) * 100}%${v.period === "month" ? ";top:2px;bottom:2px;border-radius:0 2px 2px 0" : ""}"></span></span><span class="v" style="font-size:${v.period === "month" ? 9 : 11}px">${v.period === "month" ? (it.minutes && (it.today || i % 7 === 0) ? fig(it.minutes) : "") : it.future ? "" : fig(it.minutes)}</span></div>`);
+      list.append(r);
+    });
+    tile.append(list);
+    tile.querySelectorAll("[data-p]").forEach(b => b.onclick = () => set(b.dataset.p));
+  }});
+
+// 3. Tide
+concepts.push({ id: "tide", title: "3 · Rising tide", blurb: "Hours pile up across the period like water rising, with a brass line for the pace your target asks for. The period is a word in the sentence you can change.",
+  render(tile, v, set, st) {
+    const head = h(`<div class="sentence" style="margin-bottom:18px"><span class="figure">${fig(v.total)}</span><span class="label">Deep Hours this</span><button class="period-btn" aria-haspopup="menu" aria-expanded="${!!st.open}">${v.word}${CHEV_DOWN}</button></div>`);
+    if (st.open) { const m = h(`<div class="menu" role="menu">${PERIODS.map(p => `<button role="menuitemradio" data-p="${p}" aria-selected="${p === v.period}">This ${p}</button>`).join("")}</div>`); head.append(m); }
+    tile.append(head);
+    head.querySelector(".period-btn").onclick = () => { st.open = !st.open; set(v.period); };
+    head.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { st.open = false; set(b.dataset.p); });
+    if (v.total === 0) tile.append(h(`<p class="empty-note" style="margin:-8px 0 12px">${emptyLine(v)}</p>`));
+    const W = 344, H = 190, pad = { l: 0, r: 30, t: 10, b: 22 };
+    const n = v.items.length; const cum = []; let s = 0; v.items.forEach(it => { s += it.minutes; cum.push(s); });
+    const yMax = Math.max(v.target, s) * 1.08;
+    const x = i => pad.l + (i + 1) / n * (W - pad.l - pad.r), y = m => H - pad.b - m / yMax * (H - pad.t - pad.b);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+    svgEl("line", { x1: 0, x2: W - pad.r, y1: H - pad.b, y2: H - pad.b, stroke: "var(--line)" }, svg);
+    // pace
+    svgEl("line", { x1: x(-1), y1: y(0), x2: x(n - 1), y2: y(v.target), stroke: "var(--brass)", "stroke-width": 1.25, "stroke-dasharray": "3 4" }, svg);
+    const tl = svgEl("text", { x: W - pad.r + 4, y: y(v.target) + 4, "font-size": 10, fill: "var(--brass)" }, svg); tl.textContent = fig(v.target);
+    const past = v.items.map((it, i) => i).filter(i => !v.items[i].future);
+    if (past.length) {
+      let d = `M ${x(-1)} ${y(0)} ` + past.map(i => `L ${x(i)} ${y(cum[i])}`).join(" ");
+      svgEl("path", { d: d + ` L ${x(past[past.length - 1])} ${y(0)} Z`, fill: "var(--d1)" }, svg);
+      svgEl("path", { d, fill: "none", stroke: "var(--d4)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+      const li = past[past.length - 1];
+      svgEl("circle", { cx: x(li), cy: y(cum[li]), r: 4.5, fill: "var(--surface)", stroke: "var(--brass)", "stroke-width": 2 }, svg);
+    }
+    v.items.forEach((it, i) => {
+      const hit = svgEl("rect", { x: x(i - 1), y: 0, width: x(i) - x(i - 1), height: H, fill: "transparent", "data-hover": it.hover }, svg);
+      const show = v.period !== "month" || [0, 7, 14, 21, 28].includes(i) || it.today;
+      if (show) { const t = svgEl("text", { x: x(i), y: H - 6, "font-size": 10, "text-anchor": "middle", fill: it.today ? "var(--brass)" : "var(--ink-3)" }, svg); t.textContent = v.period === "year" ? it.long : it.name; }
+    });
+    tile.append(svg);
+  }});
+
+// 4. Rose window
+concepts.push({ id: "rose", title: "4 · Rose window", blurb: "The period as a round window, each day or month a pane that reaches out as far as its hours. Cloister architecture rather than a spreadsheet. Switch on the side.",
+  render(tile, v, set) {
+    const wrap = h(`<div class="rose-wrap"><div class="r"></div><div class="side-list" role="tablist">${PERIODS.map(p => `<button role="tab" data-p="${p}" aria-selected="${p === v.period}">${CAP[p]}</button>`).join("")}</div></div>`);
+    const S = 300, c = S / 2, r0 = 70, rMax = 128;
+    const svg = svgEl("svg", { viewBox: `0 0 ${S} ${S}`, width: "100%", style: "max-width:300px" });
+    const n = v.items.length, gap = n > 12 ? 0.025 : 0.05;
+    const maxM = v.period === "year" ? Math.max(4800, ...v.items.map(x => x.minutes)) : Math.max(240, ...v.items.map(x => x.minutes));
+    svgEl("circle", { cx: c, cy: c, r: rMax, fill: "none", stroke: "var(--line)", "stroke-dasharray": "2 4" }, svg);
+    const arc = (a0, a1, ra, rb) => {
+      const p = (a, r) => [c + r * Math.sin(a), c - r * Math.cos(a)];
+      const [x1, y1] = p(a0, rb), [x2, y2] = p(a1, rb), [x3, y3] = p(a1, ra), [x4, y4] = p(a0, ra);
+      const big = a1 - a0 > Math.PI ? 1 : 0;
+      return `M${x1} ${y1} A${rb} ${rb} 0 ${big} 1 ${x2} ${y2} L${x3} ${y3} A${ra} ${ra} 0 ${big} 0 ${x4} ${y4} Z`;
+    };
+    v.items.forEach((it, i) => {
+      const a0 = i / n * Math.PI * 2 + gap, a1 = (i + 1) / n * Math.PI * 2 - gap;
+      const rb = r0 + 8 + (rMax - r0 - 8) * Math.min(1, it.minutes / maxM);
+      if (it.future) svgEl("path", { d: arc(a0, a1, r0, r0 + 8), fill: "none", stroke: "var(--line)", "data-hover": it.hover }, svg);
+      else if (it.rest && !it.minutes) svgEl("path", { d: arc(a0, a1, r0, r0 + 8), fill: "var(--surface)", stroke: "var(--d2)", "data-hover": it.hover }, svg);
+      else svgEl("path", { d: arc(a0, a1, r0, rb), fill: it.minutes ? depthVar(Math.max(2, shade(it))) : "var(--sunk)", stroke: it.today ? "var(--brass)" : "none", "stroke-width": 2, "data-hover": it.hover }, svg);
+      const show = v.period !== "month" || i % 7 === 0;
+      if (show) { const a = (a0 + a1) / 2, rr = rMax + 12; const t = svgEl("text", { x: c + rr * Math.sin(a), y: c - rr * Math.cos(a) + 3.5, "font-size": 9.5, "text-anchor": "middle", fill: it.today ? "var(--brass)" : "var(--ink-3)" }, svg); t.textContent = v.period === "year" ? it.long[0] : it.name; }
+    });
+    const f = svgEl("text", { x: c, y: c + 4, "text-anchor": "middle", "font-size": 30, fill: "var(--ink)", style: "font-family:var(--mono);font-weight:500" }, svg); f.textContent = fig(v.total);
+    const l = svgEl("text", { x: c, y: c + 22, "text-anchor": "middle", "font-size": 11, fill: "var(--ink-3)", style: "font-family:var(--sans)" }, svg); l.textContent = "Deep Hours";
+    wrap.querySelector(".r").append(svg);
+    tile.append(wrap);
+    if (v.total === 0) tile.append(h(`<p class="empty-note">${emptyLine(v)}</p>`));
+    tile.querySelectorAll("[data-p]").forEach(b => b.onclick = () => set(b.dataset.p));
+  }});
+
+// 5. Arcade
+concepts.push({ id: "arcade", title: "5 · Arcade", blurb: "Bars drawn as the arches of a cloister walk: taller arch, more hours. Rest Days stand empty. A heading you step through instead of a switch.",
+  render(tile, v, set) {
+    const i = PERIODS.indexOf(v.period);
+    const step = h(`<div><div class="stepper"><span class="now">This ${v.word}</span><span class="arrows"><button aria-label="Shorter period" ${i === 0 ? "disabled style='opacity:.3'" : ""}>${CHEV_L}</button><button aria-label="Longer period" ${i === 2 ? "disabled style='opacity:.3'" : ""}>${CHEV_R}</button></span></div></div>`);
+    tile.append(step);
+    const [prev, next] = step.querySelectorAll(".arrows button");
+    prev.onclick = () => i > 0 && set(PERIODS[i - 1]); next.onclick = () => i < 2 && set(PERIODS[i + 1]);
+    tile.append(h(`<div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px"><span class="figure">${fig(v.total)}</span><span class="label">${v.period === "week" ? v.label : "Deep Hours"}</span></div>`));
+    const W = 344, H = 180, base = H - 20, n = v.items.length, slot = W / n, bw = Math.min(30, slot * (n > 12 ? 0.62 : 0.66));
+    const maxM = v.period === "year" ? Math.max(4800, ...v.items.map(x => x.minutes)) : Math.max(240, ...v.items.map(x => x.minutes));
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+    svgEl("line", { x1: 0, x2: W, y1: base + .5, y2: base + .5, stroke: "var(--line)" }, svg);
+    v.items.forEach((it, k) => {
+      const cx = slot * k + slot / 2, x0 = cx - bw / 2, rr = bw / 2;
+      const hgt = it.future ? 0 : Math.max(rr + 4, (it.minutes / maxM) * (base - 14));
+      const path = hh => `M${x0} ${base} L${x0} ${base - hh + rr} A${rr} ${rr} 0 0 1 ${x0 + bw} ${base - hh + rr} L${x0 + bw} ${base} Z`;
+      if (it.future) svgEl("circle", { cx, cy: base - 5, r: 1.5, fill: "var(--line)" }, svg);
+      else if (!it.minutes) svgEl("path", { d: path(rr + 6), fill: "none", stroke: it.rest ? "var(--d2)" : "var(--line)", "stroke-width": 1.25, "stroke-dasharray": it.rest ? "" : "2 3" }, svg);
+      else svgEl("path", { d: path(hgt), fill: it.rest ? "var(--d2)" : "var(--d4)" }, svg);
+      if (it.today) svgEl("path", { d: path(Math.max(hgt, rr + 6)), fill: "none", stroke: "var(--brass)", "stroke-width": 2 }, svg);
+      svgEl("rect", { x: slot * k, y: 0, width: slot, height: H, fill: "transparent", "data-hover": it.hover }, svg);
+      const show = v.period !== "month" || [0, 7, 14, 21, 28].includes(k) || it.today;
+      if (show) { const t = svgEl("text", { x: cx, y: H - 4, "font-size": 10, "text-anchor": "middle", fill: it.today ? "var(--brass)" : "var(--ink-3)" }, svg); t.textContent = v.period === "year" ? it.long[0] : it.name; }
+    });
+    tile.append(svg);
+    if (v.total === 0) tile.append(h(`<p class="empty-note">${emptyLine(v)} The arches fill in as you go.</p>`));
+  }});
+
+// 6. Measure
+concepts.push({ id: "measure", title: "6 · The measure", blurb: "No chart at all: one ruler from zero to the target, filled as far as you've come, and three plain comparisons. The quietest option. The switch is just links in a line of text.",
+  render(tile, v, set) {
+    tile.append(h(`<div style="display:flex;align-items:baseline;gap:12px"><span class="figure" style="font-size:56px;line-height:60px">${fig(v.total)}</span><span class="label">Deep Hours</span></div>`));
+    tile.append(h(`<div class="prose-switch"></div>`));
+    const sw = tile.querySelector(".prose-switch"); sw.innerHTML = `so far this ` + PERIODS.map(p => `<button data-p="${p}" aria-selected="${p === v.period}">${p}</button>`).join(", ").replace(/, (?=[^,]*$)/, " or ");
+    const W = 344, H = 92, top = 34, end = Math.max(v.target, v.total);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", style: "margin-top:26px" });
+    const X = m => 4 + (m / end) * (W - 8);
+    svgEl("rect", { x: 4, y: top, width: W - 8, height: 14, rx: 7, fill: "var(--sunk)" }, svg);
+    if (v.total) svgEl("rect", { x: 4, y: top, width: Math.max(14, X(v.total) - 4), height: 14, rx: 7, fill: "var(--d4)" }, svg);
+    const hrs = end / 60, every = hrs <= 20 ? 1 : hrs <= 80 ? 5 : 50, labelEvery = hrs <= 20 ? 5 : hrs <= 80 ? 10 : 100;
+    for (let k = 0; k <= hrs; k += every) {
+      const big = k % labelEvery === 0;
+      svgEl("line", { x1: X(k * 60), x2: X(k * 60), y1: top + 20, y2: top + (big ? 30 : 25), stroke: "var(--ink-3)", "stroke-width": 1 }, svg);
+      if (big) { const t = svgEl("text", { x: X(k * 60), y: top + 44, "font-size": 10, "text-anchor": "middle", fill: "var(--ink-3)" }, svg); t.textContent = k; }
+    }
+    svgEl("line", { x1: X(v.target), x2: X(v.target), y1: top - 10, y2: top + 14, stroke: "var(--brass)", "stroke-width": 2 }, svg);
+    const tt = svgEl("text", { x: X(v.target), y: top - 16, "font-size": 11, "text-anchor": "end", fill: "var(--brass)", style: "font-family:var(--sans);font-weight:500" }, svg); tt.textContent = `target ${fig(v.target)}`;
+    tile.append(svg);
+    // comparisons
+    let cmp;
+    if (v.period === "week") cmp = [["11.5", "last week"], ["19", "best week"], [fig(v.items.filter(x => !x.future).reduce((s, x) => s + x.minutes, 0) / Math.max(1, v.items.filter(x => !x.future && !x.rest).length)), "a Workday, on average"]];
+    else if (v.period === "month") cmp = [["58", "in November"], ["71.5", "best month"], ["20", "Workdays left"]];
+    else cmp = [[fig(v.total / 48), "a week, on average"], ["Oct", "your best month"], ["4", "weeks left"]];
+    if (EMPTY) cmp = cmp.map(([a, b]) => [b.includes("left") ? a : "–", b]);
+    tile.append(h(`<div class="measure-cmp">${cmp.map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join("")}</div>`));
+    if (v.total === 0) tile.append(h(`<p class="empty-note" style="margin-top:14px">${emptyLine(v)}</p>`));
+    tile.querySelectorAll("[data-p]").forEach(b => b.onclick = () => set(b.dataset.p));
+  }});
+
+// ---------- Mount ----------
+const grid = document.getElementById("grid");
+const state = {};
+function mount(c) {
+  const sec = document.createElement("section"); sec.className = "concept";
+  sec.innerHTML = `<h2>${c.title}</h2><p>${c.blurb}</p>`;
+  const tile = document.createElement("div"); tile.className = "tile"; sec.append(tile);
+  grid.append(sec);
+  const st = state[c.id] = { period: new URLSearchParams(location.search).get("p") || "year" };
+  const draw = () => {
+    tile.innerHTML = "";
+    const v = view(st.period);
+    c.render(tile, v, p => { st.period = p; draw(); }, st);
+    const ro = h(`<div class="readout" aria-live="polite">${v.period === "week" ? "Hover a day" : v.period === "month" ? "Hover a day" : "Hover a month"} to read it.</div>`);
+    tile.append(ro);
+    tile.onmouseover = e => { const t = e.target.closest("[data-hover]"); if (t) ro.innerHTML = t.getAttribute("data-hover"); };
+  };
+  st.draw = draw; draw();
+}
+concepts.forEach(mount);
+const redraw = () => concepts.forEach(c => state[c.id].draw());
+const bs = document.getElementById("btn-sample"), be = document.getElementById("btn-empty"), bn = document.getElementById("btn-night");
+bs.onclick = () => { EMPTY = false; bs.setAttribute("aria-pressed", "true"); be.setAttribute("aria-pressed", "false"); redraw(); };
+be.onclick = () => { EMPTY = true; be.setAttribute("aria-pressed", "true"); bs.setAttribute("aria-pressed", "false"); redraw(); };
+if (EMPTY) { be.setAttribute("aria-pressed", "true"); bs.setAttribute("aria-pressed", "false"); }
+bn.onclick = () => { const on = document.documentElement.classList.toggle("night"); bn.setAttribute("aria-pressed", String(on)); };
+</script>
+</body>
+</html>

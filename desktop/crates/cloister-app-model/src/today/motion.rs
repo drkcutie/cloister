@@ -60,6 +60,10 @@ pub struct TodayMotion {
     now_at: Option<f32>,
     /// The now tick gliding from where it was.
     glide: Option<Glide>,
+    /// Whether today had met the Daily Target, as last seen.
+    met: Option<bool>,
+    /// When today met the Daily Target while Today was open: the bar lights up (#69).
+    ignited: Option<Instant>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -100,6 +104,9 @@ impl TodayMotion {
     /// an eight-hour day): it creeps every second, which is too small to see and would never
     /// stop.
     const GLIDE_AT_LEAST: f32 = 0.002;
+    /// The Daily Target met: the light runs down the bar, it flares, embers rise and the
+    /// Dachshund hops (its clip is 2.5 s), from start to still.
+    pub const IGNITION: Duration = Duration::from_millis(2600);
 
     /// Today draws `page` at `now`. What changed since the last page starts moving, unless
     /// motion is reduced. The first page only arrives.
@@ -158,6 +165,23 @@ impl TodayMotion {
         self.folds.retain(|f| {
             !reduce_motion && now < f.since + Self::FOLD && !open.iter().any(|o| o.id == f.row.id)
         });
+
+        let met = page.graph.today.met;
+        if self.met == Some(false) && met && !reduce_motion {
+            self.ignited = Some(now);
+        }
+        if !met || reduce_motion {
+            self.ignited = None;
+        }
+        self.ignited = self.ignited.filter(|i| now < *i + Self::IGNITION);
+        self.met = Some(met);
+    }
+
+    /// How long ago today met the Daily Target, while its moment is still playing at `now`.
+    pub fn ignition(&self, now: Instant) -> Option<Duration> {
+        self.ignited
+            .filter(|i| now < *i + Self::IGNITION)
+            .map(|i| now.saturating_duration_since(i))
     }
 
     /// Where the now tick is drawn at `now`, when it is on the day line at `at`.
@@ -213,6 +237,7 @@ impl TodayMotion {
             .any(|c| now < c.since + Self::COUNT + Self::FLASH)
             || self.folds.iter().any(|f| now < f.since + Self::FOLD)
             || self.glide.is_some_and(|g| now < g.since + Self::GLIDE)
+            || self.ignition(now).is_some()
     }
 
     /// `figure`, whose value is `value`, as it is drawn at `now`.
@@ -244,10 +269,9 @@ fn figures(page: &TodayPage) -> HashMap<Figure, String> {
     let mut out = HashMap::new();
     out.insert(Figure::DeepHours, page.deep_hours.figure.clone());
     for period in GraphPeriod::ALL {
-        out.insert(
-            Figure::Graph(period),
-            page.graph.view(period).figure.clone(),
-        );
+        if let Some(view) = page.graph.view(period) {
+            out.insert(Figure::Graph(period), view.figure.clone());
+        }
     }
     if let Some(streak) = &page.graph.streak {
         out.insert(Figure::Streak, streak.figure.clone());

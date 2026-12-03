@@ -66,6 +66,8 @@ struct Day {
     account: Account,
     blocks: Vec<Block>,
     service_running: bool,
+    /// This Device's Daily Target, in hours.
+    daily_target: u8,
 }
 
 impl Day {
@@ -85,7 +87,14 @@ impl Day {
             },
             blocks: vec![],
             service_running: true,
+            daily_target: 4,
         }
+    }
+
+    /// This Device aims for `hours` Deep Hours a day.
+    fn aiming(mut self, hours: u8) -> Self {
+        self.daily_target = hours;
+        self
     }
 
     /// Send `command` to the account at `at`; it must be accepted.
@@ -154,7 +163,9 @@ impl Day {
             ritual_due_at: None,
             shutdown_delays_left: 1,
         });
-        let mut today = Today::new(Service { status }).in_zone(Zone::Utc);
+        let mut today = Today::new(Service { status })
+            .in_zone(Zone::Utc)
+            .with_daily_target(self.daily_target);
         today.refresh(now);
         today
     }
@@ -1320,8 +1331,9 @@ fn the_graph_and_streak_explain_themselves_and_the_period_is_remembered_per_devi
     let graph = Day::at("2026-01-07T15:00:00Z").page().graph;
     assert_eq!(
         graph.info.text(),
-        "Each square is a day. The darker it is, the more Deep Hours you did. \
-         Outlined squares are Rest Days."
+        "Today measures your Deep Hours against your Daily Target, set in Settings. \
+         Week, Month and Year count them in tally marks, one for each hour; a brass dot \
+         marks a day that met your target."
     );
     let streak = Day::at("2026-01-07T15:00:00Z")
         .page_with(AccountStatus {
@@ -1335,16 +1347,168 @@ fn the_graph_and_streak_explain_themselves_and_the_period_is_remembered_per_devi
         streak.info.text(),
         "Workdays in a row you kept your own plan. Rest Days never break it."
     );
-    assert_eq!(graph.view(GraphPeriod::Year).label, "Deep Hours in 2026");
+    assert_eq!(
+        graph.view(GraphPeriod::Year).unwrap().label,
+        "Deep Hours in 2026"
+    );
+    assert_eq!(
+        graph.view(GraphPeriod::Today),
+        None,
+        "Today has its own view"
+    );
+    assert_eq!(
+        GraphPeriod::ALL.map(GraphPeriod::label),
+        ["Today", "Week", "Month", "Year"]
+    );
 
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("graph.json");
     let mut setting = GraphSetting::open(&path);
-    assert_eq!(setting.period(), GraphPeriod::Week, "it opens on the Week");
+    assert_eq!(setting.period(), GraphPeriod::Today, "it opens on Today");
     setting.set(GraphPeriod::Month);
     assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Month);
     std::fs::write(&path, "not json").unwrap();
-    assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Week);
+    assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Today);
+}
+
+// The Today tab: today against the Daily Target (#69).
+
+#[test]
+fn the_today_tab_says_how_far_today_is_from_the_daily_target() {
+    let today = Day::at("2026-01-07T15:00:00Z")
+        .aiming(6)
+        .deep_block("am", "2026-01-07T09:00:00Z", "2026-01-07T11:45:00Z", true)
+        .page()
+        .graph
+        .today;
+    assert_eq!(today.hours, "2");
+    assert_eq!(today.minutes, "45");
+    assert_eq!(today.line, "3h 15m to your 6h target.");
+    assert!(!today.met);
+}
+
+#[test]
+fn the_today_tab_says_when_the_target_was_met_and_how_much_more_since() {
+    let nothing = Day::at("2026-01-07T10:00:00Z").aiming(6).page().graph.today;
+    assert_eq!(
+        (nothing.hours.as_str(), nothing.minutes.as_str()),
+        ("0", "00")
+    );
+    assert_eq!(nothing.line, "Nothing deep yet. Your target today is 6h.");
+
+    // 3h in the morning, then 4h 10m from 12:00: the 6h is reached at 15:00.
+    let met = Day::at("2026-01-07T17:30:00Z")
+        .aiming(6)
+        .deep_block("am", "2026-01-07T08:00:00Z", "2026-01-07T11:00:00Z", true)
+        .deep_block("pm", "2026-01-07T12:00:00Z", "2026-01-07T16:10:00Z", true)
+        .page()
+        .graph
+        .today;
+    assert!(met.met);
+    assert_eq!((met.hours.as_str(), met.minutes.as_str()), ("7", "10"));
+    assert_eq!(
+        met.line,
+        "Your 6h target, met at 3:00 PM. And 1h 10m more since."
+    );
+
+    let exactly = Day::at("2026-01-07T17:30:00Z")
+        .aiming(4)
+        .deep_block("am", "2026-01-07T09:00:00Z", "2026-01-07T13:00:00Z", true)
+        .page()
+        .graph
+        .today;
+    assert_eq!(exactly.line, "Your 4h target, met at 1:00 PM.");
+}
+
+#[test]
+fn the_today_bar_has_an_hour_segment_up_to_the_target_or_past_it() {
+    let under = Day::at("2026-01-07T15:00:00Z")
+        .aiming(6)
+        .deep_block("am", "2026-01-07T09:00:00Z", "2026-01-07T11:45:00Z", true)
+        .page()
+        .graph
+        .today;
+    let filled: Vec<u8> = under.segments.iter().map(|s| s.filled).collect();
+    assert_eq!(filled, [60, 60, 45, 0, 0, 0]);
+    assert!(under.segments.iter().all(|s| !s.past_target));
+    let marks: Vec<&str> = under.marks.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(marks, ["0", "1", "2", "3", "4", "5", "6h target"]);
+    let target: Vec<bool> = under.marks.iter().map(|m| m.target).collect();
+    assert_eq!(target, [false, false, false, false, false, false, true]);
+
+    // 5h 20m against 4h: the hours past the target get segments of their own.
+    let over = Day::at("2026-01-07T16:00:00Z")
+        .aiming(4)
+        .deep_block("am", "2026-01-07T09:00:00Z", "2026-01-07T14:20:00Z", true)
+        .page()
+        .graph
+        .today;
+    let filled: Vec<u8> = over.segments.iter().map(|s| s.filled).collect();
+    assert_eq!(filled, [60, 60, 60, 60, 60, 20]);
+    let past: Vec<bool> = over.segments.iter().map(|s| s.past_target).collect();
+    assert_eq!(past, [false, false, false, false, true, true]);
+    let marks: Vec<&str> = over.marks.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(marks, ["0", "1", "2", "3", "4h target", "5"]);
+}
+
+#[test]
+fn the_week_is_a_tally_row_per_day_marking_the_days_that_met_the_target() {
+    let week = Day::at("2026-01-07T15:00:00Z")
+        .aiming(4)
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T13:30:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:00:00Z", true)
+        .page()
+        .graph
+        .week;
+    let labels: Vec<&str> = week.rows.iter().map(|r| r.label.as_str()).collect();
+    assert_eq!(labels, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
+    let minutes: Vec<i64> = week.rows.iter().map(|r| r.minutes).collect();
+    assert_eq!(minutes, [270, 60, 0, 0, 0, 0, 0]);
+    assert_eq!(week.rows[0].figure, "4.5");
+    let met: Vec<bool> = week.rows.iter().map(|r| r.target_met).collect();
+    assert_eq!(met, [true, false, false, false, false, false, false]);
+    assert!(week.rows[2].today);
+    assert!(week.rows[3].future);
+    assert!(week.rows[5].rest_day);
+}
+
+#[test]
+fn the_month_is_a_row_per_week_and_the_year_a_row_per_month() {
+    let day = Day::at("2026-01-14T15:00:00Z")
+        .aiming(4)
+        .deep_block("fri", "2026-01-02T09:00:00Z", "2026-01-02T11:00:00Z", true)
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T13:00:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T13:30:00Z", true);
+    let page = day.page();
+    // January 2026 starts on a Thursday: its weeks start on the 1st, 5th, 12th, 19th, 26th.
+    let labels: Vec<&str> = page
+        .graph
+        .month
+        .rows
+        .iter()
+        .map(|r| r.label.as_str())
+        .collect();
+    assert_eq!(labels, ["1", "5", "12", "19", "26"]);
+    let minutes: Vec<i64> = page.graph.month.rows.iter().map(|r| r.minutes).collect();
+    assert_eq!(minutes, [120, 510, 0, 0, 0]);
+    let today: Vec<bool> = page.graph.month.rows.iter().map(|r| r.today).collect();
+    assert_eq!(today, [false, false, true, false, false]);
+    assert!(page.graph.month.rows[3].future);
+    assert_eq!(
+        page.graph.month.rows[1].hover.as_deref(),
+        Some("5 to 11 Jan · 8.5 Deep Hours · target met on 2 days")
+    );
+
+    let year = &page.graph.year.rows;
+    assert_eq!(year.len(), 12);
+    assert_eq!(year[0].label, "Jan");
+    assert_eq!(year[0].minutes, 630);
+    assert!(year[0].today);
+    assert!(year[1].future);
+    assert_eq!(
+        year[0].hover.as_deref(),
+        Some("January · 10.5 Deep Hours · target met on 2 days")
+    );
 }
 
 // Biscuit's length (#63): the backend works it out; the tile only says it.
@@ -1431,6 +1595,44 @@ mod arrive_and_change {
         assert!(motion.moving(start + ms(10)));
         motion.see(&after, over, false);
         assert!(!motion.moving(over), "one authored moment, then still");
+    }
+
+    /// Today at 13:00 aiming for 4h, a minute before and as the target is met.
+    fn crossing_the_target() -> (TodayPage, TodayPage) {
+        let day = |end: &str| {
+            Day::at("2026-01-05T13:00:00Z")
+                .aiming(4)
+                .deep_block("mon", "2026-01-05T09:00:00Z", end, true)
+                .page()
+        };
+        (day("2026-01-05T12:59:00Z"), day("2026-01-05T13:00:00Z"))
+    }
+
+    #[test]
+    fn meeting_the_daily_target_lights_the_bar_once() {
+        let (before, after) = crossing_the_target();
+        assert!(!before.graph.today.met && after.graph.today.met);
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&before, start, false);
+        assert_eq!(motion.ignition(start), None);
+        motion.see(&after, start, false);
+        assert_eq!(motion.ignition(start + ms(300)), Some(ms(300)));
+        assert!(motion.moving(start + ms(300)));
+
+        let over = start + TodayMotion::IGNITION;
+        motion.see(&after, over, false);
+        assert_eq!(motion.ignition(over), None, "once, then still");
+        assert!(!motion.moving(over));
+
+        // Arriving on a met day, or with reduce motion, it is simply lit.
+        let mut arrived = TodayMotion::default();
+        arrived.see(&after, start, false);
+        assert_eq!(arrived.ignition(start), None);
+        let mut reduced = TodayMotion::default();
+        reduced.see(&before, start, true);
+        reduced.see(&after, start, true);
+        assert_eq!(reduced.ignition(start), None);
     }
 
     #[test]

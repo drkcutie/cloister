@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep Hours graph: round 2, tally</title>
+<style>
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "EB Garamond"; src: url("../../../desktop/crates/cloister-app/assets/fonts/EBGaramond-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Source Sans 3"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceSans3-Semibold.ttf"); font-weight: 600; }
+@font-face { font-family: "Source Code Pro"; src: url("../../../desktop/crates/cloister-app/assets/fonts/SourceCodePro-Medium.ttf"); font-weight: 500; }
+
+:root {
+  --ground: #F4EEE4; --surface: #FCF9F4; --sunk: #EADFCF; --line: #DCCFBD;
+  --ink: #022634; --ink-2: #3B5961; --ink-3: #4A646B;
+  --brass: #8C5222; --brass-tint: #F1E2CC; --gold: #C9932F; --on-deep: #FCF9F4;
+  --d1: #CFE6E0; --d2: #5AAA95; --d3: #087F8C; --d4: #095256; --d5: #063B3E;
+  --serif: "EB Garamond", Georgia, serif;
+  --sans: "Source Sans 3", system-ui, sans-serif;
+  --mono: "Source Code Pro", ui-monospace, monospace;
+  --lift: 0 1px 2px rgb(2 38 52 / .04), 0 8px 24px rgb(2 38 52 / .06);
+  --out-expo: cubic-bezier(.16, 1, .3, 1);
+}
+:root.night {
+  --ground: #071A1B; --surface: #0C2426; --sunk: #113032; --line: #1C4346;
+  --ink: #E4EFEC; --ink-2: #A7C2BC; --ink-3: #A7C2BC;
+  --brass: #E8C66A; --brass-tint: #1C4346; --gold: #E8C66A; --on-deep: #0C2426;
+  --d1: #16393B; --d2: #2F7F70; --d3: #3FA3A8; --d4: #7CC6BA; --d5: #BFE3DA;
+  --lift: 0 1px 2px rgb(0 0 0 / .2), 0 8px 24px rgb(0 0 0 / .25);
+}
+* { box-sizing: border-box; }
+html { background: var(--ground); color: var(--ink); font: 400 16px/24px var(--sans); }
+::selection { background: var(--d1); color: var(--ink); }
+body { margin: 0; padding: 40px 48px 80px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--d3); outline-offset: 3px; border-radius: 4px; }
+
+header.page { display: flex; align-items: end; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; max-width: 1440px; margin: 0 auto 32px; }
+header.page h1 { font: 500 34px/38px var(--serif); margin: 0 0 6px; }
+header.page p { margin: 0; color: var(--ink-2); max-width: 64ch; }
+header.page a { color: var(--ink-2); text-underline-offset: 3px; }
+.controls { display: flex; flex-direction: column; gap: 12px; align-items: flex-end; font-size: 14px; color: var(--ink-2); }
+.controls .row { display: flex; gap: 20px; align-items: center; }
+.controls button { padding: 4px 0; border-bottom: 1px solid transparent; }
+.controls button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+.scrub { display: flex; align-items: center; gap: 12px; }
+.scrub output { font: 500 13px/20px var(--mono); color: var(--ink); min-width: 56px; }
+input[type=range] { accent-color: var(--d4); width: 220px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 32px; max-width: 1440px; margin: 0 auto; align-items: start; }
+.concept > h2 { font: 600 14px/20px var(--sans); margin: 0 0 2px; }
+.concept > p { font-size: 14px; line-height: 20px; color: var(--ink-2); margin: 0 0 12px; max-width: 52ch; min-height: 60px; }
+.tile { background: var(--surface); border-radius: 20px; box-shadow: var(--lift); padding: 28px 28px 20px; height: 880px; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---- Today ---- */
+.today { flex: 1 1 auto; display: flex; flex-direction: column; position: relative; border-radius: 14px; margin: -8px -8px 0; padding: 8px 8px 0; transition: background-color .6s var(--out-expo); }
+.today-head { display: flex; justify-content: space-between; align-items: baseline; }
+.today-head h3 { font: 500 26px/32px var(--serif); margin: 0; }
+.today-head .info { width: 18px; height: 18px; color: var(--ink-3); }
+.today .stage { flex: 1; display: flex; align-items: center; min-height: 0; }
+.today .stage svg { display: block; overflow: visible; }
+.today .sum { display: flex; align-items: baseline; gap: 12px; }
+.today .sum .figure { font: 500 44px/48px var(--mono); font-variant-numeric: tabular-nums; }
+.today .sum .unit { font: 600 18px/26px var(--sans); color: var(--ink-2); }
+.today .note { font: 400 17px/24px var(--serif); font-style: italic; color: var(--ink-2); margin: 4px 0 20px; min-height: 24px; }
+.today .note.full { color: var(--brass); }
+.today .live { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.today .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--d3); }
+
+.nib { animation: nib 1.6s ease-in-out infinite; }
+@keyframes nib { 50% { opacity: .35; } }
+
+/* ---- History ---- */
+.history { flex: 0 0 auto; border-top: 1px solid var(--line); padding-top: 14px; }
+.tabs { display: flex; gap: 22px; margin-bottom: 10px; align-items: baseline; }
+.tabs button { padding: 0 0 6px; font: 500 14px/20px var(--sans); color: var(--ink-3); position: relative; }
+.tabs button[aria-selected="true"] { color: var(--ink); }
+.tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--d4); border-radius: 2px; }
+.tabs button:hover { color: var(--ink); }
+.tabs .total { margin-left: auto; font: 500 13px/20px var(--mono); color: var(--ink-2); }
+.tabs .total span { font-family: var(--sans); color: var(--ink-3); }
+.t-row { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; min-height: 22px; }
+.t-row .k { font: 500 11px/14px var(--mono); color: var(--ink-3); }
+.t-row .v { font: 500 11px/14px var(--mono); color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: right; min-width: 32px; }
+.t-row.today .k { color: var(--brass); }
+.t-row.future { opacity: .45; }
+.t-row svg { display: block; overflow: visible; }
+.t-row .m { display: flex; align-items: center; }
+.t-row:hover .k { color: var(--ink); }
+.slot { display: inline-flex; width: 38px; height: 20px; align-items: center; }
+.slot svg { overflow: visible; }
+.readout { padding-top: 10px; font-size: 13px; line-height: 20px; color: var(--ink-3); min-height: 30px; }
+.readout b { color: var(--ink); font-weight: 500; }
+
+/* ---- Full-day treatments, with one arrival moment each ---- */
+.band { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.arrive .band { animation: draw .7s var(--out-expo) both; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+.gilt-wash { background: color-mix(in srgb, var(--brass-tint) 70%, transparent); }
+.arrive .gild { animation: gild .9s var(--out-expo) both; }
+@keyframes gild { from { stroke: var(--d4); } }
+.seal { transform-box: fill-box; transform-origin: center; }
+.arrive .seal { animation: stamp .45s var(--out-expo) both; }
+@keyframes stamp { from { transform: scale(1.6) rotate(-14deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .nib, .arrive .band, .arrive .gild, .arrive .seal { animation: none; }
+}
+</style>
+</head>
+<body>
+<header class="page">
+  <div>
+    <h1>Tally, round 2</h1>
+    <p>Today now takes most of the tile, with the week, month or year in tally marks underneath. Each tile tries a different look for a full day of four Deep Hours. Drag the slider to change today's hours and watch the fourth stroke land. <a href="round-1.html">Round 1</a> · <a href="round-3.html">Round 3</a> · <a href="round-4.html">Round 4</a> · <a href="round-5.html">Round 5</a> · <a href="index.html">Round 6</a></p>
+  </div>
+  <div class="controls">
+    <div class="scrub"><label for="today-min">Today so far</label><input id="today-min" type="range" min="0" max="390" step="15" value="105"><output id="today-out">1h 45m</output></div>
+    <div class="row" role="group" aria-label="Preview">
+      <button id="btn-sample" aria-pressed="true">Sample hours</button>
+      <button id="btn-empty" aria-pressed="false">No hours yet</button>
+      <button id="btn-night" aria-pressed="false">Night</button>
+    </div>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<script>
+// ---------- Data ----------
+const TODAY = new Date(2026, 11, 3);
+const TARGET = 15, FULL = 240;
+const DAY_NAMES = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAY_LONG = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_LONG = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const params = new URLSearchParams(location.search);
+let EMPTY = params.has("empty");
+let TODAY_MIN = params.has("t") ? +params.get("t") : 105;
+
+function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const isRest = d => d.getDay() === 0 || d.getDay() === 6;
+const minutesByDay = new Map();
+(() => {
+  const r = rng(11);
+  for (let d = new Date(2026, 0, 1); d.getFullYear() === 2026; d = addDays(d, 1)) {
+    let m = 0;
+    if (d <= TODAY) {
+      if (isRest(d)) m = r() < 0.15 ? Math.round(r() * 4) * 15 + 30 : 0;
+      else if (r() < 0.08) m = 0;
+      else m = Math.round((70 + r() * 220) / 15) * 15;
+    }
+    minutesByDay.set(d.toDateString(), m);
+  }
+  minutesByDay.set(new Date(2026, 10, 30).toDateString(), 165);
+  minutesByDay.set(new Date(2026, 11, 1).toDateString(), 255);
+  minutesByDay.set(new Date(2026, 11, 2).toDateString(), 0);
+})();
+const minutes = d => sameDay(d, TODAY) ? (EMPTY ? 0 : TODAY_MIN) : EMPTY ? 0 : (minutesByDay.get(d.toDateString()) || 0);
+const isFuture = d => d > TODAY && !sameDay(d, TODAY);
+function fig(min) { const t = Math.round(min / 6); return t % 10 === 0 ? String(t / 10) : (t / 10).toFixed(1); }
+function hm(min) { const h = Math.floor(min / 60), m = min % 60; return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`; }
+const dayText = d => `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+function dayHover(d) {
+  if (isFuture(d)) return `${dayText(d)} · still to come`;
+  const m = minutes(d);
+  if (isRest(d) && !m) return `${dayText(d)} · Rest Day`;
+  return `${dayText(d)} · <b>${fig(m)} Deep Hours</b>${m >= FULL ? " · a full day" : ""}${isRest(d) ? " · Rest Day" : ""}`;
+}
+
+// ---------- Drawing ----------
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent && parent.appendChild(e); return e; }
+function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const jit = k => (((k * 37 + 11) % 9) - 4) / 4;   // -1..1, deterministic
+
+/**
+ * Draw one day's (or one total's) tally.
+ * o: { x, y, h, gap, groupGap, sw, mins, style, full, live, ghostTo, color }
+ * Returns the drawn width.
+ */
+function tally(svg, o) {
+  const whole = Math.floor(o.mins / 60), rem = o.mins % 60;
+  const g = svgEl("g", {}, svg);
+  const groupW = 4 * o.gap + o.groupGap;
+  const pos = k => { const grp = Math.floor(k / 5), j = k % 5; return { grp, j, x0: o.x + grp * groupW }; };
+  const fullDay = o.full && o.mins >= FULL;
+  const color = k => (fullDay && o.style === "gilt" && k < 5 && (k < 4)) ? "var(--gold)" : (o.color || "var(--d4)");
+  const vert = (k, frac, attrs) => {
+    const { j, x0 } = pos(k); const x = x0 + j * o.gap; const a = jit(k) * o.h * .025, b = jit(k + 3) * o.h * .03;
+    const y0 = o.y + Math.abs(a), y1 = o.y + o.h * frac;
+    return svgEl("path", Object.assign({ d: `M${x + a} ${y0} Q${x + b} ${(y0 + y1) / 2} ${x - a * .6} ${y1}`, fill: "none", "stroke-width": o.sw, "stroke-linecap": "round" }, attrs), g);
+  };
+  // ghost guides up to the full day
+  if (o.ghostTo) for (let k = whole + (rem ? 1 : 0); k < o.ghostTo; k++) {
+    if (k % 5 === 4) continue;
+    vert(k, 1, { stroke: "var(--line)", "stroke-dasharray": `${o.sw * .2} ${o.sw * 2.2}`, "stroke-width": o.sw * .55 });
+  }
+  for (let k = 0; k < whole; k++) {
+    const { j, x0 } = pos(k);
+    if (j < 4) { const p = vert(k, 1, { stroke: color(k) }); if (fullDay && o.style === "gilt" && k < 4) p.classList.add("gild"); }
+    else svgEl("path", { d: `M${x0 - o.gap * .5} ${o.y + o.h * .78} Q${x0 + 1.5 * o.gap} ${o.y + o.h * .52 + jit(k) * 2} ${x0 + 3.5 * o.gap} ${o.y + o.h * .2}`, fill: "none", stroke: fullDay && o.style !== "gilt" && k === 4 ? "var(--d4)" : "var(--brass)", "stroke-width": o.sw, "stroke-linecap": "round" }, g);
+  }
+  // the hour still being written
+  if (rem) {
+    if (o.live) {
+      const { j, x0 } = pos(whole), frac = rem / 60;
+      if (j < 4) { vert(whole, frac, { stroke: "var(--d3)" }); svgEl("circle", { class: "nib", cx: x0 + j * o.gap, cy: o.y + o.h * frac, r: o.sw * .8, fill: "var(--d3)" }, g); }
+      else { const x1 = x0 - o.gap * .5, y1 = o.y + o.h * .78, x2 = x1 + (4 * o.gap) * frac, y2 = y1 - (o.h * .58) * frac;
+        svgEl("path", { d: `M${x1} ${y1} L${x2} ${y2}`, stroke: "var(--d3)", "stroke-width": o.sw, "stroke-linecap": "round" }, g);
+        svgEl("circle", { class: "nib", cx: x2, cy: y2, r: o.sw * .8, fill: "var(--d3)" }, g); }
+    } else if (rem >= 30) {
+      const { j, x0 } = pos(whole);
+      if (j < 4) { const x = x0 + j * o.gap; svgEl("path", { d: `M${x} ${o.y + o.h * .5} L${x} ${o.y + o.h}`, stroke: o.color || "var(--d4)", "stroke-width": o.sw, "stroke-linecap": "round" }, g); }
+    }
+  }
+  // the full-day mark
+  if (fullDay) {
+    const x0 = o.x, x3 = o.x + 3 * o.gap;
+    if (o.style === "sheaf") {
+      const y = o.y + o.h * .6, pad = o.gap * .6;
+      svgEl("path", { class: "band", pathLength: 1, d: `M${x0 - pad} ${y + o.h * .05} Q${(x0 + x3) / 2} ${y - o.h * .06} ${x3 + pad} ${y + o.h * .02}`, fill: "none", stroke: "var(--brass)", "stroke-width": o.sw * 1.25, "stroke-linecap": "round" }, g);
+      if (o.big) { // the knot's two loose ends
+        svgEl("path", { class: "band", pathLength: 1, d: `M${x3 + pad} ${y + o.h * .02} q${o.gap * .5} ${o.h * .06} ${o.gap * .2} ${o.h * .16}`, fill: "none", stroke: "var(--brass)", "stroke-width": o.sw * .7, "stroke-linecap": "round", style: "animation-delay:.35s" }, g);
+        svgEl("path", { class: "band", pathLength: 1, d: `M${x3 + pad} ${y + o.h * .02} q${o.gap * .8} ${o.h * .01} ${o.gap * .9} ${o.h * .1}`, fill: "none", stroke: "var(--brass)", "stroke-width": o.sw * .7, "stroke-linecap": "round", style: "animation-delay:.4s" }, g);
+      }
+    }
+    if (o.style === "seal") {
+      const r = o.big ? o.h * .2 : 4.2, cx = o.big ? x3 + o.gap * 1.15 : x3 + o.gap + 3, cy = o.big ? o.y - r * .15 : o.y + o.h * .15;
+      const sg = svgEl("g", { class: "seal" }, g);
+      if (o.big) {
+        // a wax seal: scalloped edge, then an inner ring and IV
+        const n = 28; let d = "";
+        for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, rr = r * (i % 2 ? 1 : .94) * (1 + jit(i) * .025); d += `${i ? "L" : "M"}${cx + rr * Math.cos(a)} ${cy + rr * Math.sin(a)}`; }
+        svgEl("path", { d: d + "Z", fill: "var(--brass)", transform: `rotate(-8 ${cx} ${cy})` }, sg);
+        svgEl("circle", { cx, cy, r: r * .68, fill: "none", stroke: "var(--on-deep)", "stroke-opacity": .55, "stroke-width": 1 }, sg);
+        const t = svgEl("text", { x: cx, y: cy + r * .22, "text-anchor": "middle", "font-size": r * .62, fill: "var(--on-deep)", style: "font-family:var(--serif);font-weight:500", transform: `rotate(-8 ${cx} ${cy})` }, sg); t.textContent = "IV";
+      } else svgEl("circle", { cx, cy, r, fill: "var(--brass)" }, sg);
+    }
+  }
+  const groups = Math.ceil((whole + (rem ? 1 : 0)) / 5);
+  return Math.max(groups * groupW - o.groupGap, 0);
+}
+
+const INFO = '<svg class="info" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v4.5" stroke-linecap="round"/><circle cx="10" cy="6.4" r=".6" fill="currentColor" stroke="none"/></svg>';
+
+// ---------- Tile ----------
+const STYLES = [
+  { id: "sheaf", title: "A · The sheaf", blurb: "At four hours the strokes are tied with a brass band, like a sheaf bound at the end of a harvest day. The band draws itself across once, then stays." },
+  { id: "gilt", title: "B · Gilt", blurb: "At four hours the strokes turn from ink to gold and Today takes a faint gilded wash, like the gold leaf in an illuminated manuscript. Quiet, but you notice it." },
+  { id: "seal", title: "C · The seal", blurb: "At four hours a brass wax seal marked IV is pressed onto the bundle. Stamped once, then stays. In the history, a full day gets a small brass dot." },
+];
+
+const state = {};
+function renderTile(tile, style, st) {
+  tile.innerHTML = "";
+  const m = EMPTY ? 0 : TODAY_MIN, full = m >= FULL;
+  const arrive = full && st.prevMin < FULL && st.prevMin !== undefined;
+  st.prevMin = m;
+
+  // Today
+  const today = h(`<section class="today${style.id === "gilt" && full ? " gilt-wash" : ""}${arrive ? " arrive" : ""}">
+    <div class="today-head"><h3>${DAY_LONG[TODAY.getDay()]} ${TODAY.getDate()} ${MONTHS_LONG[TODAY.getMonth()]}</h3>${INFO}</div>
+    <div class="stage"></div>
+    <div class="sum"><span class="figure">${m ? hm(m) : "0h"}</span><span class="unit">of deep work today</span></div>
+    <div class="live"><i></i>In a Deep Session since 14:10</div>
+    <p class="note${full ? " full" : ""}">${!m ? "No strokes yet today. The first one goes here." : full ? (m >= 300 ? "A full day, and then some." : "Four Deep Hours. That's a full day.") : `${hm(60 - (m % 60))} until the next stroke.`}</p>
+  </section>`);
+  if (!m) today.querySelector(".live").remove();
+  const stage = today.querySelector(".stage");
+  const H = 210, gap = 34, sw = 7;
+  const svg = svgEl("svg", { width: 380, height: H + 60, viewBox: `-14 -44 380 ${H + 60}`, "aria-label": `${hm(m)} of deep work today` });
+  tally(svg, { x: 10, y: 0, h: H, gap, groupGap: 44, sw, mins: m, style: style.id, full: true, live: !EMPTY, ghostTo: 4, big: true });
+  stage.append(svg);
+  tile.append(today);
+
+  // History
+  const hist = h(`<section class="history"></section>`);
+  const v = history(st.period);
+  hist.append(h(`<div class="tabs" role="tablist">${["week","month","year"].map(p => `<button role="tab" data-p="${p}" aria-selected="${p === st.period}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}<span class="total">${fig(v.total)} <span>${v.label}</span></span></div>`));
+  const list = h(`<div></div>`);
+  v.rows.forEach(r => {
+    const row = h(`<div class="t-row${r.today ? " today" : ""}${r.future ? " future" : ""}" ${r.hover ? `data-hover="${r.hover.replace(/"/g, "&quot;")}"` : ""}><span class="k">${r.label}</span><span class="m"></span><span class="v">${r.future ? "" : fig(r.mins)}</span></div>`);
+    const cell = row.querySelector(".m");
+    // squeeze the year's long rows so the longest month still fits beside its figure
+    const maxGroups = Math.max(1, ...v.rows.map(x => Math.ceil(x.mins / 300)));
+    const unit = Math.min(1, 280 / (maxGroups * (4 * 4.6 + 7)));
+    const small = { y: 2, h: 15, gap: 4.6 * unit, groupGap: 7 * unit, sw: 1.7, style: style.id };
+    if (r.days) { // month: a week per row, one cluster per day
+      r.days.forEach(d => {
+        const slot = h(`<span class="slot" data-hover="${d ? dayHover(d).replace(/"/g, "&quot;") : ""}"></span>`);
+        if (d) {
+          const s = svgEl("svg", { width: 36, height: 20 });
+          const mm = isFuture(d) ? 0 : minutes(d);
+          if (isFuture(d)) svgEl("circle", { cx: 2, cy: 10, r: 1, fill: "var(--line)" }, s);
+          else if (!mm) svgEl("circle", { cx: 2, cy: 10, r: 1.4, fill: isRest(d) ? "var(--d2)" : "var(--line)" }, s);
+          else tally(s, Object.assign({ x: 2, mins: mm, full: true }, small));
+          if (sameDay(d, TODAY)) svgEl("line", { x1: 0, x2: 24, y1: 21, y2: 21, stroke: "var(--brass)", "stroke-width": 1.5, "stroke-linecap": "round" }, s);
+          slot.append(s);
+        }
+        cell.append(slot);
+      });
+    } else {
+      const s = svgEl("svg", { width: 300, height: 20 });
+      if (r.future) svgEl("line", { x1: 0, y1: 10, x2: 14, y2: 10, stroke: "var(--line)", "stroke-width": 1.5, "stroke-linecap": "round" }, s);
+      else if (!r.mins) svgEl("circle", { cx: 2, cy: 10, r: 1.4, fill: r.rest ? "var(--d2)" : "var(--line)" }, s);
+      else tally(s, Object.assign({ x: 2, mins: r.mins, full: r.perDay }, small));
+      cell.append(s);
+    }
+    list.append(row);
+  });
+  hist.append(list);
+  const ro = h(`<div class="readout" aria-live="polite">${st.period === "year" ? "Hover a month" : "Hover a day"} to read it.</div>`);
+  hist.append(ro);
+  tile.append(hist);
+  tile.onmouseover = e => { const t = e.target.closest("[data-hover]"); if (t && t.dataset.hover) ro.innerHTML = t.dataset.hover; };
+  hist.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { st.period = b.dataset.p; renderTile(tile, style, st); });
+}
+
+function history(period) {
+  if (period === "week") {
+    const monday = addDays(TODAY, -((TODAY.getDay() + 6) % 7));
+    const rows = [...Array(7)].map((_, i) => { const d = addDays(monday, i); return { label: DAY_NAMES[d.getDay()], mins: isFuture(d) ? 0 : minutes(d), future: isFuture(d), today: sameDay(d, TODAY), rest: isRest(d), perDay: true, hover: dayHover(d) }; });
+    return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: `of ${TARGET} this week` };
+  }
+  if (period === "month") {
+    const first = new Date(2026, 11, 1), lead = (first.getDay() + 6) % 7, days = [];
+    for (let i = 0; i < lead; i++) days.push(null);
+    for (let d = first; d.getMonth() === 11; d = addDays(d, 1)) days.push(d);
+    const rows = [];
+    for (let i = 0; i < days.length; i += 7) {
+      const wk = days.slice(i, i + 7); while (wk.length < 7) wk.push(null);
+      const real = wk.filter(Boolean), mins = real.reduce((s, d) => s + (isFuture(d) ? 0 : minutes(d)), 0);
+      rows.push({ label: String(real[0].getDate()), days: wk, mins, future: real.every(isFuture), today: real.some(d => sameDay(d, TODAY)) });
+    }
+    return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: "in December" };
+  }
+  const rows = MONTHS.map((n, mi) => {
+    let mins = 0, fulls = 0;
+    for (let d = new Date(2026, mi, 1); d.getMonth() === mi; d = addDays(d, 1)) if (!isFuture(d)) { const m = minutes(d); mins += m; if (m >= FULL) fulls++; }
+    const future = mi > TODAY.getMonth();
+    return { label: n, mins, future, today: mi === TODAY.getMonth(), perDay: false,
+      hover: future ? `${MONTHS_LONG[mi]} · still to come` : `${MONTHS_LONG[mi]} · <b>${fig(mins)} Deep Hours</b> · ${fulls} full day${fulls === 1 ? "" : "s"}` };
+  });
+  return { rows, total: rows.reduce((s, r) => s + r.mins, 0), label: "in 2026" };
+}
+
+// ---------- Mount ----------
+const grid = document.getElementById("grid");
+const tiles = STYLES.map(style => {
+  const sec = h(`<section class="concept"><h2>${style.title}</h2><p>${style.blurb}</p><div class="tile"></div></section>`);
+  grid.append(sec);
+  const st = { period: params.get("p") || "week" };
+  const tile = sec.querySelector(".tile");
+  renderTile(tile, style, st);
+  return () => renderTile(tile, style, st);
+});
+const redraw = () => tiles.forEach(f => f());
+const slider = document.getElementById("today-min"), out = document.getElementById("today-out");
+slider.value = TODAY_MIN; out.textContent = hm(TODAY_MIN) || "0m";
+slider.oninput = () => { TODAY_MIN = +slider.value; out.textContent = TODAY_MIN ? hm(TODAY_MIN) : "0m"; redraw(); };
+const bs = document.getElementById("btn-sample"), be = document.getElementById("btn-empty"), bn = document.getElementById("btn-night");
+const setEmpty = on => { EMPTY = on; be.setAttribute("aria-pressed", String(on)); bs.setAttribute("aria-pressed", String(!on)); slider.disabled = on; };
+setEmpty(EMPTY);
+bs.onclick = () => { setEmpty(false); redraw(); };
+be.onclick = () => { setEmpty(true); redraw(); };
+bn.onclick = () => { const on = document.documentElement.classList.toggle("night"); bn.setAttribute("aria-pressed", String(on)); };
+</script>
+</body>
+</html>

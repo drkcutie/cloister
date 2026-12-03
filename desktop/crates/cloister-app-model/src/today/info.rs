@@ -26,8 +26,9 @@ impl Info {
                  Your weekly target is set in the Weekly Review."
             }
             Info::Graph => {
-                "Each square is a day. The darker it is, the more Deep Hours you did. \
-                 Outlined squares are Rest Days."
+                "Today measures your Deep Hours against your Daily Target, set in Settings. \
+                 Week, Month and Year count them in tally marks, one for each hour; a brass dot \
+                 marks a day that met your target."
             }
             Info::Streak => "Workdays in a row you kept your own plan. Rest Days never break it.",
             Info::LooseEnds => {

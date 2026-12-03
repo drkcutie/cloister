@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +24,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.cloister.core.DeepHoursGraph
 import dev.cloister.core.Review
 import dev.cloister.core.State
 import dev.cloister.core.WeekSummary
 import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -153,7 +156,7 @@ private fun RecordRow(tag: String, detail: String) {
     }
 }
 
-/** The scoreboard screen: this week's Deep Hours well, per-day bars, depth trend and records. */
+/** The scoreboard screen: the Deep Hours tile (Today, Week, Month, Year), depth trend and records. */
 @Composable
 fun ScoreboardScreen(state: State, now: Instant) {
     val c = LocalColors.current
@@ -164,13 +167,13 @@ fun ScoreboardScreen(state: State, now: Instant) {
             "Week of ${DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()).format(summary.weekStart)}",
             style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() },
         )
-        DeepHoursWell(summary.deepMinutes, summary.targetHours)
+        val dailyTarget by dev.cloister.app.CloisterApp.instance.dailyTargetHours.collectAsState()
+        val tile = remember(state, now.epochSecond / 60, dailyTarget) {
+            DeepHoursGraph.tile(state, now, dailyTarget, ZoneId.systemDefault())
+        }
+        DeepHoursTile(tile)
         if (summary.nextWeekTargetHours != summary.targetHours && summary.nextWeekTargetHours != null) {
             Notice("Next week's target: ${summary.nextWeekTargetHours} Deep Hours.")
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Eyebrow("By day", c.ink2)
-            DayBars(summary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Eyebrow("Depth trend", c.ink2)
