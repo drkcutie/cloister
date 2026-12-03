@@ -1,9 +1,13 @@
+mod biscuit;
 mod graph;
 mod info;
 mod loose_ends;
 mod page;
 mod up_next;
 
+pub use biscuit::{
+    BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, BISCUIT_CALMS_WITHIN,
+};
 pub use graph::{CloisterGlance, GraphCell, GraphPeriod, GraphTile, GraphView, Shade, StreakLine};
 pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
@@ -221,6 +225,13 @@ impl<E: Enforcer> Today<E> {
                 None => "No Workday is set.".into(),
             },
         })
+    }
+
+    /// Whether a Block was begun since `since` (a Quit-Social Block isn't a Begin).
+    fn begun_since(&self, since: DateTime<Utc>) -> bool {
+        self.blocks
+            .iter()
+            .any(|b| !b.quit_social && b.starts_at >= since)
     }
 
     fn deep_hours_since(&self, since: DateTime<Utc>) -> Duration {

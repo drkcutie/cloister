@@ -540,6 +540,199 @@ fn deep_hours_today_count_from_the_start_of_the_local_day() {
     assert_eq!(view.deep_hours_this_week, Duration::minutes(60));
 }
 
+// Biscuit's tile (#62, doc 59 R7, doc 56's states): a body double with one line in their voice.
+
+use cloister_app_model::{BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitVoice, CatArt};
+
+#[test]
+fn on_a_quiet_workday_biscuit_is_idle_and_ready_when_you_are() {
+    let biscuit = Day::at("2026-01-05T10:00:00Z").page().biscuit;
+    assert_eq!(biscuit.name, "Biscuit");
+    assert_eq!(biscuit.mood, BiscuitMood::Idle);
+    assert_eq!(biscuit.art, CatArt::Idle);
+    assert_eq!(biscuit.line, "Ready when you are.");
+}
+
+#[test]
+fn biscuit_names_the_next_deep_slot_and_how_long_until_it() {
+    let day = Day::at("2026-01-05T10:00:00Z").plan(
+        "2026-01-04T20:00:00Z",
+        "2026-01-05",
+        &[
+            ("09:00", "10:30", "Email", false),
+            ("11:42", "13:00", "Methods section", true),
+        ],
+    );
+    let biscuit = day.page().biscuit;
+    assert_eq!(biscuit.mood, BiscuitMood::Idle);
+    assert_eq!(biscuit.line, "Methods section in 1h 42m.");
+}
+
+#[test]
+fn biscuit_perks_up_while_begin_is_hovered_and_settles_after() {
+    let idle = Day::at("2026-01-05T10:00:00Z")
+        .plan(
+            "2026-01-04T20:00:00Z",
+            "2026-01-05",
+            &[("11:42", "13:00", "Methods section", true)],
+        )
+        .page()
+        .biscuit;
+    let perked = idle.begin_hovered(true);
+    assert_eq!(perked.mood, BiscuitMood::Perk);
+    assert_eq!(perked.line, "Ready when you are.");
+    assert_eq!(idle.begin_hovered(false), idle);
+}
+
+/// The account with your Dachshund as the backend last said: `pose` is `Away` when your
+/// latest Receipt is Fell Off.
+fn with_dog(name: Option<&str>, pose: cloister_sync::Pose) -> AccountStatus {
+    AccountStatus {
+        online: Some(true),
+        streak: None,
+        cat: cloister_sync::Cat {
+            name: name.map(str::to_string),
+            pose,
+        },
+        ..Default::default()
+    }
+}
+
+#[test]
+fn biscuit_goes_by_the_name_you_gave_them() {
+    let page = Day::at("2026-01-05T10:00:00Z")
+        .page_with(with_dog(Some("Pretzel"), cloister_sync::Pose::Idle));
+    assert_eq!(page.biscuit.name, "Pretzel");
+}
+
+#[test]
+fn after_a_fell_off_day_biscuit_misses_you_until_the_next_begin() {
+    let missed = Day::at("2026-01-05T10:00:00Z")
+        .page_with(with_dog(None, cloister_sync::Pose::Away))
+        .biscuit;
+    assert_eq!(missed.mood, BiscuitMood::MissingYou);
+    assert_eq!(missed.line, "I missed you yesterday. Today's fresh.");
+
+    let back = Day::at("2026-01-05T10:00:00Z")
+        .deep_block("back", "2026-01-05T09:00:00Z", "2026-01-05T09:45:00Z", true)
+        .page_with(with_dog(None, cloister_sync::Pose::Away))
+        .biscuit;
+    assert_eq!(back.mood, BiscuitMood::Idle);
+}
+
+#[test]
+fn after_the_shutdown_ritual_biscuit_curls_up_until_workday_start() {
+    let evening = Day::at("2026-01-05T17:30:00Z");
+    let before = evening.page().biscuit;
+    assert_eq!(before.mood, BiscuitMood::Idle);
+    assert_eq!(before.line, "Time to wind down.");
+    // Begin isn't offered after Shutdown Time: hovering changes nothing.
+    assert_eq!(before.begin_hovered(true), before);
+
+    let done = evening
+        .plan(
+            "2026-01-05T17:05:00Z",
+            "2026-01-06",
+            &[
+                ("09:00", "12:00", "Write the results", true),
+                ("12:00", "17:00", "Meetings and email", false),
+            ],
+        )
+        .sent(
+            "2026-01-05T17:10:00Z",
+            Command::CaptureLooseEnd {
+                loose_end_id: "le-1".into(),
+                text: "Reply to Ana".into(),
+            },
+        )
+        .sent(
+            "2026-01-05T17:20:00Z",
+            Command::CompleteRitual {
+                typed: cloister_core::SHUTDOWN_COMPLETE.into(),
+                weekly_target: None,
+            },
+        );
+    let curled = done
+        .page_with(with_dog(None, cloister_sync::Pose::Away))
+        .biscuit;
+    assert_eq!(curled.mood, BiscuitMood::CurledUp);
+    assert_eq!(curled.art, CatArt::CurledUp);
+    assert_eq!(curled.line, "Night. See you at 9:00 AM.");
+}
+
+#[test]
+fn on_a_rest_day_biscuit_has_the_day_off_too() {
+    let biscuit = Day::at("2026-01-10T12:00:00Z")
+        .page_with(with_dog(None, cloister_sync::Pose::Away))
+        .biscuit;
+    assert_eq!(biscuit.mood, BiscuitMood::RestDay);
+    assert_eq!(biscuit.line, "Day off. Enjoy it.");
+}
+
+#[test]
+fn biscuits_line_is_rewritten_only_when_their_state_changes_never_on_a_timer() {
+    let at = |now: &str| {
+        Day::at(now)
+            .plan(
+                "2026-01-04T20:00:00Z",
+                "2026-01-05",
+                &[
+                    ("11:42", "13:00", "Methods section", true),
+                    ("14:00", "15:00", "Figures", true),
+                ],
+            )
+            .page()
+            .biscuit
+    };
+    let mut voice = BiscuitVoice::default();
+    assert_eq!(
+        voice.say(&at("2026-01-05T10:00:00Z")),
+        "Methods section in 1h 42m."
+    );
+    // Half an hour on, the same state: the same line.
+    assert_eq!(
+        voice.say(&at("2026-01-05T10:30:00Z")),
+        "Methods section in 1h 42m."
+    );
+    // Hovering Begin is a change of state, and so is leaving it.
+    assert_eq!(
+        voice.say(&at("2026-01-05T10:31:00Z").begin_hovered(true)),
+        "Ready when you are."
+    );
+    assert_eq!(
+        voice.say(&at("2026-01-05T10:32:00Z")),
+        "Methods section in 1h 10m."
+    );
+    // The next deep Slot is another one: a new line.
+    assert_eq!(voice.say(&at("2026-01-05T12:00:00Z")), "Figures in 2h 00m.");
+}
+
+#[test]
+fn clicking_biscuit_gets_a_wiggle_and_nothing_else_and_repeats_get_calmer() {
+    use std::time::{Duration as Wait, Instant};
+    let day = Day::at("2026-01-05T10:00:00Z");
+    let before = day.page();
+    let mut clicks = BiscuitClicks::default();
+    let start = Instant::now();
+    let click = |clicks: &mut BiscuitClicks, after: u64| {
+        clicks.click(start + Wait::from_millis(after), false)
+    };
+
+    assert_eq!(click(&mut clicks, 0), Some(BiscuitClick::Wiggle));
+    // Again within a few seconds: calmer each time, then it stays calm.
+    assert_eq!(click(&mut clicks, 1_000), Some(BiscuitClick::TailWag));
+    assert_eq!(click(&mut clicks, 2_500), Some(BiscuitClick::EarFlick));
+    assert_eq!(click(&mut clicks, 5_000), Some(BiscuitClick::EarFlick));
+    // Left alone for a while, the next click gets the full wiggle again.
+    assert_eq!(click(&mut clicks, 10_000), Some(BiscuitClick::Wiggle));
+
+    // Under reduce-motion: a still pose, whatever you click.
+    assert_eq!(clicks.click(start + Wait::from_secs(30), true), None);
+
+    // No reward: nothing on Today changes, and nothing is sent to the account.
+    assert_eq!(day.page(), before);
+}
+
 /// The open Loose Ends tonight's Shutdown Ritual shows, at 17:00.
 fn in_tonights_ritual(day: &mut Day) -> Vec<String> {
     let earlier = day.account.now;

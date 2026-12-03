@@ -13,6 +13,9 @@ use cloister_core::{
 };
 
 use super::graph::graph_tile;
+use cloister_sync::{Cat, Pose};
+
+use super::biscuit::{biscuit, BiscuitDay, BiscuitTile, NextDeep};
 use super::up_next::up_next;
 use super::{GraphTile, Info, LooseEndsTile, Today, UpNext, View, WorkdayEnded};
 use cloister_sync::CloisterView;
@@ -24,13 +27,15 @@ use crate::notice::Notice;
 use crate::scoreboard::deep_hours_figure;
 
 /// What Today needs from the account besides its state: whether this Device is online (None
-/// when not signed in), your Streak, when the backend has said (None when unknown), and the
-/// cloister view as last read (None when not read or not signed in).
+/// when not signed in), your Streak, when the backend has said (None when unknown), the
+/// cloister view as last read (None when not read or not signed in), and your Dachshund (still
+/// `Cat` in code) as the backend last said: their name and pose.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AccountStatus {
     pub online: Option<bool>,
     pub streak: Option<u32>,
     pub cloister: Option<CloisterView>,
+    pub cat: Cat,
 }
 
 /// The Today page.
@@ -57,6 +62,8 @@ pub struct TodayPage {
     pub graph: GraphTile,
     /// Only what is wrong, most serious first. Empty on a calm day.
     pub warnings: Vec<Warning>,
+    /// Biscuit's tile: their day state and one line in their voice.
+    pub biscuit: BiscuitTile,
     /// The open Loose Ends, to capture and let go any time.
     pub loose_ends: LooseEndsTile,
 }
@@ -257,6 +264,23 @@ impl<E: Enforcer> Today<E> {
                 account.cloister.as_ref(),
             ),
             warnings: warnings(&view, account, &zone),
+            biscuit: biscuit(BiscuitDay {
+                name: account.cat.name.clone(),
+                // The backend's pose is Away while your latest Receipt is Fell Off; the next
+                // Begin ends it.
+                missing_you: account.cat.pose == Pose::Away
+                    && !self.begun_since(zone.day_start(now)),
+                rest_day: view.ended.as_ref().is_some_and(|e| e.rest_day)
+                    || workday(state, date, now) == Workday::RestDay,
+                after_shutdown,
+                ritual_done: ritual == Some(RitualLink::Completed),
+                next_start: next_workday_start(state, now)
+                    .or(view.ended.as_ref().and_then(|e| e.next_workday_start))
+                    .map(|t| clock(t, &zone)),
+                next_deep: (!after_shutdown)
+                    .then(|| next_deep_slot(state, date, now))
+                    .flatten(),
+            }),
             ended: view.ended,
             loose_ends: LooseEndsTile::of(state),
         }
@@ -313,6 +337,24 @@ fn plan_of(state: &State, date: NaiveDate, now: DateTime<Utc>) -> Option<DayPlan
         return None;
     }
     day_plan(state, date)
+}
+
+/// Today's next deep Slot that hasn't started.
+fn next_deep_slot(state: &State, date: NaiveDate, now: DateTime<Utc>) -> Option<NextDeep> {
+    let slot = plan_of(state, date, now)?
+        .slots
+        .into_iter()
+        .filter(|s| s.deep && s.starts_at > now)
+        .min_by_key(|s| s.starts_at)?;
+    let label = match slot.label.trim() {
+        "" => "Deep work".to_string(),
+        label => label.to_string(),
+    };
+    Some(NextDeep {
+        until: slot.starts_at - now,
+        slot_id: slot.id,
+        label,
+    })
 }
 
 fn planned_minutes(state: &State, date: NaiveDate, now: DateTime<Utc>) -> i64 {

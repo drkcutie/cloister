@@ -12,9 +12,9 @@
 //! everything; this only draws.
 //!
 //! Each tile is its own part (`up_next`, `plan`, `deep_hours`, ...), so a ticket adds or fills a
-//! tile without touching the others. Biscuit has its place laid out here and is filled by its
-//! own ticket.
+//! tile without touching the others.
 
+mod biscuit;
 mod deep_hours;
 mod graph;
 mod header;
@@ -23,6 +23,7 @@ mod plan;
 mod tile;
 mod up_next;
 
+pub use biscuit::Biscuit;
 use cloister_app_model::{TodayPage, View, WarningKind};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -111,8 +112,10 @@ pub fn render(
             &layout.loose_ends,
         ))
         .child(place(plan::render(&page.plan, &p, cx), &layout.plan))
-        // Biscuit: its own ticket fills this place.
-        .child(place(tile::reserved(&p), &layout.biscuit))
+        .child(place(
+            biscuit::render(this, &page.biscuit, &p, cx),
+            &layout.biscuit,
+        ))
         .child(place(
             deep_hours::render(&page.deep_hours, &p),
             &layout.deep_hours,
