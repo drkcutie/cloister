@@ -103,32 +103,25 @@ impl RenderOnce for CaptureField {
 /// Capture what the field holds; it empties once recorded.
 fn capture(input: &Entity<InputState>, window: &mut Window, cx: &mut App) {
     let text = input.read(cx).value().to_string();
-    let recorded = with_account(cx, |tile, device| tile.capture(device, &text));
+    let recorded = with_account(cx, |device| LooseEndsTile::capture(device, &text));
     if recorded {
         input.update(cx, |s, cx| s.set_value("", window, cx));
     }
 }
 
 fn let_go(id: &str, cx: &mut App) {
-    with_account(cx, |tile, device| tile.let_go(device, id));
+    with_account(cx, |device| LooseEndsTile::let_go(device, id));
 }
 
 /// Send to the signed-in account and show what is so when it isn't recorded. Whether it was.
-fn with_account(
-    cx: &mut App,
-    send: impl FnOnce(&LooseEndsTile, &cloister_sync::Device) -> Option<Notice>,
-) -> bool {
+fn with_account(cx: &mut App, send: impl FnOnce(&cloister_sync::Device) -> Option<Notice>) -> bool {
     let Some(handle) = cx.try_global::<CloisterHandle>() else {
         return false;
     };
     let cloister = handle.0.clone();
     cloister.update(cx, |c, cx| {
         let notice = match c.signed_in_device() {
-            Some(device) => send(
-                &c.today_page(Default::default(), Default::default())
-                    .loose_ends,
-                device,
-            ),
+            Some(device) => send(device),
             None => Some(Notice::what_is_so(
                 "Loose Ends are kept in your account. Sign in to capture them.",
             )),

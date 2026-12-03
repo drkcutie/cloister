@@ -44,7 +44,7 @@ impl LooseEndsTile {
     }
 
     /// Capture a Loose End. `None` when recorded, else what is so.
-    pub fn capture(&self, backend: &impl PlanBackend, text: &str) -> Option<Notice> {
+    pub fn capture(backend: &impl PlanBackend, text: &str) -> Option<Notice> {
         send(
             backend,
             &Command::CaptureLooseEnd {
@@ -55,7 +55,7 @@ impl LooseEndsTile {
     }
 
     /// Let a Loose End go: it leaves the list, and the Shutdown Ritual no longer shows it.
-    pub fn let_go(&self, backend: &impl PlanBackend, id: &str) -> Option<Notice> {
+    pub fn let_go(backend: &impl PlanBackend, id: &str) -> Option<Notice> {
         send(
             backend,
             &Command::CloseLooseEnd {

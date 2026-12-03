@@ -7,8 +7,8 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, GraphPeriod, GraphSetting, Info, NoticeKind, PlanBackend, RitualLink,
-    Shade, SlotProgress, Today, TodayPage, UpNext, WarningKind, Zone,
+    AccountStatus, Enforcer, GraphPeriod, GraphSetting, Info, LooseEndsTile, NoticeKind,
+    PlanBackend, RitualLink, Shade, SlotProgress, Today, TodayPage, UpNext, WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};
@@ -764,12 +764,11 @@ fn a_loose_end_captured_on_today_appears_on_today_and_in_the_ritual() {
     assert_eq!(page.loose_ends.info, Info::LooseEnds);
     assert!(page.loose_ends.items.is_empty());
 
-    assert_eq!(page.loose_ends.capture(&day.account, "Reply to Ana"), None);
+    assert_eq!(LooseEndsTile::capture(&day.account, "Reply to Ana"), None);
     // A minute later: Loose Ends are kept in the order they were captured.
     day.account.now = t("2026-01-05T10:01:00Z");
     assert_eq!(
-        page.loose_ends
-            .capture(&day.account, "Book the room for Tuesday"),
+        LooseEndsTile::capture(&day.account, "Book the room for Tuesday"),
         None
     );
 
@@ -788,14 +787,13 @@ fn a_loose_end_captured_on_today_appears_on_today_and_in_the_ritual() {
 #[test]
 fn a_loose_end_let_go_on_today_leaves_today_and_the_ritual() {
     let mut day = Day::at("2026-01-05T10:00:00Z");
-    let tile = day.page().loose_ends;
-    tile.capture(&day.account, "Reply to Ana");
+    LooseEndsTile::capture(&day.account, "Reply to Ana");
     day.account.now = t("2026-01-05T10:01:00Z");
-    tile.capture(&day.account, "Book the room for Tuesday");
+    LooseEndsTile::capture(&day.account, "Book the room for Tuesday");
 
     let page = day.page();
     let ana = page.loose_ends.items[0].id.clone();
-    assert_eq!(page.loose_ends.let_go(&day.account, &ana), None);
+    assert_eq!(LooseEndsTile::let_go(&day.account, &ana), None);
 
     let page = day.page();
     assert_eq!(loose_end_texts(&page), ["Book the room for Tuesday"]);
@@ -806,15 +804,12 @@ fn a_loose_end_let_go_on_today_leaves_today_and_the_ritual() {
 #[test]
 fn an_empty_or_overlong_loose_end_is_refused_with_a_plain_notice() {
     let day = Day::at("2026-01-05T10:00:00Z");
-    let tile = day.page().loose_ends;
     let says = "A Loose End needs a few words, 500 characters at most.";
 
-    let empty = tile.capture(&day.account, "   ").expect("refused");
+    let empty = LooseEndsTile::capture(&day.account, "   ").expect("refused");
     assert_eq!(empty.text, says);
     assert_eq!(empty.kind, NoticeKind::WhatIsSo);
-    let long = tile
-        .capture(&day.account, &"a".repeat(501))
-        .expect("refused");
+    let long = LooseEndsTile::capture(&day.account, &"a".repeat(501)).expect("refused");
     assert_eq!(long.text, says);
     assert!(day.page().loose_ends.items.is_empty());
 }
@@ -1474,14 +1469,13 @@ mod arrive_and_change {
     #[test]
     fn a_let_go_loose_end_folds_away_where_it_was() {
         let day = Day::at("2026-01-05T10:00:00Z");
-        let tile = day.page().loose_ends;
-        tile.capture(&day.account, "Reply to Ana");
+        LooseEndsTile::capture(&day.account, "Reply to Ana");
         let mut day = day;
         day.account.now = t("2026-01-05T10:01:00Z");
-        tile.capture(&day.account, "Book the room");
+        LooseEndsTile::capture(&day.account, "Book the room");
         let before = day.page();
         let ana = before.loose_ends.items[0].id.clone();
-        before.loose_ends.let_go(&day.account, &ana);
+        LooseEndsTile::let_go(&day.account, &ana);
         let after = day.page();
 
         let start = Instant::now();
@@ -1518,12 +1512,9 @@ mod arrive_and_change {
     #[test]
     fn with_reduce_motion_a_let_go_loose_end_is_simply_gone() {
         let day = Day::at("2026-01-05T10:00:00Z");
-        let tile = day.page().loose_ends;
-        tile.capture(&day.account, "Reply to Ana");
+        LooseEndsTile::capture(&day.account, "Reply to Ana");
         let before = day.page();
-        before
-            .loose_ends
-            .let_go(&day.account, &before.loose_ends.items[0].id);
+        LooseEndsTile::let_go(&day.account, &before.loose_ends.items[0].id);
         let after = day.page();
         let start = Instant::now();
         let mut motion = TodayMotion::default();
