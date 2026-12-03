@@ -46,8 +46,9 @@ pub use settings::{
     Settings, Workday,
 };
 
-/// "11:00": the time of day of `t` in its own time zone, 24-hour. Every desktop surface writes
-/// times this way (convert to the reader's zone first).
+/// "11:00": the time of day of `t` in its own time zone, 24-hour, for the command-line tools.
+/// The app writes times through `cloister_app_model::format::clock`, which follows the
+/// Device's 12/24-hour choice.
 pub fn hhmm<Tz: chrono::TimeZone>(t: &DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,

@@ -66,11 +66,11 @@ pub fn notification_command(os: DesktopOs, text: &str) -> (String, Vec<String>) 
 }
 
 /// A Shutdown Time warning in words, at the computer's local time (the service's, which is
-/// the system time zone, as the user sees it).
+/// the system time zone, as the user sees it). 12-hour, the apps' default: the service runs
+/// apart from the user's per-Device 12/24-hour choice.
 pub fn warning_text(warning: &cloister_core::ShutdownWarning) -> String {
-    warning.text(&cloister_core::hhmm(
-        &warning.due_at.with_timezone(&chrono::Local),
-    ))
+    let at = warning.due_at.with_timezone(&chrono::Local);
+    warning.text(&at.format("%-I:%M %p").to_string())
 }
 
 /// `command` run in the macOS GUI session of the user `uid`, from root.
@@ -134,6 +134,23 @@ pub fn notify(text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_services_warning_names_the_time_12_hour() {
+        use chrono::TimeZone;
+        let due_at = chrono::Local
+            .with_ymd_and_hms(2026, 1, 5, 17, 0, 0)
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let warning = cloister_core::ShutdownWarning {
+            minutes: 15,
+            due_at,
+        };
+        assert_eq!(
+            warning_text(&warning),
+            "Shutdown Time in 15 minutes, at 5:00 PM."
+        );
+    }
 
     #[test]
     fn every_desktop_gets_a_notification_with_the_text() {
