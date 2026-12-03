@@ -195,11 +195,7 @@ pub fn deep_minutes_by_day(
     now: DateTime<Utc>,
 ) -> Vec<i64> {
     let days: Vec<NaiveDate> = first.iter_days().take_while(|d| *d <= last).collect();
-    let bounds: Vec<DateTime<Utc>> = days
-        .iter()
-        .map(|d| day_start(state, *d))
-        .chain(std::iter::once(day_start(state, last + Duration::days(1))))
-        .collect();
+    let bounds = day_bounds(state, first, last);
     let sessions = deep_sessions(state, bounds[0], bounds[days.len()]);
     (0..days.len())
         .map(|i| {
@@ -216,20 +212,22 @@ pub fn deep_minutes_by_day(
         .collect()
 }
 
+/// Where each local day from `first` to `last` starts, and where the day after `last` does:
+/// one more bound than days.
+fn day_bounds(state: &State, first: NaiveDate, last: NaiveDate) -> Vec<DateTime<Utc>> {
+    first
+        .iter_days()
+        .take_while(|d| *d <= last + Duration::days(1))
+        .map(|d| day_start(state, d))
+        .collect()
+}
+
 /// The scoreboard for the ISO week (local) holding `now`, counting time up to `now`.
 pub fn week_summary(state: &State, now: DateTime<Utc>) -> WeekSummary {
     let monday = week_start(local_date(state, now));
     let days: Vec<NaiveDate> = (0..7).map(|n| monday + Duration::days(n)).collect();
-    let bounds: Vec<DateTime<Utc>> = days
-        .iter()
-        .map(|d| day_start(state, *d))
-        .chain(std::iter::once(day_start(
-            state,
-            monday + Duration::days(7),
-        )))
-        .collect();
-    let week_from = bounds[0];
-    let week_to = bounds[7];
+    let bounds = day_bounds(state, monday, days[6]);
+    let (week_from, week_to) = (bounds[0], bounds[7]);
     let deep_minutes_by_day = deep_minutes_by_day(state, monday, days[6], now);
     let since = now - Duration::days(30);
     let mut trend: Vec<u8> = deep_sessions(state, since, now)
