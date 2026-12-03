@@ -148,13 +148,23 @@ pub struct BiscuitVoice {
     said: Option<(VoiceState, String)>,
 }
 
-/// What a line was said for: the mood, after Shutdown Time or not, and what it was about.
-type VoiceState = (BiscuitMood, bool, Option<String>);
+/// What a line was said for: any change to it is a change of Biscuit's state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct VoiceState {
+    mood: BiscuitMood,
+    after_shutdown: bool,
+    /// What the line was about within the mood (which Slot, say).
+    about: Option<String>,
+}
 
 impl BiscuitVoice {
     /// The line to show for `tile`: the one already said, unless the state changed.
     pub fn say(&mut self, tile: &BiscuitTile) -> String {
-        let state = (tile.mood, tile.after_shutdown, tile.about.clone());
+        let state = VoiceState {
+            mood: tile.mood,
+            after_shutdown: tile.after_shutdown,
+            about: tile.about.clone(),
+        };
         match &self.said {
             Some((said_for, line)) if *said_for == state => line.clone(),
             _ => {
