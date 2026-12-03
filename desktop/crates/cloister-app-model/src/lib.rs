@@ -88,8 +88,8 @@ pub use sound::{Sound, SoundOutput, Sounds};
 pub use today::{
     AccountStatus, ActiveSession, BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile,
     BiscuitVoice, DeepHoursTile, Info, PlanView, RatingPrompt, RitualLink, ShutdownCountdown,
-    SlotProgress, SlotRow, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
-    BISCUIT_CALMS_WITHIN,
+    SlotProgress, SlotRow, Summary, Today, TodayPage, UpNext, View, Warning, WarningKind,
+    WorkdayEnded, BISCUIT_CALMS_WITHIN,
 };
 pub use today::{LooseEndRow, LooseEndsTile};
 pub use try_it::{TryIt, TryItPhase, TryItWords};

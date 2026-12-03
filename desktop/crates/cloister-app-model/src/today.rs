@@ -2,6 +2,7 @@ mod biscuit;
 mod info;
 mod loose_ends;
 mod page;
+mod up_next;
 
 pub use biscuit::{
     BiscuitClick, BiscuitClicks, BiscuitMood, BiscuitTile, BiscuitVoice, BISCUIT_CALMS_WITHIN,
@@ -12,6 +13,7 @@ pub use page::{
     AccountStatus, DeepHoursTile, PlanView, RitualLink, ShutdownCountdown, SlotProgress, SlotRow,
     TodayPage, Warning, WarningKind,
 };
+pub use up_next::UpNext;
 
 use chrono::{DateTime, Duration, Utc};
 use cloister_core::{Block, Command, Lockdown};
