@@ -839,7 +839,7 @@ fn up_next_is_the_next_deep_slot_counting_down_to_when_it_starts_on_its_own() {
             ("13:00", "15:00", "Draft the methods section", true),
         ],
     );
-    let up_next = day.page().up_next.expect("Up next during the workday");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::DeepSlot {
@@ -863,7 +863,7 @@ fn with_no_deep_slot_left_up_next_is_the_next_slot_of_any_kind() {
             ("15:30", "16:00", "Supervisor call", false),
         ],
     );
-    let up_next = day.page().up_next.expect("Up next during the workday");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::Slot {
@@ -881,7 +881,7 @@ fn with_nothing_left_today_up_next_is_shutdown_time_and_a_quieter_begin() {
         "2026-01-05",
         &[("13:00", "15:00", "Draft the methods section", true)],
     );
-    let up_next = day.page().up_next.expect("Up next until Shutdown Time");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::NothingLeft {
@@ -896,7 +896,7 @@ fn with_nothing_left_today_up_next_is_shutdown_time_and_a_quieter_begin() {
 #[test]
 fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
     let page = Day::at("2026-01-05T10:00:00Z").page();
-    let up_next = page.up_next.clone().expect("Up next during the workday");
+    let up_next = page.up_next.clone();
     assert_eq!(up_next, UpNext::NothingPlanned);
     assert_eq!(up_next.text(), "Plan today, or begin a Deep Session");
     assert!(up_next.plan_today());
@@ -908,14 +908,137 @@ fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
     assert!(page.plan_today());
 }
 
+// Evening Lockdown and Rest Days (#67): the bento keeps its shape and swaps what the tiles
+// show. A tag after the date, Up next the Shutdown Ritual or the next Workday Start, and the
+// next Workday's plan, read-only.
+
+/// The Shutdown Ritual of `date`, completed at 17:20 (a Loose End captured at 17:10).
+fn ritual_completed(day: Day, date: &str, weekly_target: Option<u16>) -> Day {
+    day.sent(
+        &format!("{date}T17:10:00Z"),
+        Command::CaptureLooseEnd {
+            loose_end_id: format!("le-{date}"),
+            text: "Reply to Ana".into(),
+        },
+    )
+    .sent(
+        &format!("{date}T17:20:00Z"),
+        Command::CompleteRitual {
+            typed: cloister_core::SHUTDOWN_COMPLETE.into(),
+            weekly_target,
+        },
+    )
+}
+
 #[test]
-fn after_shutdown_time_there_is_no_up_next() {
-    let evening = Day::at("2026-01-05T17:30:00Z").plan(
-        "2026-01-04T20:00:00Z",
-        "2026-01-05",
-        &[("09:00", "11:00", "Deep work", true)],
+fn after_shutdown_time_with_the_ritual_due_up_next_is_the_shutdown_ritual() {
+    let page = Day::at("2026-01-05T17:30:00Z")
+        .plan(
+            "2026-01-05T12:00:00Z",
+            "2026-01-06",
+            &[
+                ("09:00", "12:00", "Write the results", true),
+                ("12:00", "17:00", "Meetings and email", false),
+            ],
+        )
+        .page();
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(page.up_next, UpNext::Ritual);
+    assert_eq!(page.up_next.text(), "Begin the Shutdown Ritual");
+    assert!(page.up_next.opens_ritual());
+    assert!(!page.up_next.offers_begin());
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+    assert_eq!(page.plan.slots[0].label, "Write the results");
+}
+
+#[test]
+fn once_the_ritual_is_done_up_next_is_tomorrows_workday_start() {
+    let day = Day::at("2026-01-05T17:30:00Z").plan(
+        "2026-01-05T12:00:00Z",
+        "2026-01-06",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
     );
-    assert_eq!(evening.page().up_next, None);
+    let page = ritual_completed(day, "2026-01-05", None).page();
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(
+        page.up_next,
+        UpNext::WorkdayStart {
+            line: "Tomorrow at 9:00 AM".into()
+        }
+    );
+    assert_eq!(page.up_next.text(), "Tomorrow at 9:00 AM");
+    assert!(!page.up_next.offers_begin());
+    assert!(!page.up_next.opens_ritual());
+    assert!(!page.up_next.plan_today());
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+}
+
+#[test]
+fn on_a_rest_day_today_is_tagged_and_looks_to_the_next_workday() {
+    let saturday = Day::at("2026-01-10T12:00:00Z").page();
+    assert_eq!(saturday.title, "Saturday 10 January");
+    assert_eq!(saturday.tag, Some("Rest Day"));
+    // Friday's ritual stays due until Monday's Workday Start.
+    assert_eq!(saturday.up_next, UpNext::Ritual);
+    assert_eq!(saturday.plan.heading, "Monday's plan");
+    assert!(!saturday.plan.editable);
+    assert_eq!(
+        saturday.plan.empty.as_deref(),
+        Some("Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual.")
+    );
+
+    // Once Friday's ritual is done, Up next is Monday's Workday Start.
+    let friday = Day::at("2026-01-10T12:00:00Z").plan(
+        "2026-01-09T12:00:00Z",
+        "2026-01-12",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
+    );
+    let saturday = ritual_completed(friday, "2026-01-09", Some(15)).page();
+    assert_eq!(
+        saturday.up_next,
+        UpNext::WorkdayStart {
+            line: "Monday at 9:00 AM".into()
+        }
+    );
+    assert_eq!(saturday.plan.slots[0].label, "Write the results");
+}
+
+#[test]
+fn before_workday_start_today_shows_todays_plan_read_only_and_when_it_starts() {
+    let day = Day::at("2026-01-06T07:00:00Z").plan(
+        "2026-01-05T12:00:00Z",
+        "2026-01-06",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
+    );
+    let page = ritual_completed(day, "2026-01-05", None).page();
+    assert_eq!(page.title, "Tuesday 6 January");
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(page.plan.heading, "Today's plan");
+    assert!(!page.plan.editable);
+    assert!(!page.plan_today());
+    assert_eq!(page.plan.slots[0].label, "Write the results");
+    assert_eq!(
+        page.up_next,
+        UpNext::WorkdayStart {
+            line: "Today at 9:00 AM".into()
+        }
+    );
+}
+
+#[test]
+fn a_workday_has_no_tag() {
+    assert_eq!(Day::at("2026-01-05T10:00:00Z").page().tag, None);
 }
 
 // The graph tile: This week · This month · This year (#61).
@@ -1230,4 +1353,255 @@ fn biscuits_tile_says_how_long_they_are_and_what_today_added() {
     // Before the backend has said anything: 30 cm, nothing today.
     let fresh = Day::at("2026-01-05T08:00:00Z").page();
     assert_eq!(fresh.biscuit.length, "30.0 cm long · +0 today");
+}
+
+// ---- Arrive & change (#68): what moves on Today, and when. ----
+
+mod arrive_and_change {
+    use super::*;
+    use cloister_app_model::{Figure, TodayMotion};
+    use std::time::{Duration as Wait, Instant};
+
+    fn ms(n: u64) -> Wait {
+        Wait::from_millis(n)
+    }
+
+    /// Monday at 10:00 with a deep Slot from 09:00, before and after its Deep Session.
+    fn before_and_after_a_deep_session() -> (TodayPage, TodayPage) {
+        let day = Day::at("2026-01-05T10:00:00Z").plan(
+            "2026-01-04T20:00:00Z",
+            "2026-01-05",
+            &[("09:00", "12:00", "Deep work", true)],
+        );
+        let before = day.page();
+        let after = day
+            .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T10:30:00Z", true)
+            .page();
+        (before, after)
+    }
+
+    #[test]
+    fn a_changed_figure_counts_up_from_what_it_was_then_flashes_brass() {
+        let (before, after) = before_and_after_a_deep_session();
+        assert_eq!(before.deep_hours.figure, "0");
+        assert_eq!(after.deep_hours.figure, "1.5");
+        let mut motion = TodayMotion::default();
+        let start = Instant::now();
+        motion.see(&before, start, false);
+        motion.see(&after, start, false);
+
+        let at =
+            |elapsed| motion.figure(Figure::DeepHours, &after.deep_hours.figure, start + elapsed);
+        let first = at(ms(0));
+        assert_eq!((first.text.as_str(), first.brass), ("0", 0.));
+        // Ease-out: well past halfway by mid-count.
+        let mid = at(TodayMotion::COUNT / 2);
+        assert!(["1.3", "1.4"].contains(&mid.text.as_str()), "{}", mid.text);
+        assert_eq!(mid.brass, 0.);
+        // The count lands and the figure flashes brass, then fades back to ink.
+        let landed = at(TodayMotion::COUNT);
+        assert_eq!((landed.text.as_str(), landed.brass), ("1.5", 1.));
+        let fading = at(TodayMotion::COUNT + TodayMotion::FLASH / 2);
+        assert!(fading.brass > 0. && fading.brass < 1., "{}", fading.brass);
+        let over = start + TodayMotion::COUNT + TodayMotion::FLASH;
+        let done = motion.figure(Figure::DeepHours, &after.deep_hours.figure, over);
+        assert_eq!((done.text.as_str(), done.brass), ("1.5", 0.));
+
+        assert!(motion.moving(start + ms(10)));
+        motion.see(&after, over, false);
+        assert!(!motion.moving(over), "one authored moment, then still");
+    }
+
+    #[test]
+    fn the_first_page_only_arrives_and_with_reduce_motion_a_change_is_simply_there() {
+        let (before, after) = before_and_after_a_deep_session();
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&after, start, false);
+        assert!(!motion.moving(start), "nothing counts on arrival");
+
+        let mut reduced = TodayMotion::default();
+        reduced.see(&before, start, true);
+        reduced.see(&after, start, true);
+        assert!(!reduced.moving(start));
+        let shown = reduced.figure(Figure::DeepHours, &after.deep_hours.figure, start);
+        assert_eq!((shown.text.as_str(), shown.brass), ("1.5", 0.));
+    }
+
+    #[test]
+    fn the_week_total_and_the_streak_count_up_too() {
+        let day = Day::at("2026-01-07T10:00:00Z");
+        let with = |streak| {
+            day.page_with(AccountStatus {
+                streak: Some(streak),
+                ..Default::default()
+            })
+        };
+        let before = with(3);
+        let after = Day::at("2026-01-07T10:00:00Z")
+            .deep_block("wed", "2026-01-07T08:00:00Z", "2026-01-07T09:00:00Z", true)
+            .page_with(AccountStatus {
+                streak: Some(4),
+                ..Default::default()
+            });
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&before, start, false);
+        motion.see(&after, start, false);
+        let week = &after.graph.week.figure;
+        assert_eq!(
+            motion
+                .figure(Figure::Graph(GraphPeriod::Week), week, start)
+                .text,
+            "0"
+        );
+        let streak = &after.graph.streak.as_ref().unwrap().figure;
+        assert_eq!(motion.figure(Figure::Streak, streak, start).text, "3");
+        let landed = start + TodayMotion::COUNT;
+        assert_eq!(motion.figure(Figure::Streak, streak, landed).text, "4");
+    }
+
+    fn lines(motion: &TodayMotion, page: &TodayPage, at: Instant) -> Vec<(String, Option<f32>)> {
+        motion
+            .loose_ends(&page.loose_ends.items, at)
+            .into_iter()
+            .map(|l| (l.row.text, l.fold.map(|f| f.height)))
+            .collect()
+    }
+
+    #[test]
+    fn a_let_go_loose_end_folds_away_where_it_was() {
+        let day = Day::at("2026-01-05T10:00:00Z");
+        let tile = day.page().loose_ends;
+        tile.capture(&day.account, "Reply to Ana");
+        let mut day = day;
+        day.account.now = t("2026-01-05T10:01:00Z");
+        tile.capture(&day.account, "Book the room");
+        let before = day.page();
+        let ana = before.loose_ends.items[0].id.clone();
+        before.loose_ends.let_go(&day.account, &ana);
+        let after = day.page();
+
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&before, start, false);
+        motion.see(&after, start, false);
+
+        let first = motion.loose_ends(&after.loose_ends.items, start);
+        assert_eq!(first[0].row.text, "Reply to Ana");
+        let fold = first[0].fold.expect("folding");
+        assert_eq!((fold.opacity, fold.height), (1., 1.));
+        assert_eq!(first[1].row.text, "Book the room");
+        assert_eq!(first[1].fold, None);
+
+        // It fades first, then closes up.
+        let fading = motion.loose_ends(&after.loose_ends.items, start + ms(150));
+        let fold = fading[0].fold.unwrap();
+        assert!(fold.opacity < 0.5 && fold.height == 1., "{fold:?}");
+        let closing = lines(&motion, &after, start + ms(300));
+        assert!(
+            matches!(closing[0].1, Some(h) if h > 0. && h < 1.),
+            "{closing:?}"
+        );
+
+        let over = start + TodayMotion::FOLD;
+        motion.see(&after, over, false);
+        assert_eq!(
+            lines(&motion, &after, over),
+            [("Book the room".to_string(), None)]
+        );
+        assert!(!motion.moving(over));
+    }
+
+    #[test]
+    fn with_reduce_motion_a_let_go_loose_end_is_simply_gone() {
+        let day = Day::at("2026-01-05T10:00:00Z");
+        let tile = day.page().loose_ends;
+        tile.capture(&day.account, "Reply to Ana");
+        let before = day.page();
+        before
+            .loose_ends
+            .let_go(&day.account, &before.loose_ends.items[0].id);
+        let after = day.page();
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&before, start, true);
+        motion.see(&after, start, true);
+        assert!(lines(&motion, &after, start).is_empty());
+    }
+
+    #[test]
+    fn the_now_tick_glides_to_where_it_is_instead_of_stepping() {
+        let at = |now| Day::at(now).page();
+        let ten = at("2026-01-05T10:00:00Z");
+        let half_past = at("2026-01-05T10:30:00Z");
+        assert_eq!(ten.plan.now_at, Some(0.125));
+        assert_eq!(half_past.plan.now_at, Some(0.1875));
+
+        let start = Instant::now();
+        let mut motion = TodayMotion::default();
+        motion.see(&ten, start, false);
+        motion.see(&half_past, start, false);
+        let tick = |elapsed| {
+            motion
+                .now_at(half_past.plan.now_at, start + elapsed)
+                .unwrap()
+        };
+        assert_eq!(tick(ms(0)), 0.125);
+        let mid = tick(TodayMotion::GLIDE / 2);
+        assert!(mid > 0.16 && mid < 0.1875, "ease-out: {mid}");
+        assert_eq!(tick(TodayMotion::GLIDE), 0.1875);
+        assert!(motion.moving(start));
+
+        // A second's creep is too small to see: it isn't a glide (nothing would loop).
+        let next_second = at("2026-01-05T10:30:01Z");
+        let later = start + TodayMotion::GLIDE;
+        motion.see(&next_second, later, false);
+        assert!(!motion.moving(later));
+        assert_eq!(
+            motion.now_at(next_second.plan.now_at, later),
+            next_second.plan.now_at
+        );
+
+        let mut reduced = TodayMotion::default();
+        reduced.see(&ten, start, true);
+        reduced.see(&half_past, start, true);
+        assert_eq!(reduced.now_at(half_past.plan.now_at, start), Some(0.1875));
+    }
+
+    #[test]
+    fn on_arrival_tiles_rise_in_one_after_another() {
+        use cloister_app_model::Arrive;
+        let first = Arrive::Tile(0);
+        let third = Arrive::Tile(2);
+        assert_eq!(first.progress(ms(0)), 0.);
+        // The third waits for the first two to start.
+        assert_eq!(third.progress(ms(100)), 0.);
+        assert!(first.progress(ms(100)) > 0.);
+        assert!(third.progress(ms(200)) > 0.);
+        assert_eq!(first.progress(first.total()), 1.);
+        assert_eq!(third.progress(third.total()), 1.);
+        assert!(third.total() > first.total());
+    }
+
+    #[test]
+    fn on_arrival_the_day_line_draws_left_to_right_and_the_squares_fill_in_after_the_tiles() {
+        use cloister_app_model::Arrive;
+        let (left, right) = (Arrive::Segment(0), Arrive::Segment(1));
+        let soon = ms(200);
+        assert!(left.progress(soon) > right.progress(soon));
+        assert_eq!(right.progress(right.total()), 1.);
+
+        // The squares (counted in reading order) wait for their tile to rise, then fill in
+        // one after another.
+        assert_eq!(Arrive::Square(0).progress(Arrive::Tile(0).total()), 0.);
+        let mid = ms(450);
+        assert!(Arrive::Square(0).progress(mid) > Arrive::Square(1).progress(mid));
+        let month = Arrive::Square(41);
+        assert_eq!(month.progress(month.total()), 1.);
+        assert!(
+            month.total() < Wait::from_millis(1500),
+            "a month fills within a moment"
+        );
+    }
 }

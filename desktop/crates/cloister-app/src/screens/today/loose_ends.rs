@@ -1,11 +1,12 @@
 //! The Loose Ends tile: "Loose Ends ⓘ" with a count, the open ones (scrolling inside the tile
 //! when they don't fit), and "+ Capture a Loose End" at its foot. Ticking one lets it go: it
 //! leaves the list, and tonight's Shutdown Ritual no longer shows it. A refusal shows in the
-//! notice strip above the tiles.
+//! notice strip above the tiles. One let go folds away where it was: ticked, it fades, then its
+//! row closes up (#68).
 //!
 //! The capture field lives in the tile's own element state, so Today needs no field for it.
 
-use cloister_app_model::{LooseEndsTile, Notice};
+use cloister_app_model::{LooseEndLine, LooseEndsTile, Notice};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
@@ -16,7 +17,12 @@ use crate::theme::{space, Palette, Type};
 
 const PROMPT: &str = "+ Capture a Loose End";
 
-pub fn render(t: &LooseEndsTile, p: &Palette) -> Div {
+/// About a row's height, for one folding away to close up from. GPUI can't measure a row to
+/// animate its height, so a fold eases its max height down from this; it has faded by then.
+const ROW: f32 = 40.;
+
+/// `lines` are the open Loose Ends with any let go folding away, as `TodayMotion` says.
+pub fn render(t: &LooseEndsTile, lines: Vec<LooseEndLine>, p: &Palette) -> Div {
     let heading = div()
         .flex_none()
         .flex()
@@ -31,15 +37,28 @@ pub fn render(t: &LooseEndsTile, p: &Palette) -> Div {
                 .child(t.count.clone()),
         );
 
-    let rows = t.items.iter().map(|item| {
-        let id = item.id.clone();
-        div().py(space::S2).child(
-            Checkbox::new(SharedString::from(format!("let-go-{}", item.id)))
-                .cursor_pointer()
-                .checked(false)
-                .label(item.text.clone())
-                .on_click(move |_, _, cx| let_go(&id, cx)),
-        )
+    let rows = lines.into_iter().map(|line| {
+        let item = line.row;
+        let check = Checkbox::new(SharedString::from(format!("let-go-{}", item.id)))
+            .label(item.text.clone());
+        match line.fold {
+            None => {
+                let id = item.id.clone();
+                div().py(space::S2).child(
+                    check
+                        .cursor_pointer()
+                        .checked(false)
+                        .on_click(move |_, _, cx| let_go(&id, cx)),
+                )
+            }
+            Some(fold) => div()
+                .flex_none()
+                .overflow_hidden()
+                .opacity(fold.opacity)
+                .max_h(px(ROW * fold.height))
+                .py(space::S2 * fold.height)
+                .child(check.checked(true)),
+        }
     });
 
     tile::tile(p)

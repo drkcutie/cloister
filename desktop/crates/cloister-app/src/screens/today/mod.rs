@@ -19,12 +19,15 @@ mod deep_hours;
 mod graph;
 mod header;
 mod loose_ends;
+mod motion;
 mod plan;
 mod tile;
 mod up_next;
 
 pub use biscuit::Biscuit;
-use cloister_app_model::{TodayPage, View, WarningKind};
+use std::time::Instant;
+
+use cloister_app_model::{Figure, FigureFrame, LooseEndLine, TodayPage, View, WarningKind};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -93,6 +96,39 @@ pub fn render(
 ) -> Div {
     let p = cx.palette();
     let narrow = f32::from(window.viewport_size().width) < TWO_COLUMNS_BELOW;
+
+    // What changed since the last page starts moving; Today draws again until it's still.
+    let now = Instant::now();
+    this.today_motion
+        .see(page, now, crate::cat::reduce_motion());
+    if this.today_motion.moving(now) {
+        window.request_animation_frame();
+    }
+    let changing = &this.today_motion;
+    let period = this.graph_period.period();
+    let drawn = Drawn {
+        deep_hours: changing.figure(Figure::DeepHours, &page.deep_hours.figure, now),
+        graph_total: changing.figure(Figure::Graph(period), &page.graph.view(period).figure, now),
+        streak: page
+            .graph
+            .streak
+            .as_ref()
+            .map(|s| changing.figure(Figure::Streak, &s.figure, now)),
+        loose_ends: changing.loose_ends(&page.loose_ends.items, now),
+    };
+    // The now tick where it is drawn: gliding to where it is after a jump.
+    let glided;
+    let page = match changing.now_at(page.plan.now_at, now) {
+        at if at == page.plan.now_at => page,
+        at => {
+            let mut drawn = page.clone();
+            drawn.plan.now_at = at;
+            glided = drawn;
+            &glided
+        }
+    };
+    // Tiles rise in reading order, after the header.
+    let rise = |i: usize, el: Div| motion::rise(key, &i.to_string(), i, el);
     let layout = if narrow { &NARROW } else { &WIDE };
 
     let grid = div()
@@ -106,23 +142,41 @@ pub fn render(
                 .h(NARROW_ROW * layout.rows as f32 + space::S4 * (layout.rows - 1) as f32)
         })
         .when(!narrow, |d| d.flex_1().min_h_0())
-        .child(place(up_next::render(view, page, &p, cx), &layout.up_next))
-        .child(place(
-            loose_ends::render(&page.loose_ends, &p),
-            &layout.loose_ends,
+        .child(rise(
+            1,
+            place(up_next::render(view, page, &p, cx), &layout.up_next),
         ))
-        .child(place(plan::render(&page.plan, &p, cx), &layout.plan))
-        .child(place(
-            biscuit::render(this, &page.biscuit, &p, cx),
-            &layout.biscuit,
+        .child(rise(
+            2,
+            place(
+                loose_ends::render(&page.loose_ends, drawn.loose_ends, &p),
+                &layout.loose_ends,
+            ),
         ))
-        .child(place(
-            deep_hours::render(&page.deep_hours, &p),
-            &layout.deep_hours,
+        .child(rise(
+            3,
+            place(plan::render(&page.plan, &p, cx), &layout.plan),
         ))
-        .child(place(
-            graph::render(&page.graph, this.graph_period.period(), &p, cx),
-            &layout.graph,
+        .child(rise(
+            4,
+            place(
+                biscuit::render(this, &page.biscuit, &p, cx),
+                &layout.biscuit,
+            ),
+        ))
+        .child(rise(
+            5,
+            place(
+                deep_hours::render(&page.deep_hours, drawn.deep_hours, &p),
+                &layout.deep_hours,
+            ),
+        ))
+        .child(rise(
+            6,
+            place(
+                graph::render(&page.graph, period, drawn.graph_total, drawn.streak, &p, cx),
+                &layout.graph,
+            ),
         ));
 
     let column = div()
@@ -133,8 +187,8 @@ pub fn render(
         .flex()
         .flex_col()
         .gap(space::S4)
-        .child(header::render(page, &p))
-        .children(strip(this, view, page, &p, cx))
+        .child(rise(0, header::render(page, &p)))
+        .children(strip(this, view, page, &p, cx).map(|s| motion::rise(key, "strip", 0, s)))
         .child(grid);
 
     let side = sidebar::render(this, view, cx);
@@ -145,8 +199,16 @@ pub fn render(
             .min_w_0()
             .h_full()
             .when(narrow, |d| d.overflow_y_scroll())
-            .child(ui::fade_in(key, column)),
+            .child(column),
     )
+}
+
+/// What `TodayMotion` says to draw now, taken before the tiles borrow the view.
+struct Drawn {
+    deep_hours: FigureFrame,
+    graph_total: FigureFrame,
+    streak: Option<FigureFrame>,
+    loose_ends: Vec<LooseEndLine>,
 }
 
 /// What's wrong, and the latest notice: above the tiles, and only when there is something.

@@ -1,14 +1,15 @@
 //! The Up next tile: the dark tile at the top left of Today's bento (doc 59). It answers "what
-//! now?" during the workday, and never goes empty: the next deep Slot, else the next Slot of any
-//! kind, else Shutdown Time, else the way to plan today.
+//! now?" and never goes empty. During the workday: the next deep Slot, else the next Slot of any
+//! kind, else Shutdown Time, else the way to plan today. After Shutdown Time and on Rest Days
+//! (R11 Q5): the Shutdown Ritual while it's due, else when the next Workday starts.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_core::DayPlan;
 
-use super::ShutdownCountdown;
+use super::{RitualLink, ShutdownCountdown};
 use crate::format::{clock, hours, Zone};
 
-/// What Up next shows during the workday.
+/// What Up next shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpNext {
     /// The next deep Slot, which starts its Deep Session on its own.
@@ -26,6 +27,11 @@ pub enum UpNext {
     NothingLeft { line: String },
     /// Nothing planned today: Plan today, or Begin.
     NothingPlanned,
+    /// After Shutdown Time, while the Shutdown Ritual is due: the way into it. No Begin.
+    Ritual,
+    /// After Shutdown Time once the ritual is done, on Rest Days, and before Workday Start:
+    /// when work starts again, "Tomorrow at 9:00 AM". No Begin.
+    WorkdayStart { line: String },
 }
 
 impl UpNext {
@@ -36,8 +42,11 @@ impl UpNext {
     pub fn text(&self) -> &str {
         match self {
             UpNext::DeepSlot { label, .. } => label,
-            UpNext::Slot { line } | UpNext::NothingLeft { line } => line,
+            UpNext::Slot { line }
+            | UpNext::NothingLeft { line }
+            | UpNext::WorkdayStart { line } => line,
             UpNext::NothingPlanned => "Plan today, or begin a Deep Session",
+            UpNext::Ritual => RitualLink::Due.text(),
         }
     }
 
@@ -52,6 +61,16 @@ impl UpNext {
     /// Whether Begin is the quieter button: with nothing left, and beside Plan today.
     pub fn quiet_begin(&self) -> bool {
         matches!(self, UpNext::NothingLeft { .. } | UpNext::NothingPlanned)
+    }
+
+    /// Whether the tile offers Begin: only during the workday.
+    pub fn offers_begin(&self) -> bool {
+        !matches!(self, UpNext::Ritual | UpNext::WorkdayStart { .. })
+    }
+
+    /// Whether the tile is the way into the Shutdown Ritual.
+    pub fn opens_ritual(&self) -> bool {
+        matches!(self, UpNext::Ritual)
     }
 
     /// Whether the tile offers "Plan today", which opens the plan editor.
@@ -98,6 +117,34 @@ pub(super) fn up_next(
             Some(s) => format!("{} at {}", s.term, s.at),
             None => format!("Shutdown Time at {}", clock(plan.ends_at, zone)),
         },
+    }
+}
+
+/// Up next after Shutdown Time, on Rest Days and before Workday Start: the Shutdown Ritual
+/// while it's due, else when the next Workday starts, said from `today`.
+pub(super) fn after_hours(
+    ritual: Option<RitualLink>,
+    next_start: Option<DateTime<Utc>>,
+    today: NaiveDate,
+    zone: &Zone,
+) -> UpNext {
+    if ritual == Some(RitualLink::Due) {
+        return UpNext::Ritual;
+    }
+    let Some(start) = next_start else {
+        return UpNext::WorkdayStart {
+            line: "No Workday is set.".into(),
+        };
+    };
+    let date = zone.date(start);
+    let day = match (date - today).num_days() {
+        0 => "Today".to_string(),
+        1 => "Tomorrow".to_string(),
+        2..=6 => date.format("%A").to_string(),
+        _ => date.format("%a %-d %b").to_string(),
+    };
+    UpNext::WorkdayStart {
+        line: format!("{day} at {}", clock(start, zone)),
     }
 }
 

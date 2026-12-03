@@ -2,13 +2,14 @@
 //! ("Deep Hours today ⓘ", "1.5", "of 3 planned"). No percentages, no meter; the week's total
 //! lives in the graph tile.
 
-use cloister_app_model::DeepHoursTile;
+use cloister_app_model::{DeepHoursTile, FigureFrame};
 use gpui_kit::*;
 
-use super::tile;
+use super::{motion, tile};
 use crate::theme::{space, Palette, Type};
 
-pub fn render(t: &DeepHoursTile, p: &Palette) -> Div {
+/// `figure` is the big figure as drawn now: counting up when it changes.
+pub fn render(t: &DeepHoursTile, figure: FigureFrame, p: &Palette) -> Div {
     tile::tile(p)
         .justify_between()
         .child(tile::title("info-deep-hours", t.title, Some(t.info), p))
@@ -17,7 +18,7 @@ pub fn render(t: &DeepHoursTile, p: &Palette) -> Div {
                 .flex()
                 .flex_col()
                 .gap(space::S1)
-                .child(Type::Figure(48.).apply(div()).child(t.figure.clone()))
+                .child(motion::figure(48., figure, p.ink, p))
                 .child(
                     Type::Label
                         .apply(div())

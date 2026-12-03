@@ -113,6 +113,9 @@ pub struct MainView {
     cat: CatCompanion,
     /// Biscuit's tile on Today: their line, their clicks, Begin hovered.
     biscuit: today::Biscuit,
+    /// What on Today is arriving or changing (#68): counting figures, folding Loose Ends, the
+    /// now tick gliding.
+    today_motion: cloister_app_model::TodayMotion,
     /// The Garden sharing switch, and whose names on the Cloister screen open a Garden.
     cloister_settings: CloisterSettings,
     /// A Friend's shared Garden opened from their name; shown over the Cloister screen.
@@ -236,6 +239,7 @@ impl MainView {
             cat_notice: None,
             cat: CatCompanion::new(CatArt::Idle),
             biscuit: today::Biscuit::default(),
+            today_motion: Default::default(),
             cloister_settings: CloisterSettings::default(),
             friend_garden: None,
             form: BeginForm::default(),
