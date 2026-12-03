@@ -12,7 +12,7 @@ pub fn render(
     this: &mut MainView,
     active: &ActiveSession,
     view: &View,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<MainView>,
 ) -> Div {
     let p = cx.palette();
@@ -114,9 +114,7 @@ pub fn render(
                                         .line_height(px(160.))
                                         .child(format::countdown(active.remaining)),
                                 )
-                                .child(div().h(px(6.)).w_full().bg(p.sunk).child(
-                                    div().h_full().w(relative(active.progress())).bg(p.accent),
-                                ))
+                                .child(progress_bar(active, window, &p))
                                 .child(
                                     div()
                                         .flex()
@@ -169,6 +167,28 @@ pub fn render(
                         .child("This Block can't be cancelled."),
                 ),
         )
+}
+
+/// A Deep Session's progress is the dachshund, growing from the start time to the end time
+/// (doc 58). A plain Block keeps the flat bar.
+fn progress_bar(active: &ActiveSession, window: &Window, p: &crate::theme::Palette) -> AnyElement {
+    if !active.deep {
+        return div()
+            .h(px(6.))
+            .w_full()
+            .bg(p.sunk)
+            .child(div().h_full().w(relative(active.progress())).bg(p.accent))
+            .into_any_element();
+    }
+    // The column is the window less its 40 pt sides, at most 880 pt.
+    let track = (f32::from(window.viewport_size().width) - 80.).min(880.);
+    crate::sausage::sausage(
+        SharedString::from(format!("sausage-{}", active.block_id)),
+        track,
+        active.starts_at,
+        active.ends_at,
+        crate::cat::reduce_motion(),
+    )
 }
 
 /// A quiet text link to another screen; the Deep Session stays the hero until it ends.

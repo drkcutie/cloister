@@ -91,3 +91,10 @@ test-all: test test-android test-backend
 check:
     cargo fmt --check
     cargo clippy --workspace --all-targets -q -- -D warnings
+
+# Re-render the sausage progress bar's frames in Blender and shrink them (doc 58)
+render-sausage:
+    rm -rf desktop/crates/cloister-app/assets/dachshund/frames/sausage android/app/src/main/assets/sausage
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P scripts/render-sausage.py -- render
+    python3 scripts/shrink-pngs.py desktop/crates/cloister-app/assets/dachshund/frames/sausage
+    cp -R desktop/crates/cloister-app/assets/dachshund/frames/sausage android/app/src/main/assets/sausage

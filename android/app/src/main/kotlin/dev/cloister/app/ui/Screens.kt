@@ -218,7 +218,9 @@ fun ActiveScreen(block: Block, enforcing: Boolean, cat: dev.cloister.core.Cat, o
             }
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(Copy.countdown(Duration.between(now, block.endsAt)), style = Type.timer, color = c.ink)
-                Progress(fraction, "${(fraction * 100).toInt()} percent of this ${if (block.deep) "Deep Session" else "Block"} has elapsed")
+                val elapsedCopy = "${(fraction * 100).toInt()} percent of this ${if (block.deep) "Deep Session" else "Block"} has elapsed"
+                // A Deep Session's progress is the dachshund (doc 58); a plain Block keeps the bar.
+                if (block.deep) Sausage(block.startsAt, block.endsAt, now, elapsedCopy) else Progress(fraction, elapsedCopy)
                 Text("Ends at ${Copy.clock(block.endsAt)}", style = Type.detail, color = c.ink2)
             }
         }

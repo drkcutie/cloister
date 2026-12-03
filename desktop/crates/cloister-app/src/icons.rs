@@ -60,7 +60,7 @@ impl Assets {
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        match Self::phosphor(path) {
+        match Self::phosphor(path).or_else(|| crate::sausage::asset(path)) {
             Some(bytes) => Ok(Some(Cow::Borrowed(bytes))),
             None => gpui_kit::assets::Assets.load(path),
         }

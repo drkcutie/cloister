@@ -10,6 +10,7 @@ mod celebration;
 mod icons;
 mod quick_add;
 mod ritual;
+mod sausage;
 mod screens;
 mod sound;
 mod state;

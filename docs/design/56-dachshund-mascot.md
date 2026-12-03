@@ -17,8 +17,9 @@ ADR 0006.
 
 ## Features (all agreed)
 
-1. **Sausage progress bar:** a running Block is drawn as the dog's body, reaching from the
-   start to the end time.
+1. **Sausage progress bar:** a running Deep Session is drawn as the dog's body, reaching from
+   the start to the end time, slithering like a snake while its cloak streams like a cape.
+   Rendered in Blender; design in [58](58-sausage-progress-bar.md).
 2. **Coiling:** when the dog is too long for its space, it curls around the Garden or sidebar.
 3. **Shutdown Ritual as a bedtime walk:** the dog trots alongside the steps and curls up on
    "Shutdown complete".
