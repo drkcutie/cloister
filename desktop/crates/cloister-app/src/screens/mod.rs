@@ -39,8 +39,8 @@ use chrono::Utc;
 use cloister_app_model::{
     cat_view, posed_cat_view, BeginForm, CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm,
     CatScene, Celebration, CelebrationKind, Celebrations, ClockSetting, CloisterScreen,
-    CloisterSettings, FriendGarden, GardenScreen, Hold, InviteHold, Length, Moment, Navigation,
-    Notice, Screen, SettingsForm, SettingsSection, Sounds,
+    CloisterSettings, FriendGarden, GardenScreen, GraphSetting, Hold, InviteHold, Length, Moment,
+    Navigation, Notice, Screen, SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -99,6 +99,8 @@ pub struct MainView {
     sounds: Sounds,
     /// 12- or 24-hour time on this Device (the switch on the Workday page).
     clock: ClockSetting,
+    /// The period Today's graph shows on this Device (its Week · Month · Year switch).
+    graph_period: GraphSetting,
     /// The running Block and whether a Depth Rating was owed, as last seen: a change means a
     /// Block just ended or was rated, and a celebration may be owed.
     seen: (Option<String>, bool),
@@ -225,6 +227,7 @@ impl MainView {
             celebration_focus: cx.focus_handle(),
             sounds: Sounds::from_env(),
             clock: ClockSetting::from_env(),
+            graph_period: GraphSetting::from_env(),
             seen: (None, false),
             cat_name,
             cat_form: None,

@@ -1,8 +1,10 @@
+mod graph;
 mod info;
 mod loose_ends;
 mod page;
 mod up_next;
 
+pub use graph::{CloisterGlance, GraphCell, GraphPeriod, GraphTile, GraphView, Shade, StreakLine};
 pub use info::Info;
 pub use loose_ends::{LooseEndRow, LooseEndsTile};
 pub use page::{

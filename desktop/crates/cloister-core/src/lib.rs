@@ -33,8 +33,9 @@ pub use day_plan::{
 };
 pub use refusal::{Details, Refusal, NOTHING_CHANGED};
 pub use review::{
-    is_last_workday_of_week, next_week_boundary, week_start, week_summary, weekly_target_at,
-    PendingWeeklyTarget, WeekSummary, WeeklyTarget, DEPTH_TREND_LENGTH, WEEKLY_TARGET_HOURS,
+    deep_minutes_by_day, is_last_workday_of_week, next_week_boundary, week_start, week_summary,
+    weekly_target_at, PendingWeeklyTarget, WeekSummary, WeeklyTarget, DEPTH_TREND_LENGTH,
+    WEEKLY_TARGET_HOURS,
 };
 pub use ritual::{
     next_workday_plan, ritual, ritual_due_at, ritual_screen, shutdown_delays_left,

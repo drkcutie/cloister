@@ -7,11 +7,12 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, Info, NoticeKind, PlanBackend, RitualLink, SlotProgress, Today,
-    TodayPage, UpNext, WarningKind, Zone,
+    AccountStatus, Enforcer, GraphPeriod, GraphSetting, Info, NoticeKind, PlanBackend, RitualLink,
+    Shade, SlotProgress, Today, TodayPage, UpNext, WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};
+use cloister_sync::CloisterView;
 
 fn t(s: &str) -> DateTime<Utc> {
     s.parse().unwrap()
@@ -166,7 +167,7 @@ impl Day {
     fn page(&self) -> TodayPage {
         self.page_with(AccountStatus {
             online: Some(true),
-            streak: None,
+            ..Default::default()
         })
     }
 }
@@ -417,10 +418,13 @@ fn the_streak_is_shown_small_and_only_once_there_is_one() {
         day.page_with(AccountStatus {
             online: Some(true),
             streak,
+            ..Default::default()
         })
+        .graph
         .streak
+        .map(|s| format!("{} {}", s.figure, s.label))
     };
-    assert_eq!(with(Some(4)).as_deref(), Some("Streak 4"));
+    assert_eq!(with(Some(4)).as_deref(), Some("4 day Streak"));
     assert_eq!(with(Some(0)), None);
     assert_eq!(with(None), None);
 }
@@ -451,7 +455,7 @@ fn warnings_appear_only_when_something_is_wrong() {
 
     let offline = Day::at("2026-01-05T10:00:00Z").page_with(AccountStatus {
         online: Some(false),
-        streak: None,
+        ..Default::default()
     });
     assert_eq!(
         offline.warnings.iter().map(|w| w.kind).collect::<Vec<_>>(),
@@ -719,4 +723,290 @@ fn after_shutdown_time_there_is_no_up_next() {
         &[("09:00", "11:00", "Deep work", true)],
     );
     assert_eq!(evening.page().up_next, None);
+}
+
+// The graph tile: This week · This month · This year (#61).
+
+#[test]
+fn the_week_graph_totals_the_weeks_deep_hours_against_the_weekly_target() {
+    let day = Day::at("2026-01-07T15:00:00Z")
+        .sent(
+            "2026-01-05T08:00:00Z",
+            Command::SetWeeklyTarget { hours: 15 },
+        )
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T11:30:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:00:00Z", true)
+        .deep_block("wed", "2026-01-07T09:00:00Z", "2026-01-07T11:30:00Z", true);
+    let week = day.page().graph.week;
+    assert_eq!(week.figure, "6");
+    assert_eq!(week.label, "of 15 Deep Hours this week");
+    let names: Vec<&str> = week.cells.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["M", "T", "W", "T", "F", "S", "S"]);
+    assert_eq!(week.cells[0].date, monday());
+
+    let no_target = Day::at("2026-01-07T15:00:00Z")
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T11:30:00Z", true)
+        .page()
+        .graph
+        .week;
+    assert_eq!(no_target.figure, "2.5");
+    assert_eq!(no_target.label, "Deep Hours this week");
+}
+
+#[test]
+fn the_month_graph_is_a_calendar_of_the_month_with_its_total() {
+    let day = Day::at("2026-01-07T15:00:00Z")
+        .deep_block("fri", "2026-01-02T09:00:00Z", "2026-01-02T11:00:00Z", true)
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T11:30:00Z", true)
+        // December's: not this month's.
+        .deep_block("dec", "2025-12-31T09:00:00Z", "2025-12-31T12:00:00Z", true);
+    let month = day.page().graph.month;
+    assert_eq!(month.figure, "4.5");
+    assert_eq!(month.label, "Deep Hours in January");
+    assert_eq!(month.columns, 7);
+    assert_eq!(month.heading, ["M", "T", "W", "T", "F", "S", "S"]);
+    // 1 January 2026 is a Thursday: three empty places before it.
+    assert_eq!(month.lead, 3);
+    assert_eq!(month.cells.len(), 31);
+    assert_eq!(month.cells[0].name, "1");
+    assert_eq!(month.cells[30].name, "31");
+}
+
+#[test]
+fn the_year_graph_is_twelve_months_each_shaded_by_its_total() {
+    let mut day = Day::at("2026-03-04T15:00:00Z");
+    // 25 hours in January, 2 in February, 1 so far in March.
+    for d in 5..=9 {
+        day = day.deep_block(
+            &format!("jan{d}"),
+            &format!("2026-01-0{d}T08:00:00Z"),
+            &format!("2026-01-0{d}T13:00:00Z"),
+            true,
+        );
+    }
+    let day = day
+        .deep_block("feb", "2026-02-03T09:00:00Z", "2026-02-03T11:00:00Z", true)
+        .deep_block("mar", "2026-03-02T09:00:00Z", "2026-03-02T10:00:00Z", true);
+    let year = day.page().graph.year;
+    assert_eq!(year.figure, "28");
+    assert_eq!(year.label, "Deep Hours in 2026");
+    assert_eq!(year.columns, 6);
+    let names: Vec<&str> = year.cells.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    );
+    // A month's steps are twenty times a day's: under 20h, 20 to 40h, ...
+    assert_eq!(year.cells[0].shade, Shade::OneToTwo);
+    assert_eq!(year.cells[1].shade, Shade::UnderOne);
+    assert_eq!(
+        year.cells[0].hover.as_deref(),
+        Some("January · 25 Deep Hours")
+    );
+    // This month is ringed; the months to come are empty, with nothing to say.
+    let ringed: Vec<&str> = year
+        .cells
+        .iter()
+        .filter(|c| c.today)
+        .map(|c| c.name.as_str())
+        .collect();
+    assert_eq!(ringed, ["Mar"]);
+    assert!(year.cells[3].future);
+    assert_eq!(year.cells[3].shade, Shade::None);
+    assert_eq!(year.cells[3].hover, None);
+}
+
+#[test]
+fn a_days_square_is_shaded_by_its_deep_hours_on_fixed_steps() {
+    let day = Day::at("2026-01-09T15:00:00Z")
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T09:30:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:00:00Z", true)
+        .deep_block("wed", "2026-01-07T09:00:00Z", "2026-01-07T11:59:00Z", true)
+        .deep_block("thu", "2026-01-08T09:00:00Z", "2026-01-08T12:00:00Z", true);
+    let shades: Vec<Shade> = day
+        .page()
+        .graph
+        .week
+        .cells
+        .iter()
+        .map(|c| c.shade)
+        .collect();
+    assert_eq!(
+        shades,
+        [
+            Shade::UnderOne,
+            Shade::OneToTwo,
+            Shade::TwoToThree,
+            Shade::ThreePlus,
+            Shade::None,
+            Shade::None,
+            Shade::None,
+        ]
+    );
+    assert_eq!(
+        [Shade::None, Shade::UnderOne, Shade::ThreePlus].map(Shade::level),
+        [0, 1, 4]
+    );
+}
+
+#[test]
+fn rest_days_are_outlined_today_is_ringed_and_days_to_come_are_empty() {
+    let week = Day::at("2026-01-07T15:00:00Z").page().graph.week;
+    let rest: Vec<bool> = week.cells.iter().map(|c| c.rest_day).collect();
+    assert_eq!(rest, [false, false, false, false, false, true, true]);
+    let today: Vec<bool> = week.cells.iter().map(|c| c.today).collect();
+    assert_eq!(today, [false, false, true, false, false, false, false]);
+    let future: Vec<bool> = week.cells.iter().map(|c| c.future).collect();
+    assert_eq!(future, [false, false, false, true, true, true, true]);
+    assert_eq!(week.cells[3].hover, None);
+}
+
+/// The cloister view as the backend gives it: you (with your own Receipts) and `others`.
+fn cloister(you: serde_json::Value, others: serde_json::Value) -> CloisterView {
+    let friend = |name: &str, you: bool, receipts: &serde_json::Value| {
+        serde_json::json!({
+            "account": name, "display_name": name, "host": you, "you": you,
+            "joined_at": "2026-01-01T00:00:00Z", "leaving_at": null,
+            "streak": 0, "receipts": receipts,
+        })
+    };
+    let mut friends = vec![friend("You", true, &you)];
+    for (name, receipts) in others.as_object().unwrap() {
+        friends.push(friend(name, false, receipts));
+    }
+    serde_json::from_value(serde_json::json!({
+        "cloister": {
+            "id": "c1", "created_at": "2026-01-01T00:00:00Z",
+            "friends": friends, "invites": [],
+        },
+        "removed_at": null,
+    }))
+    .unwrap()
+}
+
+fn receipt(date: &str, verdict: Option<&str>) -> serde_json::Value {
+    serde_json::json!({
+        "date": date,
+        "rest_day": verdict.is_none(),
+        "verdict": verdict,
+        "line": verdict.map(|v| format!("{v}_1")),
+        "deep_minutes": 0, "planned_deep_minutes": 0,
+        "ritual": verdict.map(|_| "completed"),
+        "shutdown_delay": false,
+    })
+}
+
+fn with_cloister(day: &Day, view: Option<CloisterView>) -> TodayPage {
+    day.page_with(AccountStatus {
+        online: Some(true),
+        cloister: view,
+        ..Default::default()
+    })
+}
+
+#[test]
+fn hovering_a_day_says_its_deep_hours_and_once_closed_its_verdict() {
+    let day = Day::at("2026-01-12T10:00:00Z")
+        .deep_block("mon", "2026-01-05T09:00:00Z", "2026-01-05T11:30:00Z", true)
+        .deep_block("tue", "2026-01-06T09:00:00Z", "2026-01-06T10:00:00Z", true)
+        .deep_block(
+            "today",
+            "2026-01-12T08:00:00Z",
+            "2026-01-12T09:30:00Z",
+            true,
+        );
+    let yours = serde_json::json!([
+        receipt("2026-01-10", None),
+        receipt("2026-01-06", Some("fell_off")),
+        receipt("2026-01-05", Some("locked_in")),
+    ]);
+    let page = with_cloister(&day, Some(cloister(yours, serde_json::json!({}))));
+    let hover = |d: u32| {
+        page.graph.month.cells[d as usize - 1]
+            .hover
+            .clone()
+            .unwrap_or_default()
+    };
+    assert_eq!(hover(5), "Mon 5 Jan · 2.5 Deep Hours · Locked In");
+    assert_eq!(hover(6), "Tue 6 Jan · 1 Deep Hours · Fell Off");
+    // No Receipt yet (or none shared): no verdict, only the hours.
+    assert_eq!(hover(7), "Wed 7 Jan · 0 Deep Hours");
+    assert_eq!(hover(10), "Sat 10 Jan · Rest Day");
+    assert_eq!(hover(12), "Mon 12 Jan · 1.5 Deep Hours");
+    assert_eq!(page.graph.month.cells[12].hover, None);
+
+    // Outside a cloister there are no Receipts to read a verdict from.
+    let alone = with_cloister(&day, None);
+    assert_eq!(
+        alone.graph.month.cells[4].hover.as_deref(),
+        Some("Mon 5 Jan · 2.5 Deep Hours")
+    );
+}
+
+#[test]
+fn the_cloister_glance_shows_friends_closed_days_and_hides_with_no_cloister() {
+    let day = Day::at("2026-01-09T10:00:00Z");
+    let others = serde_json::json!({
+        "ana": [receipt("2026-01-08", Some("locked_in")), receipt("2026-01-07", Some("fell_off"))],
+        "jo": [receipt("2026-01-08", Some("fell_off"))],
+        "kim": [receipt("2026-01-08", Some("locked_in"))],
+        "sol": [],
+    });
+    let page = with_cloister(&day, Some(cloister(serde_json::json!([]), others)));
+    let glance = page.graph.cloister.expect("in a cloister");
+    assert_eq!(glance.initials, ["A", "J", "K", "S"]);
+    assert_eq!(glance.text, "2 of 3 Locked In yesterday");
+
+    // Monday: the latest closed Workday is Friday's.
+    let monday = Day::at("2026-01-12T10:00:00Z");
+    let others = serde_json::json!({
+        "ana": [receipt("2026-01-11", None), receipt("2026-01-09", Some("locked_in"))],
+    });
+    let page = with_cloister(&monday, Some(cloister(serde_json::json!([]), others)));
+    assert_eq!(
+        page.graph.cloister.unwrap().text,
+        "1 of 1 Locked In on Fri 9 Jan"
+    );
+
+    // No cloister, a view without one, or only you in it: hidden.
+    assert_eq!(with_cloister(&day, None).graph.cloister, None);
+    let outside: CloisterView = serde_json::from_value(serde_json::json!({
+        "cloister": null, "removed_at": null,
+    }))
+    .unwrap();
+    assert_eq!(with_cloister(&day, Some(outside)).graph.cloister, None);
+    let alone = cloister(serde_json::json!([]), serde_json::json!({}));
+    assert_eq!(with_cloister(&day, Some(alone)).graph.cloister, None);
+}
+
+#[test]
+fn the_graph_and_streak_explain_themselves_and_the_period_is_remembered_per_device() {
+    let graph = Day::at("2026-01-07T15:00:00Z").page().graph;
+    assert_eq!(
+        graph.info.text(),
+        "Each square is a day. The darker it is, the more Deep Hours you did. \
+         Outlined squares are Rest Days."
+    );
+    let streak = Day::at("2026-01-07T15:00:00Z")
+        .page_with(AccountStatus {
+            streak: Some(4),
+            ..Default::default()
+        })
+        .graph
+        .streak
+        .unwrap();
+    assert_eq!(
+        streak.info.text(),
+        "Workdays in a row you kept your own plan. Rest Days never break it."
+    );
+    assert_eq!(graph.view(GraphPeriod::Year).label, "Deep Hours in 2026");
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("graph.json");
+    let mut setting = GraphSetting::open(&path);
+    assert_eq!(setting.period(), GraphPeriod::Week, "it opens on the Week");
+    setting.set(GraphPeriod::Month);
+    assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Month);
+    std::fs::write(&path, "not json").unwrap();
+    assert_eq!(GraphSetting::open(&path).period(), GraphPeriod::Week);
 }

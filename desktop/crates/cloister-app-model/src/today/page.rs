@@ -8,12 +8,15 @@
 
 use chrono::{DateTime, Duration, NaiveDate, NaiveTime, Utc};
 use cloister_core::{
-    day_plan, next_workday_start, ritual_due_at, ritual_screen, workday, DayPlan, RitualScreen,
-    State, Workday,
+    day_plan, next_workday_start, ritual_due_at, ritual_screen, workday, Block, DayPlan,
+    RitualScreen, State, Workday,
 };
 
+use super::graph::graph_tile;
 use super::up_next::up_next;
-use super::{Info, LooseEndsTile, Today, UpNext, View, WorkdayEnded};
+use super::{GraphTile, Info, LooseEndsTile, Today, UpNext, View, WorkdayEnded};
+use cloister_sync::CloisterView;
+
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
 use crate::format::{clock, hours, Zone};
@@ -21,11 +24,13 @@ use crate::notice::Notice;
 use crate::scoreboard::deep_hours_figure;
 
 /// What Today needs from the account besides its state: whether this Device is online (None
-/// when not signed in) and your Streak, when the backend has said (None when unknown).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// when not signed in), your Streak, when the backend has said (None when unknown), and the
+/// cloister view as last read (None when not read or not signed in).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AccountStatus {
     pub online: Option<bool>,
     pub streak: Option<u32>,
+    pub cloister: Option<CloisterView>,
 }
 
 /// The Today page.
@@ -47,8 +52,9 @@ pub struct TodayPage {
     pub ended: Option<WorkdayEnded>,
     /// After Shutdown Time: the way into the Shutdown Ritual, or that it's done.
     pub ritual: Option<RitualLink>,
-    /// "Streak 4": small and quiet, and only once there is one.
-    pub streak: Option<String>,
+    /// Your Deep Hours as squares, This week · This month · This year, with the Streak and
+    /// the cloister glance under them.
+    pub graph: GraphTile,
     /// Only what is wrong, most serious first. Empty on a calm day.
     pub warnings: Vec<Warning>,
     /// The open Loose Ends, to capture and let go any time.
@@ -243,10 +249,13 @@ impl<E: Enforcer> Today<E> {
             },
             shutdown,
             ritual,
-            streak: account
-                .streak
-                .filter(|s| *s > 0)
-                .map(|s| format!("Streak {s}")),
+            graph: graph_tile(
+                &with_blocks(state, &self.blocks),
+                date,
+                now,
+                account.streak,
+                account.cloister.as_ref(),
+            ),
             warnings: warnings(&view, account, &zone),
             ended: view.ended,
             loose_ends: LooseEndsTile::of(state),
@@ -285,6 +294,17 @@ fn warnings(view: &View, account: &AccountStatus, zone: &Zone) -> Vec<Warning> {
         });
     }
     warnings
+}
+
+/// The account's state with the Blocks the service knows of, so a Deep Session counts on this
+/// Device before it syncs (an id counts once).
+fn with_blocks(state: &State, blocks: &[Block]) -> State {
+    let mut state = state.clone();
+    let known: Vec<String> = state.blocks.iter().map(|b| b.id.clone()).collect();
+    state
+        .blocks
+        .extend(blocks.iter().filter(|b| !known.contains(&b.id)).cloned());
+    state
 }
 
 /// The plan of `date` (saved, or its Schedule's draft), unless it's a Rest Day.
