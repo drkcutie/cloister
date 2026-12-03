@@ -7,8 +7,8 @@ use std::io;
 
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use cloister_app_model::{
-    AccountStatus, Enforcer, GraphPeriod, GraphSetting, Info, PlanBackend, RitualLink, Shade,
-    SlotProgress, Today, TodayPage, WarningKind, Zone,
+    AccountStatus, Enforcer, GraphPeriod, GraphSetting, Info, NoticeKind, PlanBackend, RitualLink,
+    Shade, SlotProgress, Today, TodayPage, WarningKind, Zone,
 };
 use cloister_core::{decide, Block, Command, Enforcement, Outcome, ScheduleSlot, SlotInput, State};
 use cloister_enforcer::ipc::{Request, Response};
@@ -538,6 +538,98 @@ fn deep_hours_today_count_from_the_start_of_the_local_day() {
     let view = day.today().view(day.account.now);
     assert_eq!(view.deep_hours_today, Duration::minutes(30));
     assert_eq!(view.deep_hours_this_week, Duration::minutes(60));
+}
+
+/// The open Loose Ends tonight's Shutdown Ritual shows, at 17:00.
+fn in_tonights_ritual(day: &mut Day) -> Vec<String> {
+    let earlier = day.account.now;
+    day.account.now = t("2026-01-05T17:00:00Z");
+    let flow = cloister_app_model::RitualFlow::open(&day.account, Zone::Utc);
+    let texts = flow
+        .loose_ends(&day.account)
+        .into_iter()
+        .map(|l| l.text)
+        .collect();
+    day.account.now = earlier;
+    texts
+}
+
+fn loose_end_texts(page: &TodayPage) -> Vec<String> {
+    page.loose_ends
+        .items
+        .iter()
+        .map(|l| l.text.clone())
+        .collect()
+}
+
+#[test]
+fn a_loose_end_captured_on_today_appears_on_today_and_in_the_ritual() {
+    let mut day = Day::at("2026-01-05T10:00:00Z");
+    let page = day.page();
+    assert_eq!(page.loose_ends.title, "Loose Ends");
+    assert_eq!(page.loose_ends.info, Info::LooseEnds);
+    assert!(page.loose_ends.items.is_empty());
+
+    assert_eq!(page.loose_ends.capture(&day.account, "Reply to Ana"), None);
+    assert_eq!(
+        page.loose_ends
+            .capture(&day.account, "Book the room for Tuesday"),
+        None
+    );
+
+    let page = day.page();
+    assert_eq!(
+        loose_end_texts(&page),
+        ["Reply to Ana", "Book the room for Tuesday"]
+    );
+    assert_eq!(page.loose_ends.count, "2");
+    assert_eq!(
+        in_tonights_ritual(&mut day),
+        ["Reply to Ana", "Book the room for Tuesday"]
+    );
+}
+
+#[test]
+fn a_loose_end_let_go_on_today_leaves_today_and_the_ritual() {
+    let mut day = Day::at("2026-01-05T10:00:00Z");
+    let tile = day.page().loose_ends;
+    tile.capture(&day.account, "Reply to Ana");
+    tile.capture(&day.account, "Book the room for Tuesday");
+
+    let page = day.page();
+    let ana = page.loose_ends.items[0].id.clone();
+    assert_eq!(page.loose_ends.let_go(&day.account, &ana), None);
+
+    let page = day.page();
+    assert_eq!(loose_end_texts(&page), ["Book the room for Tuesday"]);
+    assert_eq!(page.loose_ends.count, "1");
+    assert_eq!(in_tonights_ritual(&mut day), ["Book the room for Tuesday"]);
+}
+
+#[test]
+fn an_empty_or_overlong_loose_end_is_refused_with_a_plain_notice() {
+    let day = Day::at("2026-01-05T10:00:00Z");
+    let tile = day.page().loose_ends;
+    let says = "A Loose End needs a few words, 500 characters at most.";
+
+    let empty = tile.capture(&day.account, "   ").expect("refused");
+    assert_eq!(empty.text, says);
+    assert_eq!(empty.kind, NoticeKind::WhatIsSo);
+    let long = tile
+        .capture(&day.account, &"a".repeat(501))
+        .expect("refused");
+    assert_eq!(long.text, says);
+    assert!(day.page().loose_ends.items.is_empty());
+}
+
+#[test]
+fn the_loose_ends_info_explains_the_term() {
+    assert_eq!(
+        Info::LooseEnds.text(),
+        "Loose Ends are anything still on your mind: an email you owe, a call to make. \
+         Write them down and they stop nagging you. They come back in tonight's Shutdown \
+         Ritual, where you can plan them into tomorrow."
+    );
 }
 
 // The graph tile: This week · This month · This year (#61).

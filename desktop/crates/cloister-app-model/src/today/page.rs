@@ -13,7 +13,7 @@ use cloister_core::{
 };
 
 use super::graph::graph_tile;
-use super::{GraphTile, Info, Today, View, WorkdayEnded};
+use super::{GraphTile, Info, LooseEndsTile, Today, View, WorkdayEnded};
 use cloister_sync::CloisterView;
 
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
@@ -54,6 +54,8 @@ pub struct TodayPage {
     pub graph: GraphTile,
     /// Only what is wrong, most serious first. Empty on a calm day.
     pub warnings: Vec<Warning>,
+    /// The open Loose Ends, to capture and let go any time.
+    pub loose_ends: LooseEndsTile,
 }
 
 /// The time left until Shutdown Time (or, after a Shutdown Delay, the Shutdown Ritual).
@@ -244,6 +246,7 @@ impl<E: Enforcer> Today<E> {
             ),
             warnings: warnings(&view, account, &zone),
             ended: view.ended,
+            loose_ends: LooseEndsTile::of(state),
         }
     }
 }

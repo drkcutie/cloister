@@ -92,4 +92,5 @@ pub use today::{
     GraphView, Info, PlanView, RatingPrompt, RitualLink, Shade, ShutdownCountdown, SlotProgress,
     SlotRow, StreakLine, Summary, Today, TodayPage, View, Warning, WarningKind, WorkdayEnded,
 };
+pub use today::{LooseEndRow, LooseEndsTile};
 pub use try_it::{TryIt, TryItPhase, TryItWords};

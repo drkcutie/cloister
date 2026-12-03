@@ -10,6 +10,7 @@ pub enum Info {
     /// The graph tile's squares.
     Graph,
     Streak,
+    LooseEnds,
 }
 
 impl Info {
@@ -29,6 +30,11 @@ impl Info {
                  Outlined squares are Rest Days."
             }
             Info::Streak => "Workdays in a row you kept your own plan. Rest Days never break it.",
+            Info::LooseEnds => {
+                "Loose Ends are anything still on your mind: an email you owe, a call to make. \
+                 Write them down and they stop nagging you. They come back in tonight's \
+                 Shutdown Ritual, where you can plan them into tomorrow."
+            }
         }
     }
 }
