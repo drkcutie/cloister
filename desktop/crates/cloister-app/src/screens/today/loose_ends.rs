@@ -109,7 +109,7 @@ fn with_account(
     let cloister = handle.0.clone();
     cloister.update(cx, |c, cx| {
         let notice = match c.signed_in_device() {
-            Some(device) => send(&c.today_page().loose_ends, device),
+            Some(device) => send(&c.today_page(Default::default()).loose_ends, device),
             None => Some(Notice::what_is_so(
                 "Loose Ends are kept in your account. Sign in to capture them.",
             )),

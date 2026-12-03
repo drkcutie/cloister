@@ -85,8 +85,3 @@ pub fn info(id: &'static str, info: Info, p: &Palette) -> Button {
         .tooltip(info.text())
         .tooltip_show_delay(INFO_DELAY)
 }
-
-/// A place laid out for a tile that its own ticket fills (Loose Ends, Biscuit, the graph).
-pub fn reserved(p: &Palette) -> Div {
-    tile(p)
-}

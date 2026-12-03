@@ -13,7 +13,7 @@ use std::f32::consts::PI;
 use std::sync::{Arc, LazyLock};
 use std::time::Instant;
 
-use cloister_app_model::{CatArt, CatFrame, CatReaction, Glance};
+use cloister_app_model::{BiscuitClick, CatArt, CatFrame, CatReaction, Glance};
 use gpui_kit::*;
 
 use crate::theme::{motion, Palette};
@@ -310,6 +310,47 @@ fn alive(mut r: Rig, frame: &CatFrame, phase: f32) -> Rig {
     r
 }
 
+/// How long a click's flourish plays.
+fn flourish_length(click: BiscuitClick) -> std::time::Duration {
+    std::time::Duration::from_millis(match click {
+        BiscuitClick::Wiggle => 600,
+        BiscuitClick::TailWag => 500,
+        BiscuitClick::EarFlick => 300,
+    })
+}
+
+/// A click's flourish `t` of the way through (0 to 1): a whole-body wiggle, a tail wag, or an
+/// ear flick, each easing in and out so it starts and ends on the pose.
+fn flourish(mut r: Rig, click: BiscuitClick, t: f32) -> Rig {
+    let envelope = (PI * t).sin();
+    match click {
+        BiscuitClick::Wiggle => {
+            let dx = 2. * envelope * (3. * 2. * PI * t).sin();
+            for part in [
+                &mut r.tail,
+                &mut r.back_legs,
+                &mut r.front_legs,
+                &mut r.body,
+                &mut r.head,
+                &mut r.ear,
+                &mut r.eye,
+            ] {
+                part.x += dx;
+            }
+        }
+        BiscuitClick::TailWag => {
+            let s = envelope * (2. * 2. * PI * t).sin();
+            r.tail = r.tail.up(3. * s);
+            r.tail.x -= s.abs();
+        }
+        BiscuitClick::EarFlick => {
+            r.ear = r.ear.up(3. * envelope);
+            r.ear.h -= 2. * envelope;
+        }
+    }
+    r
+}
+
 /// One set of part images: Day's or Night's.
 struct Art {
     cushion: Arc<Image>,
@@ -425,12 +466,31 @@ fn draw(p: &Palette, art: CatArt, r: &Rig, size: f32) -> Div {
 /// The Cat in `frame` at `size` px square: still when nothing moves, otherwise one loop that
 /// runs the idle motion and any glide, re-drawn about 30 times a second.
 pub fn animated(p: &Palette, frame: CatFrame, size: f32, id: &str) -> AnyElement {
+    animated_with(p, frame, None, size, id)
+}
+
+/// [`animated`], with a click's flourish (Biscuit on Today) playing since its instant.
+pub fn animated_with(
+    p: &Palette,
+    frame: CatFrame,
+    clicked: Option<(BiscuitClick, Instant)>,
+    size: f32,
+    id: &str,
+) -> AnyElement {
     let now = Instant::now();
+    let clicked_at = move |now: Instant| {
+        clicked.and_then(|(click, at)| {
+            let t = now.saturating_duration_since(at).as_secs_f32()
+                / flourish_length(click).as_secs_f32();
+            (t < 1.).then_some((click, t))
+        })
+    };
+    let flourish_moves = clicked_at(now).is_some();
     let perk_moves = frame
         .perked_since
         .is_some_and(|at| now.saturating_duration_since(at) < motion::CAT_PERK);
     let (rig_now, gliding) = tweened(&frame, now);
-    if !frame.idle.any() && !gliding && !perk_moves {
+    if !frame.idle.any() && !gliding && !perk_moves && !flourish_moves {
         let r = match frame.perked {
             Some(glance) => perked(rig_now, glance, 1.),
             None => rig_now,
@@ -456,7 +516,12 @@ pub fn animated(p: &Palette, frame: CatFrame, size: f32, id: &str) -> AnyElement
                     }
                     _ => r,
                 };
-                draw(&p, frame.art, &alive(r, &frame, t * cycle), size)
+                let r = alive(r, &frame, t * cycle);
+                let r = match clicked_at(now) {
+                    Some((click, t)) => flourish(r, click, t),
+                    None => r,
+                };
+                draw(&p, frame.art, &r, size)
             },
         )
         .into_any_element()

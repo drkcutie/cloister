@@ -186,6 +186,36 @@ fn deep_sessions(state: &State, from: DateTime<Utc>, to: DateTime<Utc>) -> Vec<D
     sessions
 }
 
+/// Deep minutes per local day from `first` to `last` (both included), counted as the scoreboard
+/// counts them: deep Blocks and deep Slots, each id once, only time already worked by `now`.
+pub fn deep_minutes_by_day(
+    state: &State,
+    first: NaiveDate,
+    last: NaiveDate,
+    now: DateTime<Utc>,
+) -> Vec<i64> {
+    let days: Vec<NaiveDate> = first.iter_days().take_while(|d| *d <= last).collect();
+    let bounds: Vec<DateTime<Utc>> = days
+        .iter()
+        .map(|d| day_start(state, *d))
+        .chain(std::iter::once(day_start(state, last + Duration::days(1))))
+        .collect();
+    let sessions = deep_sessions(state, bounds[0], bounds[days.len()]);
+    (0..days.len())
+        .map(|i| {
+            let (from, to) = (bounds[i], bounds[i + 1].min(now));
+            sessions
+                .iter()
+                .map(|s| {
+                    (s.ends_at.min(to) - s.starts_at.max(from))
+                        .num_minutes()
+                        .max(0)
+                })
+                .sum()
+        })
+        .collect()
+}
+
 /// The scoreboard for the ISO week (local) holding `now`, counting time up to `now`.
 pub fn week_summary(state: &State, now: DateTime<Utc>) -> WeekSummary {
     let monday = week_start(local_date(state, now));
@@ -200,20 +230,7 @@ pub fn week_summary(state: &State, now: DateTime<Utc>) -> WeekSummary {
         .collect();
     let week_from = bounds[0];
     let week_to = bounds[7];
-    let sessions = deep_sessions(state, week_from, week_to);
-    let deep_minutes_by_day: Vec<i64> = (0..7)
-        .map(|i| {
-            let (from, to) = (bounds[i], bounds[i + 1].min(now));
-            sessions
-                .iter()
-                .map(|s| {
-                    (s.ends_at.min(to) - s.starts_at.max(from))
-                        .num_minutes()
-                        .max(0)
-                })
-                .sum()
-        })
-        .collect();
+    let deep_minutes_by_day = deep_minutes_by_day(state, monday, days[6], now);
     let since = now - Duration::days(30);
     let mut trend: Vec<u8> = deep_sessions(state, since, now)
         .iter()
