@@ -65,7 +65,7 @@ pub fn render(
                         .children(g.initials.iter().map(|i| {
                             div()
                                 .size(px(20.))
-                                .rounded_full()
+                                .rounded(radius::SMALL)
                                 .bg(p.sunk)
                                 .flex()
                                 .items_center()
