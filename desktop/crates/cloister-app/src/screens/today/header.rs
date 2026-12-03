@@ -11,13 +11,6 @@ use crate::theme::{depth, radius, space, Palette, Type};
 use crate::ui;
 
 pub fn render(page: &TodayPage, p: &Palette) -> Div {
-    let tag = page.ended.as_ref().map(|ended| {
-        if ended.rest_day {
-            "Rest Day"
-        } else {
-            "Evening Lockdown"
-        }
-    });
     div()
         .flex_none()
         .flex()
@@ -35,7 +28,7 @@ pub fn render(page: &TodayPage, p: &Palette) -> Div {
                         .whitespace_nowrap()
                         .child(page.title.clone()),
                 )
-                .children(tag.map(|tag| ui::tag(p, tag))),
+                .children(page.tag.map(|tag| ui::tag(p, tag))),
         )
         .child(day_line(page, p))
 }

@@ -12,7 +12,7 @@ use cloister_core::{
     State, Workday,
 };
 
-use super::up_next::up_next;
+use super::up_next::{after_hours, up_next};
 use super::{Info, LooseEndsTile, Today, UpNext, View, WorkdayEnded};
 use crate::day_plan::{DayPlanEditor, PlanBackend, DEFAULT_WORKDAY};
 use crate::enforcer::Enforcer;
@@ -37,8 +37,11 @@ pub struct TodayPage {
     pub title: String,
     /// Today's plan to edit, or after Shutdown Time the next Workday's, read-only.
     pub plan: PlanView,
-    /// What now, during the workday; None after Shutdown Time (Evening Lockdown, Rest Days).
-    pub up_next: Option<UpNext>,
+    /// "Rest Day" or "Evening Lockdown", the tag after the date. A Workday has none.
+    pub tag: Option<&'static str>,
+    /// What now: during the workday the next Slot; after Shutdown Time, on Rest Days and
+    /// before Workday Start the Shutdown Ritual while it's due, else the next Workday Start.
+    pub up_next: UpNext,
     /// The Deep Hours tile: today only (the week's total lives in the graph tile).
     pub deep_hours: DeepHoursTile,
     /// Under the day line's end, until then, on a Workday: "Shutdown Time ⓘ 17:00 · in 2h 15m".
@@ -182,9 +185,10 @@ impl<E: Enforcer> Today<E> {
         let due_today = ritual_due_at(state, date, now);
         let after_shutdown = view.ended.is_some() || due_today.is_some_and(|due| due <= now);
 
+        let next_start = next_workday_start(state, now)
+            .or(view.ended.as_ref().and_then(|e| e.next_workday_start));
         let plan = if after_shutdown {
-            let next = next_workday_start(state, now)
-                .or(view.ended.as_ref().and_then(|e| e.next_workday_start))
+            let next = next_start
                 .map(|t| zone.date(t))
                 .unwrap_or(date + Duration::days(1));
             plan_view(state, next, date, now, false, &zone)
@@ -217,19 +221,28 @@ impl<E: Enforcer> Today<E> {
         };
 
         let planned_today = planned_minutes(state, date, now);
-        let up_next = (!after_shutdown).then(|| {
+        let up_next = if after_shutdown {
+            after_hours(ritual, next_start, date, &zone)
+        } else {
             up_next(
                 plan_of(state, date, now).as_ref(),
                 shutdown.as_ref(),
                 now,
                 &zone,
             )
-        });
+        };
 
         TodayPage {
             date,
             title: date.format("%A %-d %B").to_string(),
             plan,
+            tag: view.ended.as_ref().map(|ended| {
+                if ended.rest_day {
+                    "Rest Day"
+                } else {
+                    "Evening Lockdown"
+                }
+            }),
             up_next,
             deep_hours: DeepHoursTile {
                 title: "Deep Hours today",
