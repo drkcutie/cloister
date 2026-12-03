@@ -35,6 +35,7 @@ fn svg_bytes(icon: Icon, weight: IconWeight) -> &'static [u8] {
         Icon::Plant => phosphor!("plant"),
         Icon::UsersThree => phosphor!("users-three"),
         Icon::GearSix => phosphor!("gear-six"),
+        Icon::Info => phosphor!("info"),
     };
     match weight {
         IconWeight::Regular => regular,

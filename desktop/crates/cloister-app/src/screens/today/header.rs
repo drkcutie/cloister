@@ -1,0 +1,137 @@
+//! Today's header, one line (doc 59, R9): "Thursday 3 December" beside the day line, and under
+//! the line's end "Shutdown Time ⓘ 17:00 · in 2h 15m". After Shutdown Time and on Rest Days a
+//! tag after the date names the day.
+
+use cloister_app_model::{PlanView, SlotProgress, TodayPage};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::tile;
+use crate::theme::{depth, radius, space, Palette, Type};
+use crate::ui;
+
+pub fn render(page: &TodayPage, p: &Palette) -> Div {
+    let tag = page.ended.as_ref().map(|ended| {
+        if ended.rest_day {
+            "Rest Day"
+        } else {
+            "Evening Lockdown"
+        }
+    });
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(space::S8)
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(space::S3)
+                .child(
+                    Type::Title
+                        .apply(div())
+                        .whitespace_nowrap()
+                        .child(page.title.clone()),
+                )
+                .children(tag.map(|tag| ui::tag(p, tag))),
+        )
+        .child(day_line(page, p))
+}
+
+/// The day as one band from its start to its end: deep Slots in depth, others in the line
+/// colour, and a tick for now. Under its start the day's start; under its end the Shutdown
+/// countdown, or the day's end once there's nothing to count down to.
+fn day_line(page: &TodayPage, p: &Palette) -> Div {
+    let plan = &page.plan;
+    let end = match &page.shutdown {
+        Some(shutdown) => div()
+            .flex()
+            .items_center()
+            .gap(space::S1)
+            .child(
+                Type::Label
+                    .apply(div())
+                    .text_color(p.ink_2)
+                    .child(shutdown.term),
+            )
+            .children(
+                shutdown
+                    .info
+                    .map(|info| tile::info("info-shutdown", info, p)),
+            )
+            .child(
+                Type::Figure(13.)
+                    .apply(div())
+                    .text_color(p.ink)
+                    .child(shutdown.at.clone()),
+            )
+            .child(
+                Type::Label
+                    .apply(div())
+                    .text_color(p.ink_2)
+                    .child(format!("· {}", shutdown.left)),
+            )
+            .children(
+                shutdown
+                    .note
+                    .map(|note| Type::Label.apply(div()).text_color(p.ink_3).child(note)),
+            ),
+        None => figure_label(&plan.ends, p),
+    };
+    div()
+        .flex_1()
+        .min_w_0()
+        .pt(px(18.))
+        .flex()
+        .flex_col()
+        .gap(space::S2)
+        .child(band(plan, p))
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .child(figure_label(&plan.starts, p))
+                .child(end),
+        )
+}
+
+fn band(plan: &PlanView, p: &Palette) -> Div {
+    let segments = plan.slots.iter().map(|s| {
+        let (from, to) = s.span;
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(relative(from))
+            .w(relative((to - from).max(0.0)))
+            .bg(if s.deep { depth(4) } else { p.line })
+            .when(s.progress == SlotProgress::Done, |d| d.opacity(0.55))
+    });
+    let now = plan.now_at.map(|at| {
+        div()
+            .absolute()
+            .top(px(-4.))
+            .h(px(16.))
+            .w(px(2.))
+            .left(relative(at))
+            .bg(depth(3))
+    });
+    div()
+        .relative()
+        .h(px(8.))
+        .w_full()
+        .bg(p.sunk)
+        .rounded(radius::NONE)
+        .children(segments)
+        .children(now)
+}
+
+fn figure_label(text: &str, p: &Palette) -> Div {
+    Type::Figure(12.)
+        .apply(div())
+        .text_color(p.ink_3)
+        .child(text.to_string())
+}

@@ -1,4 +1,4 @@
-Phosphor Icons, vendored for the sidebar (cloister_app_model::Icon).
+Phosphor Icons, vendored for the sidebar and Today's ⓘ (cloister_app_model::Icon).
 
 Source:   Phosphor Icons 2.1.1, npm package @phosphor-icons/core (assets/regular, assets/fill)
           https://phosphoricons.com  https://github.com/phosphor-icons/core
@@ -14,6 +14,7 @@ the app tints them from the palette (GPUI's svg element).
   regular/plant.svg            fill/plant-fill.svg            Garden
   regular/users-three.svg      fill/users-three-fill.svg      Cloister
   regular/gear-six.svg         fill/gear-six-fill.svg         Settings
+  regular/info.svg             fill/info-fill.svg             ⓘ beside a term (Today)
 
 To add one: copy both weights from the same release under Phosphor's own file names, list them
 here, and add the Icon variant (see cloister-app-model/src/navigation.rs).

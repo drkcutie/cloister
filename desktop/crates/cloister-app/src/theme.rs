@@ -1,6 +1,7 @@
 //! Design tokens, defined once. Every colour, size, radius and duration on screen comes from
-//! here (spec #1, "UI and design system"). Corners are cut, not round; enclosure is drawn with
-//! tone and a 1px line: no shadows, blur or gradients, and no red anywhere. Tonal gradients
+//! here (spec #1, "UI and design system"). Corners are soft, from the radius tokens; enclosure
+//! is drawn with tone and a 1px line, or for tiles a faint soft lift (ADR 0009): no hard
+//! shadows, blur or gradients, and no red anywhere. Tonal gradients
 //! and grain are allowed only on illustrated surfaces (the Garden, the Cat, the celebration
 //! layer; ADR 0006), never on controls.
 

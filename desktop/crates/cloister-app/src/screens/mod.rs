@@ -742,7 +742,7 @@ impl Render for MainView {
                 } else {
                     "today"
                 };
-                root.child(today::render(self, &view, &page, key, cx))
+                root.child(today::render(self, &view, &page, key, window, cx))
             }
             (Screen::Settings, _) => {
                 let tab = self.nav.tab();
