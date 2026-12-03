@@ -1,7 +1,8 @@
 //! The Up next tile: the dark tile, two tiles wide, answering "what now?" (doc 59). The next
 //! deep Slot with its countdown and Begin; else the next Slot of any kind; else Shutdown Time
-//! and a quieter Begin; else Plan today. After Shutdown Time, until the evening ticket swaps it,
-//! what the workday ending means and the way into the Shutdown Ritual.
+//! and a quieter Begin; else Plan today. After Shutdown Time, on Rest Days and before Workday
+//! Start (R11 Q5): the way into the Shutdown Ritual while it's due, else when work starts again
+//! ("Tomorrow at 9:00 AM"), with no Begin.
 
 use cloister_app_model::{RitualLink, TodayPage, UpNext, View};
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -15,15 +16,17 @@ use crate::ui;
 
 pub fn render(view: &View, page: &TodayPage, p: &Palette, cx: &mut Context<MainView>) -> Div {
     let quiet = p.side.ink_2;
-    let (eyebrow, body, actions) = match (&page.up_next, &page.ended) {
-        (Some(next), _) if view.active.is_none() => (
-            eyebrow(matches!(next, UpNext::DeepSlot { .. }), p),
-            what(next, p),
-            Some(actions(next, p, cx)),
-        ),
-        (_, Some(ended)) => (eyebrow(false, p), ended_body(ended, p), None),
-        _ => (eyebrow(false, p), div(), None),
+    let next = &page.up_next;
+    let (body, actions) = if view.active.is_some() {
+        (div(), None)
+    } else if next.opens_ritual() {
+        (what(next, p), Some(ritual_button(p, cx)))
+    } else if next.offers_begin() {
+        (what(next, p), Some(actions(next, p, cx)))
+    } else {
+        (what(next, p), None)
     };
+    let eyebrow = eyebrow(matches!(next, UpNext::DeepSlot { .. }), p);
     tile::tile(p)
         .bg(depth(4))
         .text_color(p.on_deep)
@@ -41,9 +44,9 @@ pub fn render(view: &View, page: &TodayPage, p: &Palette, cx: &mut Context<MainV
                 .flex()
                 .flex_col()
                 .gap(space::S3)
-                .children(countdown(page.up_next.as_ref(), quiet, p))
+                .children(countdown(next, quiet, p))
                 .children(actions)
-                .children(ritual(page.ritual, p, cx)),
+                .children(completed(page, p)),
         )
 }
 
@@ -100,8 +103,8 @@ fn what(next: &UpNext, p: &Palette) -> Div {
 }
 
 /// "1h 42m until it starts on its own": the deep Slot's countdown, a duration in brass.
-fn countdown(next: Option<&UpNext>, quiet: Hsla, p: &Palette) -> Option<Div> {
-    let UpNext::DeepSlot { countdown, .. } = next? else {
+fn countdown(next: &UpNext, quiet: Hsla, p: &Palette) -> Option<Div> {
+    let UpNext::DeepSlot { countdown, .. } = next else {
         return None;
     };
     Some(
@@ -178,53 +181,27 @@ fn quiet_button(b: Button, p: &Palette, cx: &App) -> Button {
     .text_color(p.on_deep)
 }
 
-/// After Shutdown Time: what the workday ending means.
-fn ended_body(ended: &cloister_app_model::WorkdayEnded, p: &Palette) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(space::S2)
-        .child(
-            Type::Title
-                .apply(div())
-                .text_color(p.on_deep)
-                .child(ended.headline),
-        )
-        .child(
-            Type::Body
-                .apply(div())
-                .text_color(p.side.ink_2)
-                .child(if ended.rest_day {
-                    "Work tools and distractions are blocked all day."
-                } else {
-                    "Work tools and distractions are blocked until the next Workday Start."
-                }),
-        )
-        .child(
-            Type::Label
-                .apply(div())
-                .text_color(p.on_deep)
-                .child(ended.next_start_text.clone()),
-        )
+/// While the Shutdown Ritual is due: the way into it, in the tile's main button.
+fn ritual_button(p: &Palette, cx: &mut Context<MainView>) -> Div {
+    div().flex().child(ui::press(loud_button(
+        Button::new("begin-ritual")
+            .cursor_pointer()
+            .h(space::TARGET)
+            .px(space::S6)
+            .label("Open the ritual")
+            .on_click(cx.listener(|this, _, _, cx| this.open_ritual(cx))),
+        p,
+    )))
 }
 
-/// After Shutdown Time: the way into the Shutdown Ritual, or that it's done.
-fn ritual(link: Option<RitualLink>, p: &Palette, cx: &mut Context<MainView>) -> Option<Div> {
-    Some(match link? {
-        RitualLink::Due => div().flex().child(ui::press(
-            Button::new("begin-ritual")
-                .cursor_pointer()
-                .primary()
-                .bg(p.on_deep)
-                .text_color(depth(5))
-                .h(space::TARGET)
-                .px(space::S6)
-                .label(RitualLink::Due.text())
-                .on_click(cx.listener(|this, _, _, cx| this.open_ritual(cx))),
-        )),
-        RitualLink::Completed => Type::Body
+/// Under the next Workday Start, once tonight's ritual is done: "Shutdown complete." in brass.
+fn completed(page: &TodayPage, p: &Palette) -> Option<Div> {
+    (matches!(page.up_next, UpNext::WorkdayStart { .. })
+        && page.ritual == Some(RitualLink::Completed))
+    .then(|| {
+        Type::Body
             .apply(div())
             .text_color(p.brass_on_deep)
-            .child(RitualLink::Completed.text()),
+            .child(RitualLink::Completed.text())
     })
 }

@@ -839,7 +839,7 @@ fn up_next_is_the_next_deep_slot_counting_down_to_when_it_starts_on_its_own() {
             ("13:00", "15:00", "Draft the methods section", true),
         ],
     );
-    let up_next = day.page().up_next.expect("Up next during the workday");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::DeepSlot {
@@ -863,7 +863,7 @@ fn with_no_deep_slot_left_up_next_is_the_next_slot_of_any_kind() {
             ("15:30", "16:00", "Supervisor call", false),
         ],
     );
-    let up_next = day.page().up_next.expect("Up next during the workday");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::Slot {
@@ -881,7 +881,7 @@ fn with_nothing_left_today_up_next_is_shutdown_time_and_a_quieter_begin() {
         "2026-01-05",
         &[("13:00", "15:00", "Draft the methods section", true)],
     );
-    let up_next = day.page().up_next.expect("Up next until Shutdown Time");
+    let up_next = day.page().up_next;
     assert_eq!(
         up_next,
         UpNext::NothingLeft {
@@ -896,7 +896,7 @@ fn with_nothing_left_today_up_next_is_shutdown_time_and_a_quieter_begin() {
 #[test]
 fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
     let page = Day::at("2026-01-05T10:00:00Z").page();
-    let up_next = page.up_next.clone().expect("Up next during the workday");
+    let up_next = page.up_next.clone();
     assert_eq!(up_next, UpNext::NothingPlanned);
     assert_eq!(up_next.text(), "Plan today, or begin a Deep Session");
     assert!(up_next.plan_today());
@@ -908,14 +908,137 @@ fn with_nothing_planned_up_next_offers_plan_today_or_a_deep_session() {
     assert!(page.plan_today());
 }
 
+// Evening Lockdown and Rest Days (#67): the bento keeps its shape and swaps what the tiles
+// show. A tag after the date, Up next the Shutdown Ritual or the next Workday Start, and the
+// next Workday's plan, read-only.
+
+/// The Shutdown Ritual of `date`, completed at 17:20 (a Loose End captured at 17:10).
+fn ritual_completed(day: Day, date: &str, weekly_target: Option<u16>) -> Day {
+    day.sent(
+        &format!("{date}T17:10:00Z"),
+        Command::CaptureLooseEnd {
+            loose_end_id: format!("le-{date}"),
+            text: "Reply to Ana".into(),
+        },
+    )
+    .sent(
+        &format!("{date}T17:20:00Z"),
+        Command::CompleteRitual {
+            typed: cloister_core::SHUTDOWN_COMPLETE.into(),
+            weekly_target,
+        },
+    )
+}
+
 #[test]
-fn after_shutdown_time_there_is_no_up_next() {
-    let evening = Day::at("2026-01-05T17:30:00Z").plan(
-        "2026-01-04T20:00:00Z",
-        "2026-01-05",
-        &[("09:00", "11:00", "Deep work", true)],
+fn after_shutdown_time_with_the_ritual_due_up_next_is_the_shutdown_ritual() {
+    let page = Day::at("2026-01-05T17:30:00Z")
+        .plan(
+            "2026-01-05T12:00:00Z",
+            "2026-01-06",
+            &[
+                ("09:00", "12:00", "Write the results", true),
+                ("12:00", "17:00", "Meetings and email", false),
+            ],
+        )
+        .page();
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(page.up_next, UpNext::Ritual);
+    assert_eq!(page.up_next.text(), "Begin the Shutdown Ritual");
+    assert!(page.up_next.opens_ritual());
+    assert!(!page.up_next.offers_begin());
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+    assert_eq!(page.plan.slots[0].label, "Write the results");
+}
+
+#[test]
+fn once_the_ritual_is_done_up_next_is_tomorrows_workday_start() {
+    let day = Day::at("2026-01-05T17:30:00Z").plan(
+        "2026-01-05T12:00:00Z",
+        "2026-01-06",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
     );
-    assert_eq!(evening.page().up_next, None);
+    let page = ritual_completed(day, "2026-01-05", None).page();
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(
+        page.up_next,
+        UpNext::WorkdayStart {
+            line: "Tomorrow at 9:00 AM".into()
+        }
+    );
+    assert_eq!(page.up_next.text(), "Tomorrow at 9:00 AM");
+    assert!(!page.up_next.offers_begin());
+    assert!(!page.up_next.opens_ritual());
+    assert!(!page.up_next.plan_today());
+    assert_eq!(page.plan.heading, "Tomorrow's plan");
+    assert!(!page.plan.editable);
+}
+
+#[test]
+fn on_a_rest_day_today_is_tagged_and_looks_to_the_next_workday() {
+    let saturday = Day::at("2026-01-10T12:00:00Z").page();
+    assert_eq!(saturday.title, "Saturday 10 January");
+    assert_eq!(saturday.tag, Some("Rest Day"));
+    // Friday's ritual stays due until Monday's Workday Start.
+    assert_eq!(saturday.up_next, UpNext::Ritual);
+    assert_eq!(saturday.plan.heading, "Monday's plan");
+    assert!(!saturday.plan.editable);
+    assert_eq!(
+        saturday.plan.empty.as_deref(),
+        Some("Nothing is planned for Mon 12 Jan yet. It's written in the Shutdown Ritual.")
+    );
+
+    // Once Friday's ritual is done, Up next is Monday's Workday Start.
+    let friday = Day::at("2026-01-10T12:00:00Z").plan(
+        "2026-01-09T12:00:00Z",
+        "2026-01-12",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
+    );
+    let saturday = ritual_completed(friday, "2026-01-09", Some(15)).page();
+    assert_eq!(
+        saturday.up_next,
+        UpNext::WorkdayStart {
+            line: "Monday at 9:00 AM".into()
+        }
+    );
+    assert_eq!(saturday.plan.slots[0].label, "Write the results");
+}
+
+#[test]
+fn before_workday_start_today_shows_todays_plan_read_only_and_when_it_starts() {
+    let day = Day::at("2026-01-06T07:00:00Z").plan(
+        "2026-01-05T12:00:00Z",
+        "2026-01-06",
+        &[
+            ("09:00", "12:00", "Write the results", true),
+            ("12:00", "17:00", "Meetings and email", false),
+        ],
+    );
+    let page = ritual_completed(day, "2026-01-05", None).page();
+    assert_eq!(page.title, "Tuesday 6 January");
+    assert_eq!(page.tag, Some("Evening Lockdown"));
+    assert_eq!(page.plan.heading, "Today's plan");
+    assert!(!page.plan.editable);
+    assert!(!page.plan_today());
+    assert_eq!(page.plan.slots[0].label, "Write the results");
+    assert_eq!(
+        page.up_next,
+        UpNext::WorkdayStart {
+            line: "Today at 9:00 AM".into()
+        }
+    );
+}
+
+#[test]
+fn a_workday_has_no_tag() {
+    assert_eq!(Day::at("2026-01-05T10:00:00Z").page().tag, None);
 }
 
 // The graph tile: This week · This month · This year (#61).
