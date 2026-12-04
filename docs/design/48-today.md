@@ -72,7 +72,7 @@ percentages, no gauges.
 ## Motion
 
 - The page fades in with the existing 240 ms `motion::FADE`. Nothing else moves but the empty
-  plan's dog (its one 3 s `curious` play, see States): the now tick steps with the one-second
+  plan's dog (its one 2.7 s `curious` play, see States): the now tick steps with the one-second
   tick, without animation.
 
 - **Before Workday Start** (Evening Lockdown in the morning): today's plan, read-only until

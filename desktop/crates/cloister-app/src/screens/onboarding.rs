@@ -28,11 +28,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use cloister_app_model::{
-    cat_view, day_name, install_service_command, open_account, posed_cat_view, AccountRules,
-    CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, CatScene, Enforcer, Glance, Notice,
-    NoticeKind, Onboarding, OnboardingJournal, OnboardingMarker, OnboardingStep, OpenerForm,
-    Progress, ServiceStatus, ServiceWatch, SettingsForm, SignInForm, SocketEnforcer, Stage,
-    StageState, TryIt, TryItPhase, WorkdaysForm, LEARN,
+    day_name, install_service_command, open_account, AccountRules, CatArt, CatCompanion, CatEvent,
+    CatMoment, CatNameForm, Enforcer, Glance, Notice, NoticeKind, Onboarding, OnboardingJournal,
+    OnboardingMarker, OnboardingStep, OpenerForm, Progress, ServiceStatus, ServiceWatch,
+    SettingsForm, SignInForm, SocketEnforcer, Stage, StageState, TryIt, TryItPhase, WorkdaysForm,
+    LEARN,
 };
 use cloister_enforcer::ipc::{Request, Response};
 use cloister_sync::{Device, LoopbackRedirect, Pkce};
@@ -670,28 +670,13 @@ impl OnboardingView {
             );
         let right = match phase {
             TryItPhase::WellDone => {
-                let mut cat = cloister_sync::Cat::default();
                 let typed = self.cat.name.trim();
-                if !typed.is_empty() {
-                    cat.name = Some(typed.to_string());
-                }
-                self.companion
-                    .set_resting(cat_view(CatScene::Ended, &cat).art);
-                let frame = self.companion.frame(cat_moment(), Instant::now());
-                let view = posed_cat_view(&cat, frame.art);
-                // The name under it only when it has one: no "Unnamed" at the reward.
+                // The name only when it has one: no "Unnamed" at the reward.
                 div()
                     .flex()
                     .flex_col()
                     .items_center()
                     .gap(space::S6)
-                    .child(crate::cat::companion(
-                        p,
-                        &view,
-                        frame,
-                        160.,
-                        "onboarding-well-done",
-                    ))
                     .when(!typed.is_empty(), |d| {
                         d.child(Type::Title.apply(div()).child(typed.to_string()))
                     })
@@ -833,7 +818,7 @@ impl Render for OnboardingView {
                         SharedString::from(format!("{step:?}")),
                         content,
                     ))
-                    .children(self.notice.as_ref().map(|n| ui::notice(&p, n)))
+                    .children(self.notice.as_ref().map(|n| ui::notice_arriving(&p, n)))
                     .child(self.nav(&p, cx)),
             ),
         )
@@ -1072,7 +1057,11 @@ impl OnboardingView {
                                 SharedString::from(format!("words-{key}")),
                                 left,
                             ))
-                            .children(self.notice.as_ref().map(|notice| ui::notice(p, notice)))
+                            .children(
+                                self.notice
+                                    .as_ref()
+                                    .map(|notice| ui::notice_arriving(p, notice)),
+                            )
                             .child(self.nav(p, cx)),
                     ),
             )
@@ -1284,20 +1273,7 @@ impl OnboardingView {
     /// The Cat called what you typed, posed by its companion: it perks up when you reach for
     /// Continue (#51).
     fn cat_mirror(&mut self, p: &Palette) -> Div {
-        let mut cat = cloister_sync::Cat::default();
-        let typed = self.cat.name.trim();
-        if !typed.is_empty() {
-            cat.name = Some(typed.to_string());
-        }
-        self.companion
-            .set_resting(cat_view(CatScene::Ended, &cat).art);
-        let frame = self.companion.frame(cat_moment(), Instant::now());
-        let view = posed_cat_view(&cat, frame.art);
-        mirrors::cat(
-            p,
-            crate::cat::companion(p, &view, frame, 160., "onboarding"),
-            typed,
-        )
+        mirrors::cat(p, &self.cat.name)
     }
 
     /// Your Cat's name: optional, so Continue reads "Skip" while it is empty.
@@ -1330,7 +1306,11 @@ fn stage_label(p: &Palette, stage: Stage, state: StageState) -> Div {
         .items_center()
         .gap(space::S2)
         .when(state == StageState::Done, |d| {
-            d.child(ui::check_square(p, true))
+            d.child(ui::check_square(
+                SharedString::from(format!("stage-{}", stage.label())),
+                p,
+                true,
+            ))
         })
         .child(label)
 }

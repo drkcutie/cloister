@@ -71,7 +71,7 @@ pub fn dialog(this: &mut MainView, dialog: Dialog, cx: &mut Context<MainView>) -
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
                         }))
-                        .child(ui::notice(&p, &n))
+                        .child(ui::notice_arriving(&p, &n))
                 }))
                 .when(deep, |d| d.child(intent(this, &p)))
                 .child(length(this, &p, cx))

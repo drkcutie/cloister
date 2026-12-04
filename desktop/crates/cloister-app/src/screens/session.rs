@@ -23,15 +23,11 @@ pub fn render(
         Some(intent) if active.deep => intent.clone(),
         _ => "Distraction List blocked.".to_string(),
     };
-    // The Cat, asleep in a corner, breathing slowly. It never reacts during a Deep Session.
-    // (Begin settled it; the model keeps it asleep until the session ends.)
-    let cat = this.cat_figure(72., "session", cx);
     div()
         .size_full()
         .relative()
         .flex()
         .flex_col()
-        .child(div().absolute().right(px(40.)).bottom(px(32.)).child(cat))
         .child(
             div()
                 .flex()

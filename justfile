@@ -22,9 +22,78 @@ dns := env_var_or_default("CLOISTER_DEV_DNS", "127.0.0.1:15353")
 default:
     @just --list
 
+# ── Day-to-day: `just up` in one terminal, `just app` (or `just app-watch`) in another ──────────
+# The backend is the local Supabase in Docker unless CLOISTER_BACKEND=remote (then .env's hosted one).
+
+# Start the backend (Docker) and the service for real (root: Blocks really block). Leave it running; Ctrl-C stops it and restores DNS, pf and /etc/hosts.
+up:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    eval "$(scripts/dev-backend-env.sh --start)"
+    CLOISTER_DEV_SOCKET={{socket}} exec scripts/dev-live.sh --service-only
+
+# Start the backend (Docker) and the service in dry run (no root, blocks nothing). Leave it running.
+up-dry:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -S {{socket}} ] && [ ! -O {{socket}} ]; then
+        echo "up-dry: {{socket}} belongs to a live service (\`just up\` / \`just dev\`): stop it with Ctrl-C (or \`just dev-undo\`) first" >&2
+        exit 1
+    fi
+    eval "$(scripts/dev-backend-env.sh --start)"
+    cargo build -p cloister-enforcer --bin cloisterd
+    echo "up-dry: start the app from another terminal with \`just app\`"
+    exec "$CARGO_TARGET_DIR/debug/cloisterd" run --dry-run --dns {{dns}} --socket {{socket}} --state {{state}}
+
+# Run the app against the service `just up` / `just up-dry` started. Quit and rerun freely: nothing to undo.
+app:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -S {{socket}} ] || { echo "app: no service on {{socket}}: run \`just up\` (or \`just up-dry\`) in another terminal" >&2; exit 1; }
+    eval "$(scripts/dev-backend-env.sh)"
+    CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=off cargo run -q -p cloister-app
+
+# Like `just app`, but rebuilds and restarts the app whenever desktop code or assets change (needs watchexec)
+app-watch:
+    @command -v watchexec >/dev/null || { echo "app-watch: needs watchexec: brew install watchexec" >&2; exit 1; }
+    watchexec --restart --watch desktop/crates --exts rs,toml,svg,png,webp,json,ttf -- just app
+
+# Stop the local backend's Docker containers (its data is kept)
+down:
+    cd backend && supabase stop
+
+# Start only the local backend (Docker), e.g. for Android or `cloister-device`
+db-up:
+    @eval "$(scripts/dev-backend-env.sh --start)" && echo "db-up: $CLOISTER_API_URL (Studio http://127.0.0.1:56423, Mailpit http://127.0.0.1:56424)"
+
+# Apply new migrations to the local backend, keeping its data
+db-migrate:
+    cd backend && supabase migration up --local
+
+# Wipe the local backend and rebuild it from the migrations
+db-reset:
+    cd backend && supabase db reset
+
+# Show the local backend's URLs and keys
+db-status:
+    cd backend && supabase status
+
+# Open the local sign-in inbox (magic links land here)
+mail:
+    open http://127.0.0.1:56424
+
+# Open Supabase Studio for the local database
+studio:
+    open http://127.0.0.1:56423
+
+# ── All in one terminal (the app and service stop together) ────────────────────────────────────
+
 # Run the service for real (as root: Blocks really block) and the app. Quitting the app stops the service and restores DNS, pf and /etc/hosts.
 dev:
-    CLOISTER_DEV_SOCKET={{socket}} scripts/dev-live.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+    eval "$(scripts/dev-backend-env.sh --start)"
+    CLOISTER_DEV_SOCKET={{socket}} exec scripts/dev-live.sh
 
 # Put this Mac's DNS, pf and /etc/hosts back after `just dev` (if its terminal was killed)
 dev-undo:
@@ -34,6 +103,7 @@ dev-undo:
 dev-dry:
     #!/usr/bin/env bash
     set -euo pipefail
+    eval "$(scripts/dev-backend-env.sh --start)"
     # Build both before starting anything (the first app build compiles GPUI and takes a few minutes).
     # Two builds: `--bin cloisterd` would otherwise also filter out the app's binary.
     cargo build -p cloister-enforcer --bin cloisterd
@@ -44,16 +114,15 @@ dev-dry:
     sleep 1
     CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=off "$CARGO_TARGET_DIR/debug/cloister-app"
 
-# Run only the enforcement service, in dry run (safe: never touches DNS, pf or hosts)
+# Run only the enforcement service, in dry run, with no backend (safe: never touches DNS, pf or hosts)
 service:
     cargo run -q -p cloister-enforcer --bin cloisterd -- run --dry-run --dns {{dns}} --socket {{socket}} --state {{state}}
 
-# Run only the app (needs `just service` running in another terminal)
-app:
-    CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=off cargo run -q -p cloister-app
-
-# Run the app with first-run onboarding
+# Run the app with first-run onboarding (against `just up` / `just up-dry`)
 onboarding:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    eval "$(scripts/dev-backend-env.sh)"
     CLOISTER_SOCKET={{socket}} CLOISTER_ONBOARDING=always cargo run -q -p cloister-app
 
 # Start a Block from the command line (it can't be cancelled, even in dry run)

@@ -1,6 +1,9 @@
 package dev.cloister.app.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -8,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -27,11 +32,14 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.cloister.app.R
 import kotlinx.coroutines.launch
@@ -64,17 +73,62 @@ fun Eyebrow(text: String, color: Color = LocalColors.current.brass) {
     Text(text.uppercase(), style = Type.eyebrow, color = color)
 }
 
-/** Depth 4 fill: the commit action. */
+/**
+ * Whatever is inside arrives whenever [key] changes: it fades in as it rises [Motion.RISE]
+ * ([Motion.ARRIVE], ease-out), like the desktop's `ui::fade_in`. Under reduce-motion it is
+ * simply there.
+ */
+@Composable
+fun Arrive(key: Any?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val reduce = rememberReduceMotion()
+    val t = remember(key) { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(key) { t.animateTo(1f, tween(Motion.ARRIVE, easing = Motion.EaseOut)) }
+    val rise = with(LocalDensity.current) { Motion.RISE.toPx() }
+    Box(modifier.graphicsLayer {
+        alpha = t.value
+        translationY = rise * (1f - t.value)
+    }) { content() }
+}
+
+/** A button's press: whether it is held, and how far down it is (0 at rest, 1 sunk). */
+private class Press(val source: MutableInteractionSource, val pressed: Boolean, val depth: Float)
+
+/**
+ * The desktop's `ui::press` (#55): the button sinks [Motion.PRESS_DEPTH] with a stiff spring
+ * and springs back with a little overshoot when let go. No ripple: the square shape and the
+ * press colour carry it. Under reduce-motion only the colour changes.
+ */
+@Composable
+private fun rememberPress(enabled: Boolean): Press {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val reduce = rememberReduceMotion()
+    val down = pressed && enabled && !reduce
+    val depth by animateFloatAsState(
+        if (down) 1f else 0f,
+        if (down) spring(stiffness = Spring.StiffnessHigh)
+        else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium),
+        label = "press",
+    )
+    return Press(source, pressed && enabled, depth)
+}
+
+private fun Modifier.pressable(press: Press, enabled: Boolean, onClick: () -> Unit): Modifier =
+    graphicsLayer { translationY = Motion.PRESS_DEPTH.toPx() * press.depth }
+        .clickable(press.source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+
+/** Depth 4 fill: the commit action. Pressed, it sinks and darkens to Depth 5. */
 @Composable
 fun CommitButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = LocalColors.current
+    val press = rememberPress(enabled)
     Box(
         modifier
+            .pressable(press, enabled, onClick)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(ControlShape)
-            .background(if (enabled) Depth.d4 else c.sunk)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .background(if (!enabled) c.sunk else if (press.pressed) Depth.d5 else Depth.d4)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -82,16 +136,18 @@ fun CommitButton(text: String, modifier: Modifier = Modifier, enabled: Boolean =
     }
 }
 
-/** Outlined, for everything that isn't a commitment. */
+/** Outlined, for everything that isn't a commitment. Pressed, it sinks onto a sunk tone. */
 @Composable
 fun QuietButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val c = LocalColors.current
+    val press = rememberPress(enabled)
     Box(
         modifier
+            .pressable(press, enabled, onClick)
             .heightIn(min = 48.dp)
             .clip(ControlShape)
+            .background(if (press.pressed) c.sunk else Color.Transparent)
             .border(BorderStroke(1.dp, if (enabled) c.ink else c.line), ControlShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -209,9 +265,18 @@ fun Tag(text: String, background: Color = Depth.d1, color: Color = Depth.d5) {
     )
 }
 
-/** Sunk for "what is so"; brass tint for "what was recorded". Never an error style. */
+/**
+ * Sunk for "what is so"; brass tint for "what was recorded". Never an error style.
+ * [arriving]: raised by something the person just did (saved, refused), so it arrives
+ * ([Arrive], keyed on its text). A notice that is part of the page from the start doesn't.
+ */
 @Composable
-fun Notice(text: String, recorded: Boolean = false, modifier: Modifier = Modifier) {
+fun Notice(text: String, recorded: Boolean = false, modifier: Modifier = Modifier, arriving: Boolean = false) {
+    if (arriving) Arrive(text) { NoticeBody(text, recorded, modifier) } else NoticeBody(text, recorded, modifier)
+}
+
+@Composable
+private fun NoticeBody(text: String, recorded: Boolean, modifier: Modifier) {
     val c = LocalColors.current
     Text(
         text,
@@ -300,11 +365,21 @@ fun SquareCheck(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // On or off, the fill fades and its inner square grows from 4 to 8 dp (ease-out).
+        val on by animateFloatAsState(
+            if (checked) 1f else 0f,
+            tween(Motion.CHECK, easing = Motion.EaseOut),
+            label = "check",
+        )
         Box(
-            Modifier.size(22.dp).clip(SmallShape).border(1.dp, c.ink2, SmallShape).background(if (checked) Depth.d4 else Color.Transparent),
+            Modifier.size(22.dp).clip(SmallShape).border(1.dp, c.ink2, SmallShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) Box(Modifier.size(8.dp).background(c.onDeep))
+            if (on > 0f) {
+                Box(Modifier.matchParentSize().graphicsLayer { alpha = on }.background(Depth.d4), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(4.dp + 4.dp * on).background(c.onDeep))
+                }
+            }
         }
         Text(label, style = Type.body, color = c.ink)
     }

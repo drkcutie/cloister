@@ -125,13 +125,7 @@ pub fn render(this: &mut MainView, view: &View, cx: &mut Context<MainView>) -> A
                 s.label(),
                 s == cloister_sync::SyncStatus::Online,
             ))
-        }))
-        // The Cat's spot: always the very bottom, left-aligned with the entries.
-        .child(
-            div()
-                .px(space::S3)
-                .child(this.cat_figure(56., "sidebar", cx)),
-        );
+        }));
     Sidebar::<Block>::new("sidebar")
         .collapsible(SidebarCollapsible::None)
         .w(WIDTH)

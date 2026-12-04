@@ -336,8 +336,7 @@ pub mod today {
     /// A Friend's initial under the graph: a small square, and its letter.
     pub const INITIAL: Pixels = px(20.);
     pub const INITIAL_TEXT: Pixels = px(11.);
-    /// Biscuit's figure in their tile, px square.
-    pub const BISCUIT: f32 = 112.;
+
     /// About a Loose End's row height (px), for one folding away to close up from. GPUI can't
     /// measure a row to animate its height, so a fold eases its max height down from this.
     pub const LOOSE_END_ROW: f32 = 40.;
@@ -370,24 +369,14 @@ pub mod motion {
     pub const LOOK_BACK: Duration = Duration::from_millis(500);
     /// A Milestone: larger and slower than a piece settling.
     pub const MILESTONE: Duration = Duration::from_millis(2400);
-    /// The Cat's slow breathing loop while it sleeps (one breath).
-    pub const BREATH: Duration = Duration::from_millis(4200);
-    /// The Cat's idle loop: three breaths, two blinks and a tail flick (#51).
-    pub const CAT_IDLE: Duration = Duration::from_millis(12_600);
-    /// The Cat perking up toward a hovered main button, ease-out.
-    pub const CAT_PERK: Duration = Duration::from_millis(180);
-    /// The Cat settling down to sleep (and back to its resting pose), ease-in-out.
-    pub const CAT_SETTLE: Duration = Duration::from_millis(900);
-    /// The Cat waking and stretching, through a long stretch onto its feet.
-    pub const CAT_WAKE: Duration = Duration::from_millis(1400);
-    /// The Cat curling up for the night, ease-out.
-    pub const CAT_CURL: Duration = Duration::from_millis(1100);
     /// State changes, ease-out.
     pub const FADE: Duration = Duration::from_millis(240);
     /// A screen, tab or step arriving: it fades in as it rises [`RISE`] px (#55), ease-out.
     pub const ARRIVE: Duration = Duration::from_millis(220);
     /// How far an arriving screen rises, in px.
     pub const RISE: f32 = 6.;
+    /// A check box's fill and inner square, on or off, ease-out.
+    pub const CHECK: Duration = Duration::from_millis(140);
     /// An ⓘ's meaning forming like a cloud: puffs billow out of the ⓘ one after another,
     /// the body condenses between them, then the words come through.
     pub const TIP_GROW: Duration = Duration::from_millis(650);

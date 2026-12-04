@@ -1,5 +1,8 @@
 # The dachshund is a Lottie file made in code; the app model chooses what plays
 
+> Narrowed by [ADR 0011](0011-one-shot-dachshund-animations-ship-as-animated-webp.md): short
+> one-shot animations ship as animated WebP; the Lottie is for long-running and stretching motion.
+
 The dachshund (ADR 0007) is one Lottie file, `assets/dachshund/dachshund.json`, with a named
 segment (marker) per animation: `idle`, `idle-calm`, `perk`, `hood-up` and so on.
 `assets/dachshund/trace.py` traces the logo into flat-colour vector layers (`parts.svg`), and

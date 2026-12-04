@@ -6,6 +6,8 @@
 
 use cloister_app_model::format::{hhmm_text, hour_cycle, hour_mark};
 use cloister_app_model::{Notice, PlanBackend, ScheduleDay, ScheduleForm, WeekSlot, STEP_MINUTES};
+use std::time::Instant;
+
 use cloister_sync::Device;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
@@ -14,7 +16,7 @@ use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::theme::{depth, radius, space, Palette, PaletteExt, Type};
+use crate::theme::{depth, motion, radius, space, Palette, PaletteExt, Type};
 use crate::ui;
 
 /// Grid scale.
@@ -31,6 +33,8 @@ pub struct ScheduleView {
     form: ScheduleForm,
     /// The selected Slot: (ISO day, index).
     selected: Option<(u8, usize)>,
+    /// The Slot just added (ISO day, index) and when, so it arrives instead of appearing.
+    arrived: Option<(u8, usize, Instant)>,
     label: Entity<InputState>,
     notice: Option<Notice>,
     focus: FocusHandle,
@@ -61,6 +65,7 @@ impl ScheduleView {
             device,
             form,
             selected: None,
+            arrived: None,
             label,
             notice: None,
             focus: cx.focus_handle(),
@@ -93,6 +98,7 @@ impl ScheduleView {
 
     fn add(&mut self, day: u8, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(i) = self.form.add_slot(day) {
+            self.arrived = Some((day, i, Instant::now()));
             self.select(Some((day, i)), window, cx);
             self.edited(cx);
             self.label.update(cx, |s, cx| s.focus(window, cx));
@@ -385,12 +391,15 @@ fn grid(
             let slots = day.slots.iter().enumerate().map(|(i, s)| {
                 let selected = this.selected == Some((d, i));
                 let tall = (s.minutes() as f32 * PX_PER_MINUTE) >= 40.;
+                let arriving = this.arrived.is_some_and(|(ad, ai, at)| {
+                    (ad, ai) == (d, i) && at.elapsed() < motion::ARRIVE
+                });
                 let (bg, ink) = if s.deep {
                     (depth(4), p.on_deep)
                 } else {
                     (p.surface, p.ink)
                 };
-                div()
+                let row = div()
                     .id(SharedString::from(format!("week-slot-{d}-{i}")))
                     .absolute()
                     .top(y(s.start_minute))
@@ -434,7 +443,13 @@ fn grid(
                             hhmm_text(&s.starts()),
                             hhmm_text(&s.ends())
                         )))
-                    })
+                    });
+                if arriving {
+                    let id = SharedString::from(format!("week-slot-arrive-{d}-{i}"));
+                    ui::arrive_at(id, row, y(s.start_minute))
+                } else {
+                    row.into_any_element()
+                }
             });
             div().relative().h(height).children(lines).children(slots)
         };
@@ -610,7 +625,7 @@ fn applies(
                 .text_color(p.ink_2)
                 .child("More deep time applies now. A day that has started, or would lose deep time, keeps the plan it has."),
         )
-        .children(this.notice.clone().map(|n| ui::notice(p, &n)))
+        .children(this.notice.clone().map(|n| ui::notice_arriving(p, &n)))
         .child(
             div().flex().child(
                 ui::press(Button::new("save-schedule")

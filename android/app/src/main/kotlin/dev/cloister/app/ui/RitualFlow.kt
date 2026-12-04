@@ -153,7 +153,7 @@ fun RitualFlowScreen(device: Device, state: State, now: Instant, onWeeklyReview:
             }
         }
 
-        notice?.let { (text, recorded) -> Notice(text, recorded) }
+        notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (index > 0) QuietButton("Back", Modifier.weight(1f)) { notice = null; index-- }
             if (step != RitualStep.Commit) {
@@ -202,7 +202,7 @@ fun ShutdownDelayAction(device: Device, state: State, now: Instant) {
                 }
             }
         }
-        notice?.let { (text, recorded) -> Notice(text, recorded) }
+        notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
     }
 }
 

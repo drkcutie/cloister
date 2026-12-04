@@ -199,7 +199,7 @@ private fun WorkdayPage(device: Device, state: State, now: Instant) {
             for (line in pending) Text(line, style = Type.detail, color = c.ink)
         }
     }
-    notice?.let { (text, recorded) -> Notice(text, recorded) }
+    notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
     CommitButton("Save", enabled = !saving) {
         val settings = if (form.changed(state, now) || state.settings == null) form.command() else null
         settings?.exceptionOrNull()?.let { notice = (it.message ?: "") to false; return@CommitButton }
@@ -290,7 +290,7 @@ private fun BlockingPage(device: Device, state: State, now: Instant) {
             }
         }
     }
-    notice?.let { (text, recorded) -> Notice(text, recorded) }
+    notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
     Note(SettingsNotes.loosening(SettingsField.Blocklists, state, now, zone))
     if (view.pending.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -434,7 +434,7 @@ private fun CloisterPage(device: Device, cloister: CloisterParts, openFriendGard
             style = Type.detail, color = c.ink2,
         )
     }
-    notice?.let { (text, recorded) -> Notice(text, recorded) }
+    notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
 }
 
 // --- Cat & Garden -----------------------------------------------------------------------------
@@ -465,7 +465,7 @@ fun CatNameField(device: Device, rewards: Rewards, current: String?, saveLabel: 
     var notice by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var saving by remember { mutableStateOf(false) }
     LineField(name, { name = it }, "Your Cat's name")
-    notice?.let { (text, recorded) -> Notice(text, recorded) }
+    notice?.let { (text, recorded) -> Notice(text, recorded, arriving = true) }
     CommitButton(saveLabel, enabled = !saving) {
         when (val checked = CatName.check(name)) {
             CatName.TooLong -> notice = CatName.TOO_LONG to false

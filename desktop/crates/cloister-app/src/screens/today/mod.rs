@@ -159,10 +159,7 @@ pub fn render(
         ))
         .child(rise(
             4,
-            place(
-                biscuit::render(this, &page.biscuit, &p, cx),
-                &layout.biscuit,
-            ),
+            place(biscuit::render(this, &page.biscuit, &p), &layout.biscuit),
         ))
         .child(rise(
             5,
@@ -249,7 +246,7 @@ fn strip(
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
                     }))
-                    .child(ui::notice(p, &n))
+                    .child(ui::notice_arriving(p, &n))
             })),
     )
 }

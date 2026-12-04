@@ -132,15 +132,9 @@ fn lamps(p: &Palette, motion: Motion) -> AnyElement {
         .into_any_element()
 }
 
-/// The layer for `celebration`, with the Cat as the screen has it. The caller makes it
-/// dismissable (a click, a key) and gives it focus so screen readers announce it.
-/// `cat` is the Cat as the screen draws it (`cat::companion`, so it can wake or curl up).
-pub fn layer(
-    p: &Palette,
-    night: bool,
-    celebration: &Celebration,
-    cat: AnyElement,
-) -> Stateful<Div> {
+/// The layer for `celebration`. The caller makes it dismissable (a click, a key) and gives it
+/// focus so screen readers announce it.
+pub fn layer(p: &Palette, night: bool, celebration: &Celebration) -> Stateful<Div> {
     let kind = celebration.kind;
     let m = celebration.motion;
     let n = celebration.pieces.len();
@@ -188,8 +182,7 @@ pub fn layer(
         .justify_center()
         .gap(space::S6)
         .children(pieces)
-        .children((kind == CelebrationKind::ShutdownComplete).then(|| lamps(p, m)))
-        .child(cat);
+        .children((kind == CelebrationKind::ShutdownComplete).then(|| lamps(p, m)));
     let panel = div()
         .flex()
         .flex_col()

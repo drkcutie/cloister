@@ -77,7 +77,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 )),
         );
     let notice = this.cloister_screen.notice.clone();
-    let column = column.children(notice.map(|n| ui::notice(&p, &n)));
+    let column = column.children(notice.map(|n| ui::notice_arriving(&p, &n)));
     if this.cloister.read(cx).signed_in_device().is_none() {
         return render_signed_out(this, column, &p, cx);
     }

@@ -60,7 +60,7 @@ pub fn render(this: &mut MainView, friend: &FriendGarden, cx: &mut Context<MainV
                         .child(friend.title()),
                 ),
         )
-        .children(friend.notice.as_ref().map(|n| ui::notice(&p, n)));
+        .children(friend.notice.as_ref().map(|n| ui::notice_arriving(&p, n)));
     let Some(page) = friend.page(&zone) else {
         return column.child(div().flex().child(back));
     };

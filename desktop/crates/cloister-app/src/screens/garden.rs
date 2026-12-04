@@ -63,7 +63,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             this.garden_screen
                 .notice
                 .as_ref()
-                .map(|n| ui::notice(&p, n)),
+                .map(|n| ui::notice_arriving(&p, n)),
         )
         .child(
             div()
@@ -74,15 +74,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .child(label(&p, page.next_piece.clone()))
                 .children(page.this_week.clone().map(|w| label(&p, w))),
         )
-        .child(
-            // Your Cat lives here, in the pose the backend worked out.
-            div()
-                .flex()
-                .items_center()
-                .gap(space::S4)
-                .child(crate::cat::figure(&p, &page.cat, 88., "garden"))
-                .child(label(&p, page.cat.description.clone())),
-        )
+        .child(label(&p, page.cat.description.clone()))
         .child(scene(&p, night, &page.pieces))
         .when(!page.milestones.is_empty(), |d| {
             d.child(

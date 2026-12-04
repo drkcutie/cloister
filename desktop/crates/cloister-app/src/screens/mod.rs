@@ -37,10 +37,10 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use cloister_app_model::{
-    cat_view, posed_cat_view, BeginForm, CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm,
-    CatScene, Celebration, CelebrationKind, Celebrations, ClockSetting, CloisterScreen,
-    CloisterSettings, FriendGarden, GardenScreen, GraphSetting, Hold, InviteHold, Length, Moment,
-    Navigation, Notice, Screen, SettingsForm, SettingsSection, Sounds,
+    BeginForm, CatArt, CatCompanion, CatEvent, CatMoment, CatNameForm, Celebration,
+    CelebrationKind, Celebrations, ClockSetting, CloisterScreen, CloisterSettings, FriendGarden,
+    GardenScreen, GraphSetting, Hold, InviteHold, Length, Moment, Navigation, Notice, Screen,
+    SettingsForm, SettingsSection, Sounds,
 };
 use cloister_core::EntryKind;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -404,16 +404,6 @@ impl MainView {
             };
             let _ = view.update(cx, |this, cx| this.cat_event(event, cx));
         }
-    }
-
-    /// Your Cat at `size` px, as it is now (its resting pose is the Garden's).
-    pub(crate) fn cat_figure(&mut self, size: f32, id: &str, cx: &mut Context<Self>) -> AnyElement {
-        let garden_cat = self.garden_screen.garden().cat.clone();
-        self.cat
-            .set_resting(cat_view(CatScene::Garden, &garden_cat).art);
-        let frame = self.cat.frame(self.cat_moment(cx), Instant::now());
-        let view = posed_cat_view(&garden_cat, frame.art);
-        crate::cat::companion(&cx.palette(), &view, frame, size, id)
     }
 
     fn save_cat_name(&mut self, cx: &mut Context<Self>) {
@@ -846,8 +836,7 @@ impl Render for MainView {
         // Nothing celebrates while a Block runs (the model says so too).
         let celebrating = self.celebrating.clone().filter(|_| view.active.is_none());
         screen.relative().children(celebrating.map(|c| {
-            let cat = self.cat_figure(96., "celebration", cx);
-            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c, cat)
+            crate::celebration::layer(&p, self.cloister.read(cx).night(), &c)
                 .track_focus(&self.celebration_focus)
                 .on_click(cx.listener(|this, _, window, cx| this.dismiss_celebration(window, cx)))
                 .on_key_down(

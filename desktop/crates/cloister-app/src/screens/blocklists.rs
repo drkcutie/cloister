@@ -53,7 +53,7 @@ pub fn render(this: &mut MainView, _window: &mut Window, cx: &mut Context<MainVi
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.cloister.update(cx, |c, cx| c.dismiss_notice(cx));
                 }))
-                .child(ui::notice(&p, &n))
+                .child(ui::notice_arriving(&p, &n))
         }))
         .child(add_card(this, &p, signed_in, &apps, cx));
 

@@ -149,7 +149,7 @@ fun CloisterBody(
 
 @Composable
 private fun CloisterNoticeView(n: CloisterNotice) {
-    if (n.text.isNotEmpty()) Notice(n.text, recorded = n.recorded)
+    if (n.text.isNotEmpty()) Notice(n.text, recorded = n.recorded, arriving = true)
 }
 
 @Composable

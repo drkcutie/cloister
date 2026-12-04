@@ -17,10 +17,9 @@ use std::time::{Duration, Instant};
 
 use cloister_app_model::format::hours;
 use cloister_app_model::{
-    cat_view, posed_cat_view, scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatArt,
-    CatCompanion, CatEvent, CatMoment, CatScene, Celebration, CelebrationKind, Celebrations,
-    Enforcer, Hold, Moment, Notice, NoticeKind, PlanBackend, RitualFlow, RitualStep,
-    SocketEnforcer, Sounds, Zone,
+    scoreboard, shutdown_delay, use_shutdown_delay, week_growth, CatArt, CatCompanion, CatEvent,
+    CatMoment, Celebration, CelebrationKind, Celebrations, Enforcer, Hold, Moment, Notice,
+    NoticeKind, PlanBackend, RitualFlow, RitualStep, SocketEnforcer, Sounds, Zone,
 };
 use cloister_core::RitualScreen;
 use cloister_enforcer::ipc::{Request, Response};
@@ -479,17 +478,7 @@ impl RitualView {
     fn render(&mut self, _window: &mut Window, cx: &mut Cx) -> Stateful<Div> {
         let p = cx.palette();
         let overlay = self.celebrating.clone().map(|c| {
-            // At "Shutdown complete" the Cat curls up for the night.
-            self.cat
-                .set_resting(cat_view(CatScene::Kiosk, &self.garden.cat).art);
-            let moment = CatMoment {
-                deep_session: false,
-                reduce_motion: crate::cat::reduce_motion(),
-            };
-            let frame = self.cat.frame(moment, Instant::now());
-            let cat = posed_cat_view(&self.garden.cat, frame.art);
-            let cat = crate::cat::companion(&p, &cat, frame, 96., "celebration");
-            crate::celebration::layer(&p, true, &c, cat)
+            crate::celebration::layer(&p, true, &c)
                 .track_focus(&self.celebration_focus)
                 .on_click(
                     cx.listener(|this, _, window, cx| view(this).dismiss_celebration(window, cx)),
@@ -626,7 +615,7 @@ impl RitualView {
                                     .child(Type::Display.apply(div()).child(step.title())),
                             )
                             .child(content)
-                            .children(self.notice.clone().map(|n| ui::notice(&p, &n)))
+                            .children(self.notice.clone().map(|n| ui::notice_arriving(&p, &n)))
                             .child(nav),
                     ),
             )

@@ -8,6 +8,7 @@
 //! account-wide), via this Device's mirror shared with `cloister-device`.
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, Utc};
 use cloister_app_model::format::clock;
@@ -20,7 +21,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::theme::{depth, ink_on_depth, radius, space, Palette, PaletteExt, Type};
+use crate::theme::{depth, ink_on_depth, motion, radius, space, Palette, PaletteExt, Type};
 use crate::ui;
 
 /// Timeline scale.
@@ -114,6 +115,8 @@ pub struct DayPlanView {
     label: Entity<InputState>,
     notice: Option<Notice>,
     drag: Option<Drag>,
+    /// The Slot just added and when, so it arrives on the timeline instead of appearing.
+    arrived: Option<(String, Instant)>,
     saving: bool,
     focus: FocusHandle,
     _task: Option<Task<()>>,
@@ -144,6 +147,7 @@ impl DayPlanView {
             label,
             notice: None,
             drag: None,
+            arrived: None,
             saving: false,
             focus: cx.focus_handle(),
             _task: None,
@@ -213,6 +217,7 @@ impl DayPlanView {
 
     fn add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let i = self.editor.add_slot();
+        self.arrived = Some((self.editor.slots()[i].id.clone(), Instant::now()));
         self.select(Some(i), window, cx);
         self.edited(cx);
         self.label.update(cx, |s, cx| s.focus(window, cx));
@@ -412,7 +417,7 @@ impl Render for DayPlanView {
                                 this.notice = None;
                                 cx.notify();
                             }))
-                            .child(ui::notice(&p, &n))
+                            .child(ui::notice_arriving(&p, &n))
                     }))
                     .child(
                         div()
@@ -510,108 +515,120 @@ fn timeline(
     }
 
     let slots = this.editor.slots().to_vec();
-    let rows = slots.iter().enumerate().map(|(i, s)| {
-        let selected = this.selected == Some(i);
-        let locked = this.locked(i);
-        let height = y(s.ends_at) - y(s.starts_at);
-        div()
-            .id(SharedString::from(format!("slot-{}", s.id)))
-            .absolute()
-            .top(y(s.starts_at))
-            .left(px(64.))
-            .right_0()
-            .h(height)
-            .px(space::S3)
-            .py(space::S1)
-            .overflow_hidden()
-            .rounded(radius::CONTROL)
-            .bg(if s.deep { depth(1) } else { p.surface })
-            .border_1()
-            .border_color(if selected { depth(3) } else { p.line })
-            .when(selected, |d| d.border_2())
-            .when(!locked, |d| d.cursor_grab())
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                    this.select(Some(i), window, cx);
-                    window.focus(&this.focus, cx);
-                    if !this.locked(i) {
-                        this.drag = Some(Drag {
-                            slot: i,
-                            kind: DragKind::Move,
-                            from_y: e.position.y,
-                            applied: 0,
-                        });
-                    }
-                    cx.stop_propagation();
-                }),
-            )
-            .child(
+    let rows =
+        slots.iter().enumerate().map(|(i, s)| {
+            let selected = this.selected == Some(i);
+            let locked = this.locked(i);
+            let height = y(s.ends_at) - y(s.starts_at);
+            let arriving = this
+                .arrived
+                .as_ref()
+                .is_some_and(|(id, at)| *id == s.id && at.elapsed() < motion::ARRIVE);
+            let row =
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(space::S2)
-                    .child(
-                        Type::Figure(12.)
-                            .apply(div())
-                            .text_color(p.ink_2)
-                            .child(format!(
-                                "{} – {}",
-                                clock(s.starts_at, &Zone::Local),
-                                clock(s.ends_at, &Zone::Local)
-                            )),
-                    )
-                    .child(
-                        Type::Body
-                            .apply(div())
-                            .text_size(px(14.))
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(if s.label.trim().is_empty() {
-                                SharedString::from("Unlabelled")
-                            } else {
-                                SharedString::from(s.label.clone())
-                            }),
-                    )
-                    .when(s.deep, |d| d.child(deep_tag(p)))
-                    .when(locked, |d| {
-                        d.child(
-                            Type::Label
-                                .apply(div())
-                                .text_color(p.ink_2)
-                                .child(if s.ends_at <= now { "Done" } else { "Started" }),
-                        )
-                    }),
-            )
-            // Lower edge: drag to resize.
-            .when(!locked, |d| {
-                d.child(
-                    div()
-                        .id(SharedString::from(format!("resize-{}", s.id)))
-                        .absolute()
-                        .bottom_0()
-                        .left_0()
-                        .right_0()
-                        .h(px(6.))
-                        .cursor_row_resize()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                                this.select(Some(i), window, cx);
-                                window.focus(&this.focus, cx);
+                    .id(SharedString::from(format!("slot-{}", s.id)))
+                    .absolute()
+                    .top(y(s.starts_at))
+                    .left(px(64.))
+                    .right_0()
+                    .h(height)
+                    .px(space::S3)
+                    .py(space::S1)
+                    .overflow_hidden()
+                    .rounded(radius::CONTROL)
+                    .bg(if s.deep { depth(1) } else { p.surface })
+                    .border_1()
+                    .border_color(if selected { depth(3) } else { p.line })
+                    .when(selected, |d| d.border_2())
+                    .when(!locked, |d| d.cursor_grab())
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                            this.select(Some(i), window, cx);
+                            window.focus(&this.focus, cx);
+                            if !this.locked(i) {
                                 this.drag = Some(Drag {
                                     slot: i,
-                                    kind: DragKind::Resize,
+                                    kind: DragKind::Move,
                                     from_y: e.position.y,
                                     applied: 0,
                                 });
-                                cx.stop_propagation();
+                            }
+                            cx.stop_propagation();
+                        }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(space::S2)
+                            .child(Type::Figure(12.).apply(div()).text_color(p.ink_2).child(
+                                format!(
+                                    "{} – {}",
+                                    clock(s.starts_at, &Zone::Local),
+                                    clock(s.ends_at, &Zone::Local)
+                                ),
+                            ))
+                            .child(
+                                Type::Body
+                                    .apply(div())
+                                    .text_size(px(14.))
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .child(if s.label.trim().is_empty() {
+                                        SharedString::from("Unlabelled")
+                                    } else {
+                                        SharedString::from(s.label.clone())
+                                    }),
+                            )
+                            .when(s.deep, |d| d.child(deep_tag(p)))
+                            .when(locked, |d| {
+                                d.child(
+                                    Type::Label
+                                        .apply(div())
+                                        .text_color(p.ink_2)
+                                        .child(if s.ends_at <= now { "Done" } else { "Started" }),
+                                )
                             }),
-                        ),
+                    )
+                    // Lower edge: drag to resize.
+                    .when(!locked, |d| {
+                        d.child(
+                            div()
+                                .id(SharedString::from(format!("resize-{}", s.id)))
+                                .absolute()
+                                .bottom_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(6.))
+                                .cursor_row_resize()
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                                        this.select(Some(i), window, cx);
+                                        window.focus(&this.focus, cx);
+                                        this.drag = Some(Drag {
+                                            slot: i,
+                                            kind: DragKind::Resize,
+                                            from_y: e.position.y,
+                                            applied: 0,
+                                        });
+                                        cx.stop_propagation();
+                                    }),
+                                ),
+                        )
+                    });
+            if arriving {
+                ui::arrive_at(
+                    SharedString::from(format!("slot-arrive-{}", s.id)),
+                    row,
+                    y(s.starts_at),
                 )
-            })
-    });
+            } else {
+                row.into_any_element()
+            }
+        });
 
     // The current time, when it falls inside the day.
     let now_line = (starts..ends).contains(&now).then(|| {
@@ -764,7 +781,11 @@ fn slot_card(
                     entity.update(cx, |this, cx| this.toggle_deep(cx));
                 })
             })
-            .child(ui::check_square(p, slot.deep))
+            .child(ui::check_square(
+                SharedString::from(format!("slot-deep-{}", slot.id)),
+                p,
+                slot.deep,
+            ))
             .child(Type::Body.apply(div()).child("Deep"))
             .child(
                 Type::Label

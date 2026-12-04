@@ -140,7 +140,11 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .text_color(p.ink_2)
                 .child("Stricter changes apply now. Looser ones wait, as each field says."),
         )
-        .children(this.settings_notice.clone().map(|n| ui::notice(&p, &n)))
+        .children(
+            this.settings_notice
+                .clone()
+                .map(|n| ui::notice_arriving(&p, &n)),
+        )
         .child(
             Type::Body
                 .apply(div())

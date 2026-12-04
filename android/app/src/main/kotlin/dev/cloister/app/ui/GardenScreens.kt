@@ -60,7 +60,7 @@ fun FriendGardenScreen(device: Device, account: String, name: String, back: () -
         TextAction("Back to Cloister", onClick = back)
         Text(GardenPage.friendTitle(name), style = Type.title, color = c.ink, modifier = Modifier.semantics { heading() })
         Text(GardenPage.friendLine(name), style = Type.detail, color = c.ink2)
-        notice?.let { Notice(it) }
+        notice?.let { Notice(it, arriving = true) }
         garden?.let { GardenBody(GardenPage.ofFriend(it, name, ZoneId.systemDefault())) }
     }
 }

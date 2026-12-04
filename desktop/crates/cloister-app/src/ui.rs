@@ -160,20 +160,85 @@ pub fn list_row() -> Div {
         .gap(space::S4)
 }
 
-/// A square check box drawn with tone and a line (no circles, no pills).
-pub fn check_square(p: &Palette, checked: bool) -> Div {
-    div()
-        .size(px(20.))
-        .flex_none()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(radius::SMALL)
-        .border_1()
-        .border_color(if checked { depth(4) } else { p.ink_3 })
-        .when(checked, |d| {
-            d.bg(depth(4)).child(div().size(px(8.)).bg(p.on_deep))
-        })
+/// A square check box drawn with tone and a line (no circles, no pills). When it changes,
+/// the fill fades and its inner square grows from 4 to 8 px ([`motion::CHECK`], ease-out);
+/// the first time it's drawn it's simply there. `id` must be unique on the screen.
+pub fn check_square(id: impl Into<ElementId>, p: &Palette, checked: bool) -> CheckSquare {
+    CheckSquare {
+        id: id.into(),
+        p: *p,
+        checked,
+    }
+}
+
+#[derive(IntoElement)]
+pub struct CheckSquare {
+    id: ElementId,
+    p: Palette,
+    checked: bool,
+}
+
+impl RenderOnce for CheckSquare {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        use gpui_kit::base::motion::{transition, Transition};
+        let CheckSquare { id, p, checked } = self;
+        let on: f32 = transition(
+            ElementId::NamedChild(Arc::new(id), "check".into()),
+            if checked { 1. } else { 0. },
+            Transition::new(motion::CHECK).ease(ease_out_quint()),
+            window,
+            cx,
+        );
+        div()
+            .size(px(20.))
+            .flex_none()
+            .relative()
+            .rounded(radius::SMALL)
+            .border_1()
+            .border_color(if checked { depth(4) } else { p.ink_3 })
+            .when(on > 0., |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset(px(-1.))
+                        .rounded(radius::SMALL)
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(depth(4))
+                        .opacity(on)
+                        .child(div().size(px(4. + 4. * on)).bg(p.on_deep)),
+                )
+            })
+    }
+}
+
+/// A notice that has just been raised by something the person did (saved, refused,
+/// recorded): it arrives like a screen does ([`fade_in`]), keyed on its text, so a new
+/// notice arrives again. Notices that are part of a page from the start use [`notice`].
+pub fn notice_arriving(p: &Palette, n: &Notice) -> AnyElement {
+    fade_in(
+        SharedString::from(format!("notice:{}", n.text)),
+        notice(p, n),
+    )
+}
+
+/// An absolutely placed piece (a Slot on a timeline) arriving at `top`: it fades in as it
+/// rises [`motion::RISE`] px onto its place ([`motion::ARRIVE`], ease-out). Under the
+/// system's reduce-motion setting it is simply there.
+pub fn arrive_at<E>(id: impl Into<ElementId>, el: E, top: Pixels) -> AnyElement
+where
+    E: Styled + IntoElement + 'static,
+{
+    if crate::cat::reduce_motion() {
+        return el.top(top).into_any_element();
+    }
+    el.with_animation(
+        id,
+        Animation::new(motion::ARRIVE).with_easing(ease_out_quint()),
+        move |el, t| el.opacity(t).top(top + px(motion::RISE * (1. - t))),
+    )
+    .into_any_element()
 }
 
 /// A screen, tab or step arriving whenever `id` changes: it fades in as it rises

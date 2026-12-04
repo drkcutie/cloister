@@ -167,15 +167,14 @@ pub fn week(p: &Palette, form: &WorkdaysForm) -> Div {
     div().flex().gap(space::S2).children((1..=7u8).map(column))
 }
 
-/// Your Cat (drawn by the caller, posed by its companion), called what you typed.
-pub fn cat(p: &Palette, figure: AnyElement, typed: &str) -> Div {
+/// Your Cat, called what you typed.
+pub fn cat(p: &Palette, typed: &str) -> Div {
     let typed = typed.trim();
     div()
         .flex()
         .flex_col()
         .items_center()
         .gap(space::S6)
-        .child(figure)
         .child(if typed.is_empty() {
             Type::Title
                 .apply(div())

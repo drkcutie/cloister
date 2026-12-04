@@ -1,13 +1,7 @@
-//! The Cat, drawn: placeholder art keyed by [`CatArt`](cloister_app_model::CatArt), layered
-//! parts in the Day and Night palettes (`cat_rig`), so the commissioned poses (#25) replace how
-//! the parts are drawn without touching the screens or the motion. It breathes, blinks and
-//! flicks its tail, and reacts as the app model says (#51); all of it held still under the
-//! system's reduce-motion setting. No pose is negative (ADR 0006): away is an empty cushion.
+//! The system's reduce-motion setting, as every screen reads it. (The Cat's drawn figure is
+//! gone; the model still names its poses.)
 
-use cloister_app_model::{idle_motion, CatFrame, CatMoment, CatView};
 use gpui_kit::*;
-
-use crate::theme::Palette;
 
 /// How long a reading of the system's reduce-motion setting holds before it is read again:
 /// screens ask on every frame, and a change applies within this, without a restart.
@@ -106,38 +100,6 @@ fn system_reduce_motion() -> bool {
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn system_reduce_motion() -> bool {
     false
-}
-
-/// The Cat at `size` px square, in its scene's pose, with the idle motion the model gives it
-/// (breathing, and awake a blink and a tail flick; still under reduce-motion). Named for screen
-/// readers by its description.
-pub fn figure(p: &Palette, cat: &CatView, size: f32, id: &str) -> AnyElement {
-    let moment = CatMoment {
-        deep_session: false,
-        reduce_motion: reduce_motion(),
-    };
-    let frame = CatFrame {
-        art: cat.art,
-        tween: None,
-        perked: None,
-        perked_since: None,
-        idle: idle_motion(cat.art, moment),
-    };
-    companion(p, cat, frame, size, id)
-}
-
-/// A Cat that reacts ([`cloister_app_model::CatCompanion`]): `frame` says its pose, the
-/// reaction gliding into it, whether it's perked up, and its idle motion. `cat` names it.
-pub fn companion(p: &Palette, cat: &CatView, frame: CatFrame, size: f32, id: &str) -> AnyElement {
-    div()
-        .id(SharedString::from(format!("cat-{id}")))
-        .role(Role::Image)
-        .aria_label(cat.description.clone())
-        .flex_none()
-        .size(px(size))
-        .overflow_hidden()
-        .child(crate::cat_rig::animated(p, frame, size, id))
-        .into_any_element()
 }
 
 #[cfg(test)]

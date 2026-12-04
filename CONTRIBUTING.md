@@ -24,11 +24,25 @@ You only need the parts you're working on.
 | Part | Needs | Test |
 | --- | --- | --- |
 | Rust (rules engine, service, CLI) | [rustup](https://rustup.rs/), [just](https://github.com/casey/just) | `just test` |
-| Desktop app (GPUI) | the above; on macOS full Xcode (not just the Command Line Tools) | `just dev` |
+| Desktop app (GPUI) | the above; on macOS full Xcode (not just the Command Line Tools); Docker and the Supabase CLI for the local backend | `just up` + `just app` |
 | Android | JDK 17; the Android SDK for the app module only | `just test-android` (no SDK needed) |
 | Backend | Docker and the [Supabase CLI](https://supabase.com/docs/guides/local-development) | `just test-backend` |
 
 `just` finds Homebrew's `openjdk@17`, Xcode and the Android SDK in their usual places. If yours are elsewhere, set `JAVA_HOME`, `DEVELOPER_DIR` or `ANDROID_HOME` yourself.
+
+### Day-to-day loop
+
+Two terminals, so restarting the app never means undoing DNS:
+
+```sh
+just up          # terminal 1: local Supabase in Docker + the real service (sudo). Leave it running.
+just app         # terminal 2: the app. Quit and rerun as often as you like.
+just app-watch   # or: rebuild and restart the app on every save (brew install watchexec)
+```
+
+`just up-dry` is `just up` without root (dry run, blocks nothing). Ctrl-C in terminal 1 stops the service and puts DNS, pf and `/etc/hosts` back; the Docker containers stay up until `just down`, and keep their data across restarts.
+
+The backend is the local Supabase stack (`backend/supabase`, in Docker) unless `.env` sets `CLOISTER_BACKEND=remote`. `just up` applies new migrations and keeps your data; `just db-reset` wipes it. Sign-in emails land in Mailpit (`just mail`); `just studio` opens the database. The app keeps its local sign-in in `target/dev-local/`, apart from the hosted one. `just test-backend` resets the same database, so expect to sign in again afterwards.
 
 ### Developing safely
 

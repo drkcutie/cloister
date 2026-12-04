@@ -122,7 +122,7 @@ impl Render for QuickAdd {
                         cx.listener(|this, _, window, cx| this.add(window, cx)),
                     )),
             )
-            .children(self.notice.as_ref().map(|n| ui::notice(&p, n)))
+            .children(self.notice.as_ref().map(|n| ui::notice_arriving(&p, n)))
             .child(
                 Type::Label
                     .apply(div())

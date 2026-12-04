@@ -174,7 +174,7 @@ private fun WorkdaysStep(device: Device, back: () -> Unit, next: () -> Unit) {
             }
         }
         Text("${form.summary()} Times are in ${form.timeZone}.", style = Type.detail, color = c.ink2)
-        notice?.let { Notice(it) }
+        notice?.let { Notice(it, arriving = true) }
         Nav(back, enabled = !saving, next = {
             val command = form.command()
             command.exceptionOrNull()?.let { notice = it.message; return@Nav }
@@ -248,7 +248,7 @@ private fun HardcoreStepScreen(deviceOwner: Boolean, back: () -> Unit, finish: (
             }
             HardcoreStep.Verify -> {}
         }
-        g.notice?.let { Notice(it) }
+        g.notice?.let { Notice(it, arriving = true) }
         Nav(
             back = { guide = if (g.step == HardcoreStep.RemoveAccounts) null else HardcoreGuide(HardcoreStep.entries[g.step.ordinal - 1]) },
             next = { if (g.finished) finish() else guide = g.next(deviceOwner) },

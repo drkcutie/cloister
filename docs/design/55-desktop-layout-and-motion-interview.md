@@ -95,3 +95,14 @@ The user said: "go be creative i agree with u all".
 - **Sidebar entries don't press yet.** gpui-kit's `SidebarMenuItem` exposes no mouse-down hook, so they keep the colour-only press. Adding the press needs a change upstream in gpui-kit.
 - **Hover colour still snaps.** gpui-kit's `Button` registers its hover colour as an instant style refinement, so easing it would mean forking `Button`. R2 Q5 is deferred for the same upstream reason.
 - **Day Plan** has no 560 column. It is a full-width editor, so it is capped at 1120, centred and top-aligned like the Schedule, with "Back to Today" inside its column.
+
+## Later additions (2026-12-03)
+
+A survey for spots where content still appeared or changed instantly added four motions. All of them reuse the tokens above and follow reduce-motion.
+
+- **Notices that something the person did raised** (saved, refused, recorded) arrive like a screen: they fade in and rise 6 px over 220 ms (`ui::notice_arriving`, keyed on the text). Notices that are part of a page from the start still use `ui::notice` and are simply there.
+- **Check boxes** (`ui::check_square`, drawn by hand): when one changes, the fill fades and the inner square grows from 4 to 8 px over 140 ms (`motion::CHECK`), ease-out. The first time it's drawn it's simply there.
+- **A Slot just added** to the Day Plan or the Schedule arrives on its timeline (`ui::arrive_at`). Removal stays instant, because GPUI has no exit animation.
+- **Android matches desktop.** Screens fade and rise (the tab row stays still and only the tab's content arrives). `CommitButton` and `QuietButton` sink 1.5 dp and spring back instead of rippling, and darken while pressed. Notices and `SquareCheck` follow the desktop rules above. The tokens are in `Motion` (`Theme.kt`).
+
+Considered and left out: a glide on the sidebar selection (core navigation; see Q5), rolling countdown digits (numbers people read), a stagger on Today (seen many times a day), and a scale on the Begin dialog (built around holding a key).

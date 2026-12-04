@@ -1,5 +1,7 @@
 # 49 · Begin a Deep Session in a dialog over Today
 
+> **Superseded** by [61 · Begin fullscreen](61-begin-fullscreen.md) (2026-12-04).
+
 Design pass for #49 (spec #42), made with the frontend-design skill. Agreed for now; the owner
 reviews it afterwards. It stays inside Cloister's identity (`theme.rs`) and Today's page (#48):
 the depth ramp, EB Garamond for display, Source Sans 3 for what you operate, Source Code Pro for

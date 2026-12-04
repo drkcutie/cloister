@@ -6,11 +6,14 @@
 #   - sign-in (magic link via Mailpit) and sync between two simulated Devices,
 #   - the Android sync layer (android/sync, Kotlin) between two simulated phones (SKIP_ANDROID=1 skips it).
 # Starts the local stack if needed and resets the database to the migrations.
-# Pass --stop to stop the stack afterwards.
+# Pass --stop to stop the stack afterwards, if this script started it (a stack `just up` started
+# stays up, though the reset still wipes its data).
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root/backend"
+started=
 if ! supabase status >/dev/null 2>&1; then
+  started=1
   supabase start -x studio,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta </dev/null
 fi
 supabase db reset </dev/null
@@ -27,5 +30,5 @@ if [ -z "${SKIP_ANDROID:-}" ]; then
   export JAVA_HOME="${JAVA_HOME:-/opt/homebrew/opt/openjdk@17}"
   (cd "$root/android" && ./gradlew :sync:test --rerun-tasks -q) || status=$?
 fi
-if [ "${1:-}" = "--stop" ]; then (cd "$root/backend" && supabase stop); fi
+if [ "${1:-}" = "--stop" ] && [ -n "$started" ]; then (cd "$root/backend" && supabase stop); fi
 exit $status

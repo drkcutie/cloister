@@ -1,7 +1,10 @@
 package dev.cloister.app.ui
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import dev.cloister.app.cloister.CloisterFeed
@@ -132,7 +136,21 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
             }
             val rewards = dev.cloister.app.CloisterApp.instance.rewards
             val cat = rewards.garden.collectAsState().value?.cat ?: dev.cloister.core.Cat()
-            Crossfade(screen, animationSpec = tween(240, easing = FastOutSlowInEasing), label = "screen") { s ->
+            // A screen arrives as it fades in and rises (#55). The tabs count as one screen, so
+            // the tab row stays still; only the tab's content arrives (below).
+            val reduce = rememberReduceMotion()
+            val rise = with(LocalDensity.current) { Motion.RISE.roundToPx() }
+            val shown = if (screen == tab.name) "tabs" else screen
+            AnimatedContent(
+                shown,
+                transitionSpec = {
+                    (fadeIn(tween(Motion.ARRIVE, easing = Motion.EaseOut)) +
+                        slideInVertically(tween(Motion.ARRIVE, easing = Motion.EaseOut)) { if (reduce) 0 else rise })
+                        .togetherWith(fadeOut(tween(Motion.LEAVE)))
+                        .using(null)
+                },
+                label = "screen",
+            ) { s ->
                 when (s) {
                     "onboarding" -> OnboardingScreen(device, now, version, configured, actions) {
                         OnboardingMarker.markDone(context)
@@ -152,7 +170,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                     "friend-garden" -> friendGarden?.let { f -> FriendGardenScreen(device, f.account, f.displayName) { friendGarden = null } }
                     else -> Column(Modifier.fillMaxSize()) {
                         TabRow(tab) { tab = it }
-                        when (tab) {
+                        Arrive(tab, Modifier.fillMaxSize()) { when (tab) {
                             Tab.Today -> if (now.lockdown != null && !beginInLockdown) {
                                 LockdownScreen(
                                     now,
@@ -176,7 +194,7 @@ fun App(device: Device, enforcer: Enforcer, configured: Boolean, actions: Action
                             }
                             Tab.Garden -> GardenScreen(rewards, version)
                             Tab.Settings -> SettingsScreen(device, now, version, actions, rewards, cloister) { friendGarden = it }
-                        }
+                        } }
                     }
                 }
             }

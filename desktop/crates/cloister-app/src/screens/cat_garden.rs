@@ -27,17 +27,10 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
     let cat = cat_view(CatScene::Garden, &this.garden_screen.garden().cat);
     column
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(space::S4)
-                .child(crate::cat::figure(&p, &cat, 88., "settings"))
-                .child(
-                    Type::Body
-                        .apply(div())
-                        .text_color(p.ink_2)
-                        .child(cat.description.clone()),
-                ),
+            Type::Body
+                .apply(div())
+                .text_color(p.ink_2)
+                .child(cat.description.clone()),
         )
         .child(
             ui::card(&p, "", "Your Cat's name").child(
@@ -71,7 +64,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                 .text_color(p.ink_2)
                 .child("Leave it blank and your Cat goes without a name. Up to 40 characters."),
         )
-        .children(this.cat_notice.clone().map(|n| ui::notice(&p, &n)))
+        .children(this.cat_notice.clone().map(|n| ui::notice_arriving(&p, &n)))
         .child(sound_card(this, cx))
 }
 
@@ -88,7 +81,7 @@ fn sound_card(this: &MainView, cx: &mut Context<MainView>) -> Div {
                 .items_center()
                 .gap(space::S3)
                 .cursor_pointer()
-                .child(ui::check_square(&p, on))
+                .child(ui::check_square("celebration-sound-check", &p, on))
                 .child(
                     Type::Body
                         .apply(div())

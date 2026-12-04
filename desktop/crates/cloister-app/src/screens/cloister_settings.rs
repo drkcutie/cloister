@@ -47,7 +47,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
             this.cloister_settings
                 .notice
                 .as_ref()
-                .map(|n| ui::notice(&p, n)),
+                .map(|n| ui::notice_arriving(&p, n)),
         )
         .child(
             ui::card(&p, "", "Friends")
@@ -82,7 +82,7 @@ pub fn render(this: &mut MainView, cx: &mut Context<MainView>) -> Div {
                         .items_center()
                         .gap(space::S3)
                         .cursor_pointer()
-                        .child(ui::check_square(&p, shares))
+                        .child(ui::check_square("share-garden-check", &p, shares))
                         .child(
                             Type::Body
                                 .apply(div())

@@ -2,7 +2,7 @@
 //! art from flat shapes, like the Cat and the Garden pieces. These are illustrated surfaces
 //! (ADR 0006): the art colours and round shapes are allowed here, never on controls.
 
-use cloister_app_model::{cat_view, CatScene, Scene};
+use cloister_app_model::Scene;
 use gpui_kit::component::progress::Progress;
 use gpui_kit::component::{Sizable as _, Size as KitSize};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -230,7 +230,6 @@ fn garden_grows(p: &Palette) -> Div {
             .flex_none()
             .children(crate::screens::garden::piece_art(p, false, kind))
     };
-    let cat = cat_view(CatScene::Garden, &cloister_sync::Cat::default());
     div()
         .size_full()
         .bg(p.art.sky)
@@ -246,8 +245,7 @@ fn garden_grows(p: &Palette) -> Div {
                 .pb(space::S4)
                 .child(tile("herb_bed"))
                 .child(tile("lantern"))
-                .child(tile("bench"))
-                .child(crate::cat::figure(p, &cat, 96., "learn-garden")),
+                .child(tile("bench")),
         )
         .child(div().h(px(28.)).bg(p.art.stone))
 }

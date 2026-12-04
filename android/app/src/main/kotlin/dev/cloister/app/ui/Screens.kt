@@ -83,7 +83,7 @@ fun SignInScreen(device: Device, configured: Boolean, actions: Actions, inviteHe
                 }
             }
         }
-        notice?.let { Notice(it) }
+        notice?.let { Notice(it, arriving = true) }
     }
 }
 
@@ -152,7 +152,7 @@ fun BeginScreen(device: Device, now: EnforcementNow, syncLabel: String, openSetu
                 sending = false
             }
         }
-        notice?.let { Notice(it) }
+        notice?.let { Notice(it, arriving = true) }
         back?.let { TextAction(if (lockdown == dev.cloister.core.Lockdown.RestDay) "Back to the Rest Day" else "Back to Evening Lockdown", onClick = it) }
         // Once lockdown has begun, a Shutdown Delay is only offered from the ritual itself.
         if (lockdown == null) {
@@ -267,7 +267,7 @@ fun DepthRatingScreen(device: Device, block: Block, cat: dev.cloister.core.Cat, 
             }
         }
         TextAction("Later", onClick = later)
-        notice?.let { Notice(it) }
+        notice?.let { Notice(it, arriving = true) }
     }
 }
 

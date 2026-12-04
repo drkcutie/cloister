@@ -1,5 +1,6 @@
 package dev.cloister.app.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -190,6 +191,26 @@ object Radius {
     val control = 8.dp
     /** Cards, panels and list containers. */
     val card = 16.dp
+}
+
+/**
+ * Motion, matching the desktop's `theme::motion` (#55): a screen, tab or notice arrives as it
+ * fades in and rises [RISE]; a button sinks [PRESS_DEPTH] under the finger and springs back.
+ * Under the system's reduce-motion setting only colour and opacity change.
+ */
+object Motion {
+    /** Strong ease-out, the desktop's ease-out quint. */
+    val EaseOut = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+    /** A screen, tab or notice arriving, ms. */
+    const val ARRIVE = 220
+    /** Whatever is leaving, ms: faster than arriving. */
+    const val LEAVE = 150
+    /** How far an arriving piece rises. */
+    val RISE = 6.dp
+    /** How far a pressed button sinks: a key going down. */
+    val PRESS_DEPTH = 1.5.dp
+    /** A check box's fill and inner square, on or off, ms. */
+    const val CHECK = 140
 }
 
 val SmallShape = RoundedCornerShape(Radius.small)

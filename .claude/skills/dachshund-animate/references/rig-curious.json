@@ -1,0 +1,46 @@
+{
+  "name": "curious",
+  "about": "Notices, tilts toward the button, holds the question with a blink and a sniff, lets it go. Front view. The template for a new rig file: copy it and change the points, weights and keys.",
+  "layers_dir": "../../../../assets/dachshund/reference",
+  "fps": 24,
+  "frames": 72,
+
+  "hooks": {
+    "eye.L": {"pivot": [416, 314], "weight": {"type": "oval", "center": [416, 314], "radius": [30, 35], "full": 1.15, "none": 1.9}},
+    "eye.R": {"pivot": [607, 314], "weight": {"type": "oval", "center": [607, 314], "radius": [30, 35], "full": 1.15, "none": 1.9}},
+    "nose":  {"pivot": [511, 426], "weight": {"type": "oval", "center": [511, 426], "radius": [46, 41], "full": 1.1, "none": 1.8}},
+    "head":  {"pivot": [512, 545], "weight": {"type": "map", "file": "front-weight-head.png"}},
+    "cloak": {"pivot": [512, 600], "weight": {"type": "ramp", "from": [512, 600], "to": [512, 745], "back": [512, 775]}},
+    "body":  {"pivot": [512, 900], "weight": {"type": "ramp", "from": [512, 860], "to": [512, 725]}}
+  },
+
+  "planes": [
+    {"name": "Base", "layer": "front-base.png", "grid": 192, "depth": 0.0}
+  ],
+
+  "cutouts": [
+    {"name": "ear.L", "layer": "front-ear-L.png", "pivot": [345, 200], "ride": ["body", "head"]},
+    {"name": "ear.R", "layer": "front-ear-R.png", "pivot": [679, 200], "ride": ["body", "head"]}
+  ],
+
+  "keys": [
+    {"target": "root", "channel": "scale", "axis": "z", "keys": [[1, 1.0], [19, 1.006], [37, 1.01], [55, 1.004], [72, 1.0]]},
+
+    {"target": "head", "channel": "move", "axis": "z", "keys": [[1, 0], [8, 0], [17, 12.8], [48, 12.8], [62, 0], [72, 0]]},
+    {"target": "head", "channel": "rotate", "axis": "y", "keys": [[1, 0], [17, 0], [25, 14], [31, 12], [48, 12], [62, 0], [72, 0]]},
+
+    {"target": "ear.L", "channel": "rotate", "axis": "y", "keys": [[1, 0], [8, 0], [17, 6], [27, 18], [33, 15], [48, 15], [58, -3], [63, 1], [66, 0], [72, 0]]},
+    {"target": "ear.R", "channel": "rotate", "axis": "y", "keys": [[1, 0], [8, 0], [17, -6], [26, -18], [30, -9], [35, -12], [48, -12], [58, 3], [63, -1], [66, 0], [72, 0]]},
+
+    {"target": "eye.L", "channel": "scale", "axis": "z", "keys": [[1, 1], [35, 1], [38, 0.08], [40, 0.08], [44, 1], [72, 1]]},
+    {"target": "eye.R", "channel": "scale", "axis": "z", "keys": [[1, 1], [35, 1], [38, 0.08], [40, 0.08], [44, 1], [72, 1]]},
+
+    {"target": "nose", "channel": "move", "axis": "z", "keys": [[1, 0], [42, 0], [44, 6.1], [46, 0], [48, 4.6], [50, 0], [72, 0]]},
+
+    {"target": "body", "channel": "scale", "axis": "z", "keys": [[1, 1], [8, 1], [15, 1.03], [21, 1.015], [48, 1.015], [52, 0.985], [60, 1.005], [66, 1], [72, 1]]},
+    {"target": "body", "channel": "scale", "axis": "x", "keys": [[1, 1], [8, 1], [15, 0.99], [21, 1], [48, 1], [52, 1.012], [60, 1], [72, 1]]},
+    {"target": "body", "channel": "rotate", "axis": "y", "keys": [[1, 0], [19, 0], [29, 2.6], [36, 1.8], [48, 1.8], [58, -0.6], [64, 0.2], [68, 0], [72, 0]]},
+
+    {"target": "cloak", "channel": "rotate", "axis": "y", "keys": [[1, 0], [19, 0], [26, -2.2], [33, 1.2], [39, -0.4], [44, 0], [52, 1.8], [59, -1.0], [65, 0.3], [70, 0], [72, 0]]}
+  ]
+}
