@@ -388,6 +388,13 @@ pub mod motion {
     pub const ARRIVE: Duration = Duration::from_millis(220);
     /// How far an arriving screen rises, in px.
     pub const RISE: f32 = 6.;
+    /// An ⓘ's meaning forming like a cloud: puffs billow out of the ⓘ one after another,
+    /// the body condenses between them, then the words come through.
+    pub const TIP_GROW: Duration = Duration::from_millis(650);
+    /// ...and the same in reverse, back into the ⓘ, when the pointer leaves: quicker.
+    pub const TIP_SHRINK: Duration = Duration::from_millis(420);
+    /// How far past full size a puff swells before it settles: ease-out-back's c1.
+    pub const TIP_OVERSHOOT: f32 = 1.4;
     /// How far a pressed button sinks, in px: a key going down, not a scale (#55).
     pub const PRESS_DEPTH: f32 = 1.5;
     /// The press going down: a stiff spring with no overshoot, about 70 ms.
@@ -432,6 +439,8 @@ pub enum Type {
     Tag,
     /// Source Sans 3 600 12/16, capitals (the only capitals).
     Eyebrow,
+    /// Source Sans 3 600 14/20, capitals with a little air: a Today tile's title.
+    TileTitle,
     /// Source Code Pro 500 64/64.
     Timer,
     /// Source Code Pro 500, any size: figures.
@@ -452,6 +461,7 @@ impl Type {
             Type::Caption => (SANS, FontWeight::NORMAL, 12., 16.),
             Type::Tag => (SANS, FontWeight::MEDIUM, 11., 20.),
             Type::Eyebrow => (SANS, FontWeight::SEMIBOLD, 12., 16.),
+            Type::TileTitle => (SANS, FontWeight::SEMIBOLD, 14., 20.),
             Type::Timer => (MONO, FontWeight::MEDIUM, 64., 64.),
             Type::Figure(size) => (MONO, FontWeight::MEDIUM, size, size * 1.25),
         };

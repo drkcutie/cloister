@@ -80,6 +80,12 @@ pub enum Icon {
     GearSix,
     /// The ⓘ beside a term whose meaning shows on hover.
     Info,
+    /// Adding something: "Capture a Loose End".
+    Plus,
+    /// The return key: what captures a Loose End, as Enter does.
+    ArrowElbowDownLeft,
+    /// Closing something without keeping it: Cancel.
+    X,
 }
 
 /// Phosphor's weights in use: Regular normally, Fill for what is selected.
@@ -90,7 +96,7 @@ pub enum IconWeight {
 }
 
 impl Icon {
-    pub const ALL: [Icon; 7] = [
+    pub const ALL: [Icon; 10] = [
         Icon::Sun,
         Icon::CalendarDots,
         Icon::ChartBar,
@@ -98,6 +104,9 @@ impl Icon {
         Icon::UsersThree,
         Icon::GearSix,
         Icon::Info,
+        Icon::Plus,
+        Icon::ArrowElbowDownLeft,
+        Icon::X,
     ];
 
     /// Phosphor's name for it.
@@ -110,6 +119,9 @@ impl Icon {
             Icon::UsersThree => "users-three",
             Icon::GearSix => "gear-six",
             Icon::Info => "info",
+            Icon::Plus => "plus",
+            Icon::ArrowElbowDownLeft => "arrow-elbow-down-left",
+            Icon::X => "x",
         }
     }
 

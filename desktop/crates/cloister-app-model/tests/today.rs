@@ -847,7 +847,8 @@ fn an_empty_or_overlong_loose_end_is_refused_with_a_plain_notice() {
 fn the_loose_ends_info_explains_the_term() {
     assert_eq!(
         Info::LooseEnds.text(),
-        "Loose Ends are anything still on your mind: an email you owe, a call to make. \
+        "Loose Ends are unfinished tasks, unanswered messages, and unmade decisions that \
+         linger in the back of your mind and drain your cognitive capacity.\n\n\
          Write them down and they stop nagging you. They come back in tonight's Shutdown \
          Ritual, where you can plan them into tomorrow."
     );

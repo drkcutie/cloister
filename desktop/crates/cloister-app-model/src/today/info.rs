@@ -32,7 +32,8 @@ impl Info {
             }
             Info::Streak => "Workdays in a row you kept your own plan. Rest Days never break it.",
             Info::LooseEnds => {
-                "Loose Ends are anything still on your mind: an email you owe, a call to make. \
+                "Loose Ends are unfinished tasks, unanswered messages, and unmade decisions \
+                 that linger in the back of your mind and drain your cognitive capacity.\n\n\
                  Write them down and they stop nagging you. They come back in tonight's \
                  Shutdown Ritual, where you can plan them into tomorrow."
             }
